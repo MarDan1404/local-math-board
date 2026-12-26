@@ -1,0 +1,260 @@
+//! De los trazos de una pizarra a sus cuentas. Lo comparten el programa de Windows y la versión web.
+use crate::letra::{Lector, Trazo};
+use crate::mate::{self, Ajustes, Entorno};
+use crate::{tinta, Res};
+use serde_json::{json, Value};
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+pub struct Nucleo {
+    pub lector: Result<Lector, String>,
+    /// Lecturas ya hechas, por la forma exacta de los trazos.
+    leidas: Mutex<HashMap<Vec<[i32; 2]>, String>>,
+}
+
+pub fn ajustes(v: &Value) -> Ajustes {
+    Ajustes {
+        grados: v["grados"].as_bool().unwrap_or(false),
+        monedas: v["monedas"].as_object().into_iter().flatten()
+            .filter_map(|(k, t)| Some((k.clone(), t.as_f64().filter(|t| *t > 0.0)?))).collect(),
+    }
+}
+
+impl Nucleo {
+    pub fn new(lector: Result<Lector, String>) -> Self {
+        Self { lector, leidas: Mutex::default() }
+    }
+
+    fn leer(&self, trazos: &[Trazo], ids: &[usize]) -> Result<String, String> {
+        let l = self.lector.as_ref().map_err(|e| format!("No se pudo abrir el lector de letra: {e}"))?;
+        let ts: Vec<Trazo> = ids.iter().map(|&i| trazos[i].clone()).collect();
+        // Relativo al primer punto: mover una línea no obliga a leerla otra vez.
+        let o = ts[0][0];
+        let clave: Vec<[i32; 2]> = ts.iter()
+            .flat_map(|t| t.iter().map(|p| [(p[0] - o[0]).round() as i32, (p[1] - o[1]).round() as i32]).chain([[i32::MAX; 2]]))
+            .collect();
+        if let Some(s) = self.leidas.lock().unwrap_or_else(|e| e.into_inner()).get(&clave) {
+            return Ok(s.clone());
+        }
+        let s = l.leer_trazos(&ts).map_err(|e| e.to_string())?;
+        self.leidas.lock().unwrap_or_else(|e| e.into_inner()).insert(clave, s.clone());
+        Ok(s)
+    }
+}
+
+/// Lee una llave fila a fila, como «f(x)={2x-1,x≥2;4x+5,x<2}»: el modelo solo sabe leer renglones.
+fn leer_llave(app: &Nucleo, trazos: &[Trazo], l: &tinta::Llave) -> Result<String, String> {
+    let antes = if l.antes.is_empty() { "y=".into() } else { app.leer(trazos, &l.antes)? };
+    let antes = if mate::es_cabecera(&antes) { antes } else { "f(x)=".into() };
+    let mut filas = vec![];
+    for f in &l.filas {
+        let mut leida = None;
+        for (e, c) in tinta::huecos(trazos, f).into_iter().take(3) {
+            if let Some(c) = mate::condicion_a_mano(&app.leer(trazos, &c)?) {
+                leida = Some(format!("{},{c}", app.leer(trazos, &tinta::sin_coma(trazos, &e))?));
+                break;
+            }
+        }
+        filas.push(match leida {
+            Some(t) => t,
+            None => app.leer(trazos, f)?,
+        });
+    }
+    Ok(format!("{antes}{{{}}}", filas.join(";")))
+}
+
+/// Lee toda la pizarra de arriba a la izquierda a abajo a la derecha y la calcula.
+pub fn hoja(app: &Nucleo, v: &Value) -> Res<Value> {
+    let aj = ajustes(v);
+    let entrada = v["trazos"].as_array().ok_or("Faltan los trazos")?;
+    let mut ids = vec![];
+    let mut trazos: Vec<Trazo> = vec![];
+    for t in entrada {
+        let p: Vec<f32> = t["p"].as_array().into_iter().flatten().filter_map(|n| n.as_f64().map(|n| n as f32)).filter(|n| n.is_finite()).collect();
+        if p.len() >= 2 {
+            ids.push(t["id"].as_str().unwrap_or(""));
+            trazos.push(p.chunks_exact(2).map(|c| [c[0], c[1]]).collect());
+        }
+    }
+    struct Linea<'a> {
+        caja: tinta::Caja,
+        grupo: Option<tinta::Grupo>,
+        texto: Option<&'a Value>,
+    }
+    let mut ls: Vec<Linea> = tinta::agrupar(&trazos).into_iter().map(|g| Linea { caja: g.caja, grupo: Some(g), texto: None }).collect();
+    for t in v["textos"].as_array().into_iter().flatten() {
+        let n = |k: &str| t[k].as_f64().unwrap_or(0.0) as f32;
+        ls.push(Linea { caja: tinta::Caja { x0: n("x"), y0: n("y"), x1: n("x") + n("w"), y1: n("y") + n("h") }, grupo: None, texto: Some(t) });
+    }
+    // Orden de lectura: por renglones, y dentro de cada uno de izquierda a derecha.
+    ls.sort_by(|a, b| a.caja.y0.total_cmp(&b.caja.y0));
+    let mut i = 0;
+    while i < ls.len() {
+        let medio = (ls[i].caja.y0 + ls[i].caja.y1) / 2.0;
+        let f = i + ls[i..].iter().take_while(|l| l.caja.y0 < medio).count().max(1);
+        ls[i..f].sort_by(|a, b| a.caja.x0.total_cmp(&b.caja.x0));
+        i = f;
+    }
+
+    let mut env = Entorno::default();
+    let mut salida = vec![];
+    for l in &ls {
+        let mut r;
+        if let Some(t) = l.texto {
+            r = mate::linea(t["texto"].as_str().unwrap_or(""), false, &mut env, &aj);
+            r["ids"] = json!([t["id"]]);
+        } else if let Some(g) = &l.grupo {
+            let mut nombres: Vec<&str> = g.trazos.iter().map(|&i| ids[i]).collect();
+            nombres.sort_unstable();
+            let correccion = v["correcciones"][nombres.join(",")].as_str();
+            // Un dibujo grande o un garabato no es una cuenta.
+            if correccion.is_none() && (g.trazos.len() < 2 || g.trazos.len() > 90) {
+                continue;
+            }
+            if let (Some(filas), None) = (&g.filas, correccion) {
+                let textos: Result<Vec<String>, String> =
+                    filas.iter().map(|f| app.leer(&trazos, f)).collect();
+                let t = textos?;
+                r = match mate::vertical(&t, &aj) {
+                    Ok(x) => json!({"tipo": "resultado", "vertical": true, "resultado": x, "texto": t.join("\n")}),
+                    Err(_) => continue,
+                };
+            } else {
+                let texto = match correccion {
+                    Some(c) => c.to_string(),
+                    None => match &g.llave {
+                        Some(l) => leer_llave(app, &trazos, l)?,
+                        None => app.leer(&trazos, &g.trazos)?,
+                    },
+                };
+                r = mate::linea(&texto, correccion.is_none(), &mut env, &aj);
+                if r["tipo"] == "nada" && !texto.contains('=') {
+                    continue;
+                }
+                // Los signos del usuario, para escribir los resultados con su propia letra.
+                let simples: Vec<char> = r["texto"].as_str().unwrap_or("").chars().collect();
+                if !simples.iter().any(|c| "^_()√∫{".contains(*c) || c.is_alphabetic() && !"xyz".contains(*c)) {
+                    let s = tinta::signos(&trazos, &g.trazos);
+                    if s.len() == simples.len() {
+                        r["signos"] = s.iter().zip(&simples)
+                            .filter(|(_, c)| c.is_ascii_digit() || "-.".contains(**c))
+                            .map(|(s, c)| json!([c, s.iter().map(|&i| ids[i]).collect::<Vec<_>>()])).collect();
+                    }
+                }
+            }
+            r["ids"] = json!(nombres);
+            r["letra"] = json!(true);
+        }
+        else { continue }
+        let c = l.caja;
+        r["caja"] = json!([c.x0, c.y0, c.x1, c.y1]);
+        salida.push(r);
+    }
+    let cajas: Vec<_> = trazos.iter().map(tinta::Caja::de).collect();
+    Ok(json!({"lineas": salida, "altura": tinta::altura_tipica(&cajas)}))
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn leer_archivo(archivo: &str, sin: usize) -> Vec<Value> {
+        let app = Nucleo::new(Lector::abrir("modelo".as_ref()).map_err(|e| e.to_string()));
+        let trazos: Vec<Vec<f32>> = serde_json::from_slice(&std::fs::read(archivo).unwrap()).unwrap();
+        let trazos: Vec<Value> = trazos[..trazos.len() - sin].iter().enumerate().map(|(i, p)| json!({"id": i.to_string(), "p": p})).collect();
+        hoja(&app, &json!({"trazos": trazos, "textos": [], "correcciones": {}})).unwrap()["lineas"].as_array().unwrap().clone()
+    }
+
+    /// Una pizarra de verdad, escrita con la Wacom, de los trazos a las ecuaciones.
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_real() {
+        let r = leer_archivo("pruebas/real.json", 0);
+        let textos: Vec<&str> = r.iter().filter_map(|l| l["texto"].as_str()).collect();
+        assert_eq!(textos, ["3+2=", "y=x^(2)-2x", "y=e^(ax)-4", "f(x)={2x-1,x≥2;4x+5,x<2}"]);
+    }
+
+    /// La misma integral según se escribe: sin el cuadrado, con él y con «=».
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_integral() {
+        for (sin, texto, resultado) in [(3, "∫_3^(5)(2x^(2)-3x)dx", None), (2, "∫_3^(5)(2x^(2)-3x)^(2)dx", None), (0, "∫_3^(5)(2x^(2)-3x)^(2)dx=", Some("967.6"))] {
+            let r = leer_archivo("pruebas/real_integral.json", sin);
+            assert_eq!((r.len(), r[0]["texto"].as_str(), r[0]["resultado"].as_str()), (1, Some(texto), resultado));
+        }
+    }
+
+    /// Una integral pequeña y una función escrita al doble de tamaño, tal como las escribió el usuario.
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_tamanos() {
+        let r = leer_archivo("pruebas/real_tamanos.json", 0);
+        let v: Vec<_> = r.iter().map(|l| (l["texto"].as_str().unwrap(), l["resultado"].as_str(), l["par"].to_string())).collect();
+        assert_eq!(v, [("∫_3^(5)ln(2+x^(2))dx=", Some("5.75181525"), "[]".to_string()), ("y=2^(ax)-3x", None, "[\"a\"]".to_string())]);
+    }
+
+    /// Barras de valor absoluto y una «d» que empieza por el palo.
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_absoluto() {
+        let r = leer_archivo("pruebas/real_absoluto.json", 0);
+        let v: Vec<_> = r.iter().map(|l| (l["texto"].as_str().unwrap(), l["resultado"].as_str())).collect();
+        assert_eq!(v, [("∫_0^(2pi)|cos(3x)|dx=", Some("4"))]);
+    }
+
+    /// Un ∞ de verdad, que el lector tomaba por π.
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_infinito() {
+        let r = leer_archivo("pruebas/real_infinito.json", 0);
+        let v: Vec<_> = r.iter().map(|l| (l["texto"].as_str().unwrap(), l["resultado"].as_str())).collect();
+        assert_eq!(v, [("∫_0^(∞)(2-3e^(-x))dx=", Some("∞ (diverge)"))]);
+    }
+
+    /// «(÷2)» al final de una ecuación es una nota, no «por -2».
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_division() {
+        let r = leer_archivo("pruebas/real_division.json", 0);
+        let v: Vec<_> = r.iter().map(|l| (l["texto"].as_str().unwrap(), l["resultado"].as_str())).collect();
+        assert_eq!(v, [("0=2x^(2)-4x-4(÷2)", Some("x₁ = -0.7320508076,  x₂ = 2.732050808"))]);
+    }
+
+    /// Integrales compuestas con los trazos del usuario y los límites en distintos sitios.
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_integrales() {
+        medir_hoja("pruebas/integrales.json");
+    }
+
+    /// Lo mismo con barras de valor absoluto, en integrales y en funciones.
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_absolutos() {
+        medir_hoja("pruebas/absolutos.json");
+    }
+
+    /// Derivadas, ecuaciones e integrales hasta el infinito.
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_calculo() {
+        medir_hoja("pruebas/calculo.json");
+    }
+
+    fn medir_hoja(archivo: &str) {
+        let app = Nucleo::new(Lector::abrir("modelo".as_ref()).map_err(|e| e.to_string()));
+        let casos: Vec<Value> = serde_json::from_slice(&std::fs::read(archivo).unwrap()).unwrap();
+        let mut bien = 0;
+        for c in &casos {
+            let r = hoja(&app, &json!({"trazos": c["p"].as_array().unwrap().iter().enumerate().map(|(i, p)| json!({"id": i.to_string(), "p": p})).collect::<Vec<_>>()})).unwrap();
+            let leido: Vec<&str> = r["lineas"].as_array().unwrap().iter().filter_map(|l| l["texto"].as_str()).collect();
+            if leido == [c["t"].as_str().unwrap()] {
+                bien += 1;
+            } else {
+                println!("{} -> {leido:?}", c["t"]);
+            }
+        }
+        println!("{archivo}: {bien} de {}", casos.len());
+        assert!(bien * 100 >= casos.len() * 85);
+    }
+}

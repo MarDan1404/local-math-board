@@ -1,0 +1,85 @@
+# Local Math Board
+
+Pizarra matemática local. Abre `Local Math Board.exe`: arranca un servidor que solo escucha en este equipo
+(`127.0.0.1:7117`) y muestra la pizarra en una ventana de Edge. Se cierra sola 5 minutos después de cerrar la ventana.
+
+- `modelo/`: lector de letra (pix2text-mfr-1.5, licencia MIT). El `.exe` debe estar junto a esta carpeta.
+- `notas/`: tus pizarras, imágenes y PDF. Es lo único que hace falta copiar como respaldo.
+- `documentos/`: los PDF y LaTeX que creas, cada uno en su carpeta.
+- `src/`: Rust. `letra.rs` lee la letra, `tinta.rs` agrupa trazos en líneas, `mate.rs` calcula (`mate/calculo.rs`: derivadas y ecuaciones),
+  `curva.rs` saca las muestras de curvas, zonas y áreas, `main.rs` sirve la página.
+- `web/`: la interfaz (JavaScript, porque el dibujo ocurre en el navegador). Va dentro del `.exe`.
+
+## Qué se puede graficar
+
+| A mano o con teclado | Resultado |
+|---|---|
+| `y = e^(ax) - 4` | Curva con un deslizador para `a` (empieza en 1, de -10 a 10; toca un número para cambiarlo) |
+| `f(x) = {2x-1, x>=2; 4x+5, x<2}` | Función a trozos (a mano, con la llave normal) |
+| `f(x)=…`, `g(x)=…`, `y = f(g(x))` | Composición; con teclado también `(f∘g)(x)` |
+| `y > x^2`, `1 < x < 3`, `y > x, y < 4` | Zona del plano; borde punteado si es estricta |
+| `x^2 + y^2 = 9` | Curva sin despejar |
+| `∫_0^2 x^2 dx =` | Valor y área bajo la curva |
+| `∫_0^∞ e^(-x) dx =` | Integral hasta el infinito; si no tiene valor finito escribe `∞ (diverge)` |
+| `d/dx(x^2) =`, `f'(x) =`, `f''(2) =`, `dy/dx =` | Derivada exacta, y su gráfica |
+| `2x+3 = 7`, `x^2 = 4`, `cos(x) = x` | Soluciones reales. Si no es un polinomio las busca entre -10000 y 10000 y enseña las 3 más cercanas a 0 |
+
+Una nota al final de una ecuación, como `2x = 8 (÷2)`, `(·3)` o `x − 4 = 6 (+4)`, no cambia el cálculo. `(−4)` sí cuenta, porque `6(−4)` también es una multiplicación.
+
+El primer botón de la barra, **Resolver**, apaga todo o solo una parte: operaciones, ecuaciones, integrales y derivadas, o el botón de insertar gráfica.
+
+## Líneas rectas y figuras
+
+Dibuja una línea con el lápiz o el resaltador y déjalo quieto medio segundo al final: se endereza y muestra sus grados (0 a 359, en sentido antihorario). Sin levantar, puedes estirarla y girarla.
+
+Con una figura cerrada, hecha de un solo trazo, pasa lo mismo: queda limpia si es un triángulo, cuadrilátero, pentágono o hexágono regular, círculo o elipse. Las muy pequeñas y las abiertas se quedan como las dibujaste. Una figura limpia no se lee como matemáticas.
+
+## Menú circular
+
+Deja quieto el lápiz medio segundo largo sobre la hoja, o haz clic derecho en un hueco. Sale un círculo con Lápiz, Goma, Rehacer, Otro color, Resolver, Seleccionar, Deshacer y Resaltador. Toca una opción, o desliza hasta ella y suelta. No depende de Wacom.
+
+## Mover la barra
+
+Arrastra la barra por los seis puntos de su extremo. Junto a un lado de la ventana se pone en vertical. Se queda donde la dejes; con doble clic en los puntos vuelve abajo al centro.
+
+En **Ajustes → Barra de herramientas** también puedes fijarla arriba, junto al nombre y las páginas.
+
+## Páginas y carpetas
+
+Cada pizarra puede tener varias páginas. Arriba a la derecha, `‹ 1 / 3 ›` pasa de una a otra (también RePág y AvPág) y el botón de la hoja añade una detrás de la abierta (Ctrl+Intro). Al tocar el número se abre la tira de miniaturas, donde se suben, bajan, duplican o eliminan. Una página eliminada deja una copia en `notas/papelera`.
+Cada página tiene su propio deshacer, y sus variables no pasan a las demás. El PDF, las imágenes y el LaTeX llevan todas las páginas; el PNG de Ajustes y la impresión, solo la abierta.
+
+En **Mis pizarras** están las carpetas: se crean, se renombran y se quitan ahí. El icono de carpeta junto a cada pizarra la mueve. Quitar una carpeta no borra sus pizarras.
+
+## Atajos
+
+En **Ajustes → Atajos** está la lista completa. Haz clic en una combinación y pulsa las teclas nuevas; Supr la quita y Esc cancela.
+El menú radial «Math Board» de Wacom Center usa los de fábrica: P, E, M, V, C, R, Ctrl+Z y Ctrl+Y. Si cambias uno aquí, cámbialo también allí.
+
+## Compartir
+
+`para compartir/Local Math Board.zip` lleva el programa, el lector y una guía, sin tus pizarras. Es una foto del día en que se creó: hay que rehacerlo tras cada versión nueva.
+
+## Compilar y probar
+
+    cargo test --release
+    cargo test --release banco -- --ignored --nocapture
+    cargo build --release
+
+`node pruebas/figuras.js` comprueba las figuras.
+La segunda orden mide el lector con letra sintética (`node pruebas/genera.js > pruebas/letra.json` y
+`node pruebas/genera.js nuevos > pruebas/nuevos.json` la regeneran) y con trazos reales (`pruebas/real*.json`; `pruebas/integrales.json`, `pruebas/absolutos.json` y `pruebas/calculo.json` combinan esos trazos).
+`PIZARRA_PUERTO=7118` arranca una copia de prueba sin tocar la que está en uso.
+Después de compilar, copia `target/release/local-math-board.exe` como `Local Math Board.exe`.
+
+## Guardar en PDF, imagen o LaTeX
+
+Abre el menú de arriba a la izquierda y elige **Guardar en PDF, imagen o LaTeX**. Marca una o varias pizarras y ponle título al documento.
+
+- **PDF tal como está escrito**: una hoja por cada página de la pizarra, en papel blanco.
+- **Imágenes**: un PNG por cada página, en papel blanco, para enviarlas a los alumnos.
+- **Documento LaTeX**: fórmulas pasadas a limpio, con sus resultados y gráficas; guarda el `.tex` y el PDF. Necesita MiKTeX. Lo que la app leyó con dudas sale con tu letra, no como fórmula.
+- **Ordenar por temas con una IA** (opcional): elige Claude, Gemini o ChatGPT. Junta lo de todas las pizarras por temas, envía a esa IA las pizarras marcadas y gasta de tu plan. La primera vez, pulsa el botón de conectar y entra en tu cuenta. Si falla, el documento se guarda sin IA.
+  Cada una va por su programa oficial: Claude Code, Antigravity CLI (Gemini) o Codex (ChatGPT). Si falta, el botón lo instala.
+
+Un documento con el mismo título no se pisa: el nuevo se llama «Título (2)».

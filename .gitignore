@@ -1,0 +1,10 @@
+target/
+modelo/*.onnx
+notas/
+*.exe
+node_modules/
+publicar/
+documentos/
+para compartir/
+.claude/
+pruebas/*.json

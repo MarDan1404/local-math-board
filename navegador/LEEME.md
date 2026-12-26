@@ -1,0 +1,19 @@
+# Versión web
+
+Es la misma pizarra dentro del navegador. El cálculo (Rust) y el lector de letra funcionan en el equipo de cada persona.
+
+- `node navegador/probar.js`: la abre solo en este equipo.
+- `npm install` y `npm run construir`, en esta carpeta: la preparan en `publicar/`.
+
+El repositorio no lleva el modelo (`modelo/*.onnx`) ni la letra real de las pruebas (`pruebas/*.json`): sin esos archivos no se construye la web y fallan las pruebas que los leen.
+
+## Para poner las cuentas
+
+1. Crear un proyecto en Supabase, pegar `supabase.sql` en SQL Editor y ejecutarlo.
+2. En Table Editor → `aprobados`, añadir el correo de Google de cada persona que puede guardar. Al quitarlo deja de sincronizar, pero conserva lo que tenga en su equipo.
+3. En Google Cloud, crear un cliente OAuth de tipo web y publicar la aplicación (en modo de prueba solo entran los correos anotados allí). Su dirección de vuelta es `https://<proyecto>.supabase.co/auth/v1/callback`.
+4. En Supabase → Authentication → Providers, apagar Email, encender Google y poner ese cliente. El secreto se escribe allí, nunca en estos archivos.
+5. En Supabase → Authentication → URL Configuration, permitir la dirección de la web y `http://127.0.0.1:7117/`.
+6. Poner en `web/nube.js` la dirección del proyecto y la clave **pública**, y volver a construir la web y el programa.
+
+Con `NUBE = null` no hay cuentas y no sale nada de este equipo.

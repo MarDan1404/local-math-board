@@ -1,0 +1,123 @@
+// La cuenta y su sincronización. Todo se guarda primero en este equipo; la nube se pone al día cuando hay internet.
+if (NUBE) (() => {
+  const G = 'pizarras-cuenta', leeS = () => JSON.parse(localStorage.sesion || 'null'), Sin = class extends Error { };
+  let texto = '', panel;
+  // ---- Sesión: entrar con Google, sin que la contraseña pase por aquí
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+  async function entrar() {
+    if (!await guardar()) return; const v = b64(crypto.getRandomValues(new Uint8Array(32))); localStorage.verificador = v;
+    const q = new URLSearchParams({ provider: 'google', redirect_to: location.href.split(/[?#]/)[0], code_challenge: b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))), code_challenge_method: 's256' }); location.href = `${NUBE.url}/auth/v1/authorize?${q}`;
+  }
+  async function ficha(tipo, cuerpo) {
+    let r; try { r = await fetch(`${NUBE.url}/auth/v1/token?grant_type=${tipo}`, { method: 'POST', headers: { apikey: NUBE.clave, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }); } catch { throw new Sin('Sin conexión'); }
+    if (r.status >= 500 || r.status === 429) throw new Sin('La cuenta no responde'); if (!r.ok) { delete localStorage.sesion; throw Error('Vuelve a iniciar sesión'); }
+    const j = await r.json(); localStorage.sesion = JSON.stringify({ token: j.access_token, renueva: j.refresh_token, caduca: Date.now() + j.expires_in * 1000, id: j.user.id, correo: j.user.email }); return leeS();
+  }
+  async function api(ruta, o = {}, otra) {
+    let s = leeS(); if (!s) throw Error('Vuelve a iniciar sesión'); if (otra || Date.now() > s.caduca - 6e4) s = await ficha('refresh_token', { refresh_token: s.renueva });
+    let r; try { r = await fetch(NUBE.url + ruta, { ...o, headers: { apikey: NUBE.clave, Authorization: 'Bearer ' + s.token, ...o.headers } }); } catch { throw new Sin('Sin conexión'); }
+    if (r.status === 401 && !otra) return api(ruta, o, true); if (r.status >= 500 || r.status === 429) throw new Sin('La cuenta no responde'); return r;
+  }
+  const tabla = async (q, metodo, cuerpo) => { const r = await api('/rest/v1/pizarras?' + q, { method: metodo || 'GET', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: cuerpo && JSON.stringify(cuerpo) }); if (r.status === 409) return []; if (!r.ok) throw Error('La cuenta rechazó el cambio (' + r.status + ')'); return r.json(); };
+
+  // ---- Qué se sincronizó la última vez: guardado junto a las pizarras, para que se pierdan o se conserven a la vez
+  const leeN = async () => { try { return await pedir('/api/pizarra/nube'); } catch { return {}; } }, ponN = n => pedir('/api/pizarra/nube', n), LISTAS = ['carpetas', 'plantillas'];
+  const marca = (id, d) => LISTAS.includes(id) ? JSON.stringify(d.lista || []) : `${d.fecha}|${d.carpeta || ''}`;
+  const refs = d => [...new Set([...JSON.stringify(d).matchAll(/\/archivos\/([\w-]+\.(?:png|jpg|gif|webp|pdf))/g)].map(m => m[1]))];
+  const enNube = f => `/storage/v1/object/archivos/${leeS().id}/${f}`;
+  async function subirArchivos(d, n) {
+    for (const f of refs(d)) {
+      if (n.archivos.includes(f)) continue; const q = await fetch('/archivos/' + f).catch(() => null); if (!q?.ok) continue;
+      const r = await api(enNube(f), { method: 'POST', body: await q.blob() }); if (!r.ok && !/duplicate|exists/i.test(await r.text())) throw Error('No se pudo subir una imagen o PDF'); n.archivos.push(f);
+    }
+  }
+  async function bajarArchivos(d, n) {
+    for (const f of refs(d)) {
+      if ((await fetch('/archivos/' + f).catch(() => null))?.ok) { continue; } const r = await api(enNube(f).replace('/object/', '/object/authenticated/')); if (!r.ok) continue;
+      await pedir('/api/archivo/' + f, await r.blob()); if (!n.archivos.includes(f)) n.archivos.push(f);
+    }
+  }
+  const abierta = id => id === doc.id, ocupada = id => abierta(id) && (sucio || accion || editando);
+  async function subir(id, v, n) {
+    const d = await pedir('/api/pizarra/' + id), m = marca(id, d); await subirArchivos(d, n);
+    // Solo sube si nadie la cambió desde lo que se vio aquí; si no, se decide en la vuelta siguiente.
+    const [r] = v === undefined ? await tabla('select=version', 'POST', { id, datos: d, marca: m }) : await tabla(`id=eq.${id}&version=eq.${v}&select=version`, 'PATCH', { datos: d, marca: m, borrada: false });
+    if (r) n.vistas[id] = { v: r.version, m }; return !!r;
+  }
+  const traer = async id => (await tabla(`id=eq.${id}&select=datos,version,marca`))[0];
+  async function bajar(id, n, antes) {
+    const r = await traer(id); if (!r) return; await bajarArchivos(r.datos, n);
+    // Mientras se descargaba se pudo escribir aquí: entonces es un cambio de los dos lados.
+    if (ocupada(id) || (await locales()).get(id) !== antes) return false;
+    await pedir('/api/pizarra/' + id, r.datos); n.vistas[id] = { v: r.version, m: r.marca };
+    if (abierta(id)) { const c = cam, p = doc.pagina || 0; estrenar({ ...r.datos, id }); cam = c; irPagina(p); pintar(); }
+  }
+  async function locales() {
+    const m = new Map((await pedir('/api/pizarras')).map(p => [p.id, marca(p.id, p)]));
+    for (const id of LISTAS) try { const d = await pedir('/api/pizarra/' + id); m.set(id, marca(id, d)); } catch { } return m;
+  }
+  /** Las dos versiones se conservan: la de aquí sigue en su sitio y la otra queda al lado como copia. */
+  async function choque(id, R, n) {
+    const r = await traer(id); if (!r) return; await bajarArchivos(r.datos, n);
+    if (LISTAS.includes(id)) { const d = await pedir('/api/pizarra/' + id), v = [...(r.datos.lista || []), ...(d.lista || [])]; await pedir('/api/pizarra/' + id, { lista: [...new Map(v.map(x => [JSON.stringify(x), x])).values()] }); }
+    else { const c = nid(); await pedir('/api/pizarra/' + c, { ...r.datos, id: c, nombre: `${r.datos.nombre} (de otro equipo)` }); aviso(`«${r.datos.nombre}» se cambió también en otro equipo. Guardé esa versión aparte, como «(de otro equipo)».`, true); }
+    await subir(id, R.version, n);
+  }
+  async function vuelta() {
+    const s = leeS(); if (!s) return;
+    const ap = await api('/rest/v1/rpc/aprobado', { method: 'POST' }); if (!ap.ok) throw Error('La cuenta no respondió bien (' + ap.status + ')');
+    if (!await ap.json()) throw Error('Tu correo todavía no está aprobado: pídeselo a quien administra la pizarra');
+    let n = await leeN();
+    if (n.usuario && n.usuario !== s.id) { if (!confirm(`Las pizarras de este equipo son de otra cuenta. ¿Añadirlas también a la de ${s.correo}?`)) { delete localStorage.sesion; throw Error('No se cambió de cuenta'); } n = {}; }
+    n = { usuario: s.id, vistas: {}, borradas: [], archivos: [], ...n, usuario: s.id }; await ponN(n);
+    const L = await locales(), R = new Map((await tabla('select=id,version,marca,borrada&limit=10000')).map(r => [r.id, r]));
+    try {
+      for (const id of new Set([...L.keys(), ...R.keys()])) {
+        const l = L.get(id), r = R.get(id), v = n.vistas[id], aqui = l !== undefined && l !== v?.m, alli = r && r.version !== v?.v;
+        if (l === undefined) {
+          if (r.borrada) continue;
+          if (n.borradas.includes(id)) await tabla(`id=eq.${id}&version=eq.${r.version}&select=version`, 'PATCH', { borrada: true, datos: {}, marca: '' }); else await bajar(id, n, l);
+        } else if (!r) await subir(id, undefined, n);
+        else if (r.borrada) { if (aqui || !v) await subir(id, r.version, n); else if (!abierta(id)) { await pedir('/api/pizarra/' + id, undefined, 'DELETE'); delete n.vistas[id]; } }
+        else if (r.marca === l) n.vistas[id] = { v: r.version, m: l };
+        else if (aqui && alli) await choque(id, r, n); else if (aqui) await subir(id, r.version, n); else if (alli) await bajar(id, n, l);
+      }
+      n.borradas = [];
+    } finally { await ponN(n); }
+  }
+
+  // ---- Cuándo
+  let reloj, listo = Promise.resolve();
+  const di = (t, largo = t) => { texto = largo; if (!sucio) { const e = $('#estado'); e.textContent = t; e.title = largo; } if (panel?.isConnected) pinta(); };
+  async function sincronizar() {
+    clearTimeout(reloj); if (!leeS()) return false; await listo;
+    // Una sola pestaña a la vez.
+    try { await navigator.locks.request(G, vuelta); di('En tu cuenta', 'Todo está guardado en tu cuenta.'); return true; }
+    catch (e) { e instanceof Sin ? di('Sin conexión', 'Guardado en este equipo. Se subirá a tu cuenta cuando vuelva la conexión.') : (console.warn(e), di('Sin subir', e.message + '. Tus pizarras siguen guardadas en este equipo.')); return false; }
+    finally { clearTimeout(reloj); if (leeS()) reloj = setTimeout(() => document.hidden || sincronizar(), 6e4); }
+  }
+  globalThis.alGuardar = () => { if (leeS()) { clearTimeout(reloj); reloj = setTimeout(sincronizar, 3000); } };
+  globalThis.alBorrar = id => navigator.locks.request(G, async () => { const n = await leeN(); if (n.vistas) { delete n.vistas[id]; (n.borradas ||= []).push(id); await ponN(n); } }).then(alGuardar);
+  addEventListener('online', sincronizar); document.addEventListener('visibilitychange', () => { if (!document.hidden && leeS()) sincronizar(); });
+
+  // ---- Panel
+  async function salir() {
+    if (!WEB) { if (confirm('¿Salir de la cuenta? Tus pizarras siguen en este equipo, pero dejarán de sincronizarse.')) { delete localStorage.sesion; $('#estado').textContent = ''; pinta(); } return; }
+    if (!await guardar()) return; const bien = await sincronizar();
+    if (!confirm(bien ? '¿Salir? Tus pizarras siguen en tu cuenta y se quitan de este navegador.' : 'Hay cambios que todavía no se subieron a tu cuenta. Si sales ahora, SE PIERDEN. ¿Salir de todos modos?')) return;
+    await navigator.locks.request(G, async () => { delete localStorage.sesion; delete localStorage.ultima; await puente.vaciar(); }); sucio = false; location.reload();
+  }
+  function pinta() {
+    const s = leeS(); panel.innerHTML = ''; const t = document.createElement('p'); t.className = 'pista'; t.setAttribute('role', 'status');
+    if (s) { t.textContent = `${s.correo}. ${texto || 'Sincronizando…'}`; panel.append(t); const f = document.createElement('div'); f.className = 'fila'; panel.append(f); boton(f, 'Sincronizar', () => { texto = 'Sincronizando…'; pinta(); sincronizar(); }).className = 'sec'; boton(f, 'Salir de la cuenta', salir).className = 'sec'; }
+    else { t.textContent = texto || 'Entra para tener tus pizarras en cualquier computadora. Las que hay aquí se añaden a tu cuenta.'; panel.append(t); boton(panel, 'Entrar con Google', () => entrar().catch(e => aviso(e.message))).className = 'sec'; }
+    if (WEB && DESCARGA) { const a = document.createElement('a'); a.href = DESCARGA; a.textContent = 'Descargar la versión para Windows'; a.rel = 'noopener'; panel.append(a); }
+  }
+  globalThis.panelCuenta = p => { panel = document.createElement('section'); panel.className = 'cuenta'; panel.setAttribute('aria-label', 'Cuenta'); p.querySelector('.docu').after(panel); pinta(); };
+  listo = (async () => {
+    if (WEB) await puente.listo; const q = new URLSearchParams(location.search), c = q.get('code'); if (!c && !q.has('error')) return; history.replaceState(null, '', location.pathname);
+    if (!c) return aviso('No se inició la sesión: ' + (q.get('error_description') || q.get('error'))); const v = localStorage.verificador; delete localStorage.verificador; if (!v) return;
+    try { await ficha('pkce', { auth_code: c, code_verifier: v }); aviso('Sesión iniciada'); } catch (e) { aviso('No se inició la sesión: ' + e.message, true); }
+  })();
+  sincronizar();
+})();
