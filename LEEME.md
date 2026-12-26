@@ -30,6 +30,8 @@ El primer botón de la barra, **Resolver**, apaga todo o solo una parte: operaci
 
 Los resultados salen como fracción o en términos de π cuando el decimal sería largo: `2π+3π=` da `5π` y `1/3+1/3=` da `2/3`. Toca un resultado para verlo en decimal o en fracción; en **Ajustes > Forma de los resultados** se elige siempre una de las dos.
 
+Con letras sin valor, `=` opera la expresión: `3y-y=` da `2y`, `(x+1)^2=` da `x²+2x+1` y `x/2+x/3=` da `5x/6`. Si la letra ya tiene valor en la pizarra, sale el número.
+
 ## Líneas rectas y figuras
 
 Dibuja una línea con el lápiz o el resaltador y déjalo quieto medio segundo al final: se endereza y muestra sus grados (0 a 359, en sentido antihorario). Sin levantar, puedes estirarla y girarla.

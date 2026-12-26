@@ -1807,6 +1807,13 @@ fn linea_directa(texto: &str, letra: bool, env: &mut Entorno, aj: &Ajustes) -> V
                 return r;
             }
         }
+        // Una cuenta con letras sin valor se responde operada: 3y-y es 2y.
+        let l = sin_valor(&e, env);
+        if ult > 0 && !l.is_empty() && !matches!(e, Exp::Int(..)) && l.iter().all(|n| n.chars().count() == 1 || n.contains('_')) {
+            if let Some(t) = calculo::algebra(&e, expr, env, aj.grados) {
+                return json!({"tipo": "resultado", "algebra": true, "ejes": l, "resultado": t, "texto": texto});
+            }
+        }
         // Una integral sola también se dibuja, con su área.
         let mut area = match &e {
             Exp::Int(_, _, _, x) => repartir(&sin_valor(&e, env), "", x.split('#').next())
@@ -2132,6 +2139,26 @@ mod pruebas {
     }
 
     #[test]
+    fn algebra() {
+        for (t, e) in [
+            ("3y-y=", "2y"), ("2x+3x-x=", "4x"), ("2(x+3)-x=", "x+6"), ("(x+1)^2=", "x^2+2x+1"), ("(a+b)(a-b)=", "a^2-b^2"), ("(a+b)^2=", "a^2+2ab+b^2"), ("x*x^2=", "x^3"),
+            ("x/2+x/3=", "5x/6"), ("6x^2/(2x)=", "3x"), ("1/x+1/x=", "2/x"), ("1/(2x)+1/x=", "3/(2x)"), ("3y-3y=", "0"), ("y-3y=", "-2y"), ("0.5x+0.2x=", "0.7x"), ("πr+πr=", "2πr"), ("5+x-2=", "x+3"),
+            ("sin(x)+sin(x)=", "2sin(x)"), ("sqrt(x)*sqrt(x)=", "x"),
+        ] {
+            let r = linea(t, false, &mut Entorno::default(), &Ajustes { grados: false, monedas: Default::default() });
+            assert_eq!(r["resultado"].as_str(), Some(e), "{t} {r}");
+        }
+        // Con valor se calcula, y lo que ya está operado no se repite.
+        let (mut env, aj) = (Entorno::default(), Ajustes { grados: false, monedas: Default::default() });
+        for t in ["x+1=", "2+x=", "x*3=", "hola+hola="] {
+            assert_eq!(linea(t, false, &mut env, &aj)["tipo"], "error", "{t}");
+        }
+        linea("y=4", false, &mut env, &aj);
+        assert_eq!(linea("3y-y=", false, &mut env, &aj)["resultado"], "8");
+        assert_eq!(linea("y*x+x=", false, &mut env, &aj)["resultado"], "5x");
+    }
+
+    #[test]
     fn aritmetica() {
         for (a, b) in [
             ("12+35=", "47"), ("2+3*4=", "14"), ("(2+3)*4=", "20"), ("-2^2=", "-4"), ("2^3^2=", "512"), ("2^-1=", "0.5"),
@@ -2161,7 +2188,7 @@ mod pruebas {
         for (a, b) in [
             ("1 2 + 3 5 =", "47"), ("3 \\times ( 4 - 1 ) =", "9"), ("2 5 0 \\div 4 =", "62.5"), ("5 0 m i n f e e t =", "164.0419948 ft"),
             ("\\frac { 1 } { 2 } + \\frac { 1 } { 4 } =", "0.75"), ("\\sqrt { 1 6 } =", "4"), ("\\sqrt [ 3 ] { 2 7 } =", "3"),
-            ("\\operatorname { s i n } ( 3 0 ^ { \\circ } ) =", "0.5"), ("S + 2 =", "7"), ("2 ^ { 3 } =", "8"),
+            ("\\operatorname { s i n } ( 3 0 ^ { \\circ } ) =", "0.5"), ("S + 2 =", "7"), ("2 ^ { 3 } =", "8"), ("3 y - y =", "2y"), ("\\frac { x } { 2 } + \\frac { x } { 3 } =", "5x/6"),
         ] {
             assert_eq!(hoja(&[a], true)["resultado"], b, "{a}");
         }

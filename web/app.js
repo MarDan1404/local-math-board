@@ -398,20 +398,34 @@ function aprender() {
 }
 aprender.v = new Set();
 const rutasG = new WeakMap();
-/** Escribe un resultado; devuelve su ancho. y es la línea base. */
-function escribir(c, s, x, y, h, col) {
-  const x0 = x, m = s.match(/^([-+\d./π()]*\d[-+\d./π()]*)(.*)$/s); c.fillStyle = col; let resto = s;
-  if (conf.miLetra && m && [...m[1]].every(k => glifos[k] || /[/π()+]/.test(k))) {
+const FRACCION = /((?:\d+|\p{L}[⁰¹²³⁴-⁹₀-₉]*)+)\/(?:\(((?:\d+|\p{L}[⁰¹²³⁴-⁹₀-₉]*)+)\)|((?:\d+|\p{L}[⁰¹²³⁴-⁹₀-₉]*)+))/gu;
+/** Escribe un resultado; devuelve su ancho. y es la línea base. Con `apila`, las fracciones van con su raya y no como 2/3. */
+function escribir(c, s, x, y, h, col, apila) {
+  if (!apila) return escribirSeguido(c, s, x, y, h, col);
+  const x0 = x, k = h * .72, eje = y - h * .5, mia = [...s].every(q => !/\d/.test(q) || glifos[q]); let i = 0;
+  for (const m of s.matchAll(FRACCION)) {
+    if (m.index > i) x += escribirSeguido(c, s.slice(i, m.index), x, y, h, col, mia) + h * .1;
+    const n = m[1], d = m[2] || m[3], an = escribirSeguido(c, n, 0, 0, k, null, mia), ad = escribirSeguido(c, d, 0, 0, k, null, mia), w = Math.max(an, ad) + h * .3;
+    escribirSeguido(c, n, x + (w - an) / 2, eje - h * .22, k, col, mia); escribirSeguido(c, d, x + (w - ad) / 2, eje + h * .22 + k, k, col, mia);
+    c.strokeStyle = col; c.lineWidth = h * .08; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, eje); c.lineTo(x + w, eje); c.stroke();
+    x += w + h * .15; i = m.index + m[0].length;
+  }
+  if (i < s.length) x += escribirSeguido(c, s.slice(i), x, y, h, col, mia);
+  return x - x0;
+}
+/** Sin color solo mide. */
+function escribirSeguido(c, s, x, y, h, col, mia = true) {
+  const x0 = x, m = s.match(/^([-+\d./π()]*\d[-+\d./π()]*)(.*)$/s); if (col) c.fillStyle = col; let resto = s;
+  if (conf.miLetra && mia && m && [...m[1]].every(k => glifos[k] || /[/π()+]/.test(k))) {
     [...m[1]].forEach((k, i) => {
-      const v = glifos[k]; if (!v) { c.font = `${h * 1.15}px ${LETRA}`; c.fillText(k, x, y); x += c.measureText(k).width + .1 * h; return; }
+      const v = glifos[k]; if (!v) { c.font = `${h * 1.15}px ${LETRA}`; if (col) c.fillText(k, x, y); x += c.measureText(k).width + .1 * h; return; }
       const g = v[i % v.length];
-      c.save(); c.translate(x, y); c.scale(h, h);
-      for (const t of g.t) { let r = rutasG.get(t); if (!r) rutasG.set(t, r = rutaTrazo(t.p, t.w, 0, t.k)); c.fill(r); }
-      c.restore(); x += (g.a + .2) * h;
+      if (col) { c.save(); c.translate(x, y); c.scale(h, h); for (const t of g.t) { let r = rutasG.get(t); if (!r) rutasG.set(t, r = rutaTrazo(t.p, t.w, 0, t.k)); c.fill(r); } c.restore(); }
+      x += (g.a + .2) * h;
     });
     resto = m[2];
   }
-  if (resto) { c.font = `${h * 1.15}px ${LETRA}`; c.fillText(resto, x, y); x += c.measureText(resto).width; }
+  if (resto) { c.font = `${h * 1.15}px ${LETRA}`; if (col) c.fillText(resto, x, y); x += c.measureText(resto).width; }
   return x - x0;
 }
 function lugar(l) {
@@ -460,8 +474,8 @@ function pintaMate(c) {
       if (conf.resultados === 'sugerir' && !(doc.aceptadas || []).includes(clave(l))) { chip(c, l, 'Resolver', p, 'resolver'); continue; }
       const f = lim((ahora - visto.get(k)) / 380, 0, 1); if (f < 1) animando = true;
       c.save(); if (f < 1) { c.beginPath(); c.rect(p.x - 5, p.y - p.h * 2, f * (l.resultado.length + 1) * p.h, p.h * 3.4); c.clip(); }
-      const w = escribir(c, rotulo(l), p.x, p.y, p.h, acento); c.restore();
-      zonas.push({ l, c: [p.x - 4, p.y - p.h * 1.3, p.x + w + 4, p.y + p.h * .5], ver: 1 });
+      const w = escribir(c, rotulo(l), p.x, p.y, p.h, acento, l.exacta || l.algebra), alta = (l.exacta || l.algebra) && l.resultado.includes('/') ? p.h * .35 : 0; c.restore();
+      zonas.push({ l, c: [p.x - 4, p.y - p.h * 1.3 - alta, p.x + w + 4, p.y + p.h * .5 + alta], ver: 1 });
       p.x += w + p.h * .5;
     }
     if (conf.resolver.graficas && dibujable(l) && !doc.objetos.some(o => o.t === 'grafica' && o.ecs.some(e => e.ids.some(i => l.ids.includes(i))))) chip(c, l, rotuloGrafica(l), p, 'graficar');
@@ -1178,7 +1192,7 @@ function paraLatex(n) {
   for (const q of hoja.lineas) {
     if (q.ids[0].startsWith('ec:')) continue; const l = conValor(q), os = l.ids.map(i => obj(i.split(':')[0])).filter(Boolean); for (const o of os) usados.add(o.id);
     // Lo que no se entiende o se leyó con dudas va como se escribió.
-    v.push([l.caja[1], (l.tipo === 'error' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.exacta ? l.resultado.replace(/([\dπ^]+)\/(?:\(([\dπ^]+)\)|([\dπ^]+))/g, (q, a, b, c) => `((${a})/(${b || c}))`) : l.resultado : null }, l.ids]);
+    v.push([l.caja[1], (l.tipo === 'error' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.exacta || l.algebra ? l.resultado.replace(/([\d\p{L}^_]+)\/(?:\(([\d\p{L}^_]+)\)|([\d\p{L}^_]+))/gu, (q, a, b, c) => `((${a})/(${b || c}))`) : l.resultado : null }, l.ids]);
   }
   const mete = (y, x) => { const i = v.findIndex(q => q[0] > y); v.splice(i < 0 ? v.length : i, 0, [y, x]); };
   for (const o of doc.objetos) {

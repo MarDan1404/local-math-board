@@ -1,5 +1,7 @@
 //! Derivadas exactas, su simplificación, ecuaciones de una incógnita e integrales hasta el infinito.
 use super::*;
+use std::collections::BTreeMap;
+use std::f64::consts::PI;
 
 fn num(v: f64) -> Exp {
     Exp::Val(Cant::num(v))
@@ -152,11 +154,13 @@ fn fraccion(v: f64) -> Option<(f64, f64)> {
 
 // ---------------------------------------------------------------- Forma exacta
 
-/// Fracciones por potencias de π: 2π+1/3 es {1: 2/1, 0: 1/3}. Vacío es 0.
-type Exacta = std::collections::BTreeMap<i32, (i128, i128)>;
+/// Letras, y π, con su exponente. Vacío es un número suelto.
+type Mono = BTreeMap<String, i32>;
+/// Fracciones por monomios: 2πr+1/3 es {π·r: 2/1, 1: 1/3}. Vacío es 0.
+type Exacta = BTreeMap<Mono, (i128, i128)>;
 
 /// La suma de los términos, ya reducida. `None` si las cifras se disparan.
-fn juntar(v: impl IntoIterator<Item = (i32, i128, i128)>) -> Option<Exacta> {
+fn juntar(v: impl IntoIterator<Item = (Mono, i128, i128)>) -> Option<Exacta> {
     let mut o = Exacta::new();
     for (k, n, d) in v {
         let (a, b) = o.get(&k).copied().unwrap_or((0, 1));
@@ -176,15 +180,33 @@ fn juntar(v: impl IntoIterator<Item = (i32, i128, i128)>) -> Option<Exacta> {
     Some(o)
 }
 
+fn racional(n: i128, d: i128) -> Option<Exacta> {
+    juntar([(Mono::new(), n, d)])
+}
+
+fn letra(x: &str) -> Option<Exacta> {
+    juntar([(Mono::from([(x.into(), 1)]), 1, 1)])
+}
+
 fn multiplicar(a: &Exacta, b: &Exacta) -> Option<Exacta> {
-    let v: Option<Vec<_>> = a.iter().flat_map(|(i, x)| b.iter().map(move |(j, y)| Some((i + j, x.0.checked_mul(y.0)?, x.1.checked_mul(y.1)?)))).collect();
+    if a.len() * b.len() > 1000 {
+        return None;
+    }
+    let v: Option<Vec<_>> = a.iter().flat_map(|(i, x)| b.iter().map(move |(j, y)| {
+        let mut m = i.clone();
+        for (l, k) in j {
+            *m.entry(l.clone()).or_default() += k;
+        }
+        m.retain(|_, k| *k != 0);
+        Some((m, x.0.checked_mul(y.0)?, x.1.checked_mul(y.1)?))
+    })).collect();
     juntar(v?)
 }
 
 /// Solo se da la vuelta a un término suelto.
 fn invertir(a: &Exacta) -> Option<Exacta> {
-    let (k, (n, d)) = a.iter().next().filter(|_| a.len() == 1)?;
-    juntar([(-k, *d, *n)])
+    let (m, (n, d)) = a.iter().next().filter(|_| a.len() == 1)?;
+    juntar([(m.iter().map(|(l, k)| (l.clone(), -k)).collect(), *d, *n)])
 }
 
 /// Una fracción, o una fracción de π, a partir de su valor: sin(π/6) es 1/2.
@@ -193,27 +215,30 @@ fn reconocer(v: f64) -> Option<Exacta> {
         return None;
     }
     let busca = |v: f64| (1..=360).find(|q| (v * *q as f64 - (v * *q as f64).round()).abs() < 1e-11 * *q as f64).map(|q| ((v * q as f64).round() as i128, q));
-    let (k, (n, d)) = busca(v).map(|f| (0, f)).or_else(|| busca(v / std::f64::consts::PI).map(|f| (1, f)))?;
-    if n == 0 && v != 0.0 { None } else { juntar([(k, n, d)]) }
+    let (n, r) = match busca(v) {
+        Some((n, d)) => (n, racional(n, d)?),
+        None => busca(v / PI).and_then(|(n, d)| Some((n, multiplicar(&racional(n, d)?, &letra("π")?)?)))?,
+    };
+    (n != 0 || v == 0.0).then_some(r)
 }
 
 fn exacta(e: &Exp, env: &Entorno, grados: bool) -> Option<Exacta> {
     let ex = |e: &Exp| exacta(e, env, grados);
     match e {
-        Exp::Val(c) if c.d == SIN && c.v == std::f64::consts::PI / 180.0 => juntar([(1, 1, 180)]),
+        Exp::Val(c) if c.d == SIN && c.v == PI / 180.0 => multiplicar(&racional(1, 180)?, &letra("π")?),
         // 0.25 se guarda tal como se escribió: 25/100.
         Exp::Val(c) if c.d == SIN && c.u.is_none() => {
             let s = c.v.to_string();
             let (a, b) = s.split_once('.').unwrap_or((&s, ""));
-            juntar([(0, format!("{a}{b}").parse().ok()?, 10i128.checked_pow(b.len() as u32)?)])
+            racional(format!("{a}{b}").parse().ok()?, 10i128.checked_pow(b.len() as u32)?)
         }
-        Exp::Var(n) if (n == "pi" || n == "π") && !env.v.contains_key(n) => juntar([(1, 1, 1)]),
-        Exp::Neg(a) => multiplicar(&ex(a)?, &juntar([(0, -1, 1)])?),
-        Exp::Porc(a) => multiplicar(&ex(a)?, &juntar([(0, 1, 100)])?),
+        Exp::Var(n) if n != "e" && !env.v.contains_key(n) => letra(if n == "pi" { "π" } else { n }),
+        Exp::Neg(a) => multiplicar(&ex(a)?, &racional(-1, 1)?),
+        Exp::Porc(a) => multiplicar(&ex(a)?, &racional(1, 100)?),
         Exp::Bin('+' | '-', _, b) if matches!(&**b, Exp::Porc(_)) => None,
         Exp::Bin(o @ ('+' | '-'), a, b) => {
             let (a, b, s) = (ex(a)?, ex(b)?, if *o == '-' { -1 } else { 1 });
-            juntar(a.iter().map(|(k, f)| (*k, f.0, f.1)).chain(b.iter().map(|(k, f)| (*k, s * f.0, f.1))))
+            juntar(a.into_iter().map(|(k, f)| (k, f.0, f.1)).chain(b.into_iter().map(|(k, f)| (k, s * f.0, f.1))))
         }
         Exp::Bin('*', a, b) => multiplicar(&ex(a)?, &ex(b)?),
         Exp::Bin('/', a, b) => multiplicar(&ex(a)?, &invertir(&ex(b)?)?),
@@ -222,35 +247,78 @@ fn exacta(e: &Exp, env: &Entorno, grados: bool) -> Option<Exacta> {
             if n < 0 {
                 a = invertir(&a)?;
             }
-            (0..n.abs()).try_fold(juntar([(0, 1, 1)])?, |s, _| multiplicar(&s, &a))
+            (0..n.abs()).try_fold(racional(1, 1)?, |s, _| multiplicar(&s, &a))
         }
         e => valor(e, env, grados).ok().filter(|c| c.d == SIN && c.u.is_none()).and_then(|c| reconocer(c.v)),
     }
 }
 
-fn texto_exacto(e: &Exacta) -> String {
+/// Con `decimal`, los números van con coma y no como fracción: 0.7x y no 7x/10.
+fn texto_exacto(e: &Exacta, decimal: bool) -> String {
+    // De mayor a menor grado, y dentro del grado por orden de letras: x²+xy+y²+x+1.
+    let mut v: Vec<_> = e.iter().collect();
+    v.sort_by_cached_key(|(m, _)| {
+        let l = m.iter().filter(|(l, _)| *l != "π");
+        (-l.clone().map(|(_, k)| k).sum::<i32>(), l.map(|(l, k)| l.repeat(k.unsigned_abs() as usize)).collect::<String>(), -m.get("π").unwrap_or(&0))
+    });
     let mut s = String::new();
-    for (k, (n, d)) in e.iter().rev() {
-        let pi = match k.abs() { 0 => String::new(), 1 => "π".into(), k => format!("π^{k}") };
-        let arriba = match (*k > 0, n.abs()) { (true, 1) => pi.clone(), (true, n) => format!("{n}{pi}"), (_, n) => n.to_string() };
-        let abajo = match (*k < 0, *d) { (true, 1) => pi, (true, d) => format!("({d}{pi})"), (_, 1) => String::new(), (_, d) => d.to_string() };
+    for (m, (n, d)) in v {
+        let letras = |signo: i32| {
+            let mut o = String::new();
+            // π va delante de las letras: 2πr.
+            for (l, k) in m.iter().filter(|(l, _)| *l == "π").chain(m.iter().filter(|(l, _)| *l != "π")).filter(|(_, k)| *k * signo > 0) {
+                let larga = |t: &str| t.chars().count() > 1 && !t.contains('_');
+                o += if !o.is_empty() && (larga(l) || larga(&o) && m.keys().any(|l| larga(l))) { "·" } else { "" };
+                o += l;
+                if k.abs() > 1 {
+                    o += &format!("^{}", k.abs());
+                }
+            }
+            o
+        };
+        let (arriba, abajo) = (letras(1), letras(-1));
+        let (n1, d1) = if decimal { (texto_num(n.unsigned_abs() as f64 / *d as f64), 1) } else { (n.abs().to_string(), *d) };
         s += if *n < 0 { "-" } else if s.is_empty() { "" } else { "+" };
-        s += &arriba;
-        if !abajo.is_empty() {
-            s += "/";
-            s += &abajo;
-        }
+        s += &if n1 == "1" && !arriba.is_empty() { arriba } else { n1 + &arriba };
+        s += &match (d1, abajo.is_empty()) {
+            (1, true) => String::new(),
+            (1, _) if abajo.chars().count() == 1 => format!("/{abajo}"),
+            (1, _) => format!("/({abajo})"),
+            (d, true) => format!("/{d}"),
+            (d, _) => format!("/({d}{abajo})"),
+        };
     }
-    s
+    if s.is_empty() { "0".into() } else { s }
+}
+
+/// Sin lo que cambia al pasar una cuenta a limpio, para saber si `t` dice algo nuevo.
+fn pelado(t: &str) -> String {
+    t.replace("pi", "π").replace(['(', ')', ' ', '*', '·'], "")
 }
 
 /// El resultado `v` como fracción o en términos de π, si dice algo que el decimal o la propia cuenta no digan.
 pub(super) fn exacto(e: &Exp, expr: &str, v: f64, env: &Entorno, grados: bool) -> Option<String> {
     let propia = if matches!(e, Exp::Int(..) | Exp::Fun(..)) { None } else { exacta(e, env, grados) };
     let r = propia.or_else(|| reconocer(v))?;
-    let n: f64 = r.iter().map(|(k, f)| f.0 as f64 / f.1 as f64 * std::f64::consts::PI.powi(*k)).sum();
-    let (t, limpia) = (texto_exacto(&r), expr.replace("pi", "π").replace(['(', ')', ' ', '*', '·'], ""));
-    ((n - v).abs() <= 1e-9 * (1.0 + v.abs()) && t.contains(['/', 'π']) && r.values().all(|f| f.1 < 10_000) && t.replace(['(', ')'], "") != limpia).then_some(t)
+    let n: f64 = r.iter().map(|(m, f)| f.0 as f64 / f.1 as f64 * PI.powi(m.get("π").copied().unwrap_or(0))).sum();
+    let t = texto_exacto(&r, false);
+    ((n - v).abs() <= 1e-9 * (1.0 + v.abs()) && t.contains(['/', 'π']) && r.values().all(|f| f.1 < 10_000) && pelado(&t) != pelado(expr)).then_some(t)
+}
+
+/// Una cuenta con letras sin valor, ya operada: 3y-y es 2y. `None` si no hay nada que juntar.
+pub(super) fn algebra(e: &Exp, expr: &str, env: &Entorno, grados: bool) -> Option<String> {
+    let t = match exacta(e, env, grados) {
+        Some(r) if r.len() <= 12 => texto_exacto(&r, expr.contains('.')),
+        Some(_) => return None,
+        None => texto(&simple(e)),
+    };
+    // Cambiar solo el orden, «2+x» por «x+2», no es un resultado.
+    let signos = |t: &str| {
+        let mut c: Vec<char> = pelado(t).replace('+', "").chars().collect();
+        c.sort_unstable();
+        c
+    };
+    (signos(&t) != signos(expr)).then_some(t)
 }
 
 // ---------------------------------------------------------------- Simplificar
@@ -605,7 +673,7 @@ fn escribir(x: &str, mut r: Vec<f64>, tope: usize) -> (String, Option<String>) {
         let s: Vec<String> = r.iter().enumerate().map(|(i, v)| format!("{x}{} = {}", if r.len() == 1 { String::new() } else { sub(i) }, t(*v))).collect();
         s.join(",  ") + if mas { " …" } else { "" }
     };
-    let exacto = junta(&|v| reconocer(v).map(|e| texto_exacto(&e)).filter(|t| t.contains(['/', 'π'])).unwrap_or_else(|| texto_num(v)));
+    let exacto = junta(&|v| reconocer(v).map(|e| texto_exacto(&e, false)).filter(|t| t.contains(['/', 'π'])).unwrap_or_else(|| texto_num(v)));
     (junta(&texto_num), Some(exacto).filter(|t| t.contains(['/', 'π'])))
 }
 
