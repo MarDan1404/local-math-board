@@ -72,12 +72,18 @@ La segunda orden mide el lector con letra sintética (`node pruebas/genera.js > 
 `PIZARRA_PUERTO=7118` arranca una copia de prueba sin tocar la que está en uso.
 Después de compilar, copia `target/release/local-math-board.exe` como `Local Math Board.exe`.
 
+## En el navegador
+
+https://mardan1404.github.io/local-math-board/ es la misma pizarra, sin instalar nada. Desde ahí se descarga también el programa de Windows.
+
 ## Cuenta: Local y En la nube
 
 En **Mis pizarras**, entra con Google. El panel queda con dos lados:
 
 - **Local**: solo en este equipo. Lo que ya tenías antes de entrar se queda aquí.
 - **En la nube**: se sincroniza en todos tus equipos, con una copia aquí para trabajar sin internet.
+
+Para guardar en la nube, tu correo tiene que estar aprobado por quien administra la pizarra.
 
 **Fusionar con la nube** pasa todas las locales; el botón de la nube junto a una pizarra pasa solo esa.
 
