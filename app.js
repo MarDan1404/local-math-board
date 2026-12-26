@@ -64,9 +64,9 @@ async function pedir(ruta, datos, metodo) {
 
 // Los objetos nunca se modifican: se sustituyen. Así deshacer es guardar la lista anterior.
 function hito() { atras.push(doc.objetos); if (atras.length > 200) atras.shift(); adelante = []; }
-function poner(lista, conHito = true) { if (conHito) hito(); doc.objetos = lista; cambio(); }
+function poner(lista, conHito = true) { if (conHito) hito(); doc.objetos = seguir(doc.objetos, lista); cambio(); ficha.ejes?.(); }
 function parche(id, p, conHito = true) { poner(doc.objetos.map(o => o.id === id ? { ...o, ...p } : o), conHito); }
-function anadir(...os) { poner([...doc.objetos, ...os]); }
+function anadir(...os) { poner([...doc.objetos, ...os.map(o => DIBUJO.includes(o.t) && o.en === undefined ? { ...o, en: planoDe(o, doc.objetos) } : o)]); }
 function cambio() { pintar(); calcularLuego(); guardarLuego(); botones(); }
 function deshacer(de, a) {
   if (!de.length) return;
@@ -112,6 +112,7 @@ function local(o, x, y) {
   return [mx + (x - mx) * k - (y - my) * s, my + (x - mx) * s + (y - my) * k];
 }
 function toca(o, x, y, r) {
+  const g = o.en && obj(o.en); if (g && !dentroDe(g, x, y)) return false;
   if (o.t === 'flecha') { const [a, b] = puntas(o); return distSeg(x, y, a, b) < r + 4; }
   const c = caja(o); if (x < c[0] - r || x > c[2] + r || y < c[1] - r || y > c[3] + r) return false;
   if (o.t !== 'trazo') { const [a, b] = local(o, x, y); return a >= o.x && a <= o.x + o.w && b >= o.y && b <= o.y + o.h; }
@@ -121,7 +122,7 @@ function toca(o, x, y, r) {
 }
 const encontrar = (x, y, f = () => true) => { for (let i = doc.objetos.length; i--;) if (f(doc.objetos[i]) && toca(doc.objetos[i], x, y, 6 / cam.z)) return doc.objetos[i]; };
 function ampliar(o) { return o.g ? doc.objetos.filter(q => q.g === o.g).map(q => q.id) : [o.id]; }
-const cajaSel = () => unirCajas([...sel].map(i => caja(obj(i))));
+const cajaSel = () => { const os = [...sel].map(obj), v = aLaVista(os); return unirCajas(v.length ? v : os.map(caja)); };
 
 /** Aplica escala, giro y desplazamiento: q = (q-c)·e girado r, + c + d. */
 function transformar(o, m) {
@@ -137,6 +138,43 @@ function transformar(o, m) {
   if (o.tam) r.tam = o.tam * (o.t === 'texto' ? ey : Math.min(ex, ey));
   return r;
 }
+
+// ---------------------------------------------------------------- Lo dibujado dentro de un plano
+// Un dibujo hecho dentro de una gráfica guarda su id en `en` ('' si está suelto) y la sigue como si fuera una curva más.
+const DIBUJO = ['trazo', 'figura', 'flecha', 'texto'];
+const deLocal = (o, x, y) => local({ ...o, rot: -(o.rot || 0) }, x, y);
+function dentroDe(g, x, y) { const [u, v] = local(g, x, y); return u >= g.x && u <= g.x + g.w && v >= g.y && v <= g.y + plano(g).h; }
+/** La gráfica de `lista` en la que está dibujado `o`, al menos nueve décimas partes de él; '' si ninguna. */
+function planoDe(o, lista) {
+  if (!DIBUJO.includes(o.t) || o.t === 'flecha' && (o.a.id || o.b.id)) return '';
+  const gs = lista.filter(g => g.t === 'grafica'); if (!gs.length) return '';
+  const c = caja(o), q = o.t === 'trazo' ? [] : o.t === 'flecha' ? puntas(o) : [[c[0], c[1]], [c[2], c[1]], [c[2], c[3]], [c[0], c[3]]];
+  if (o.t === 'trazo') for (let i = 0; i < o.p.length; i += 3) q.push([o.p[i], o.p[i + 1]]);
+  return gs.findLast(g => q.filter(p => dentroDe(g, ...p)).length >= q.length * .9)?.id || '';
+}
+/** Las pizarras de antes no guardaban `en`: lo dibujado encima de una gráfica pasa a ser suyo. */
+function anclar(os) { const gs = []; return os.map(o => { if (o.t === 'grafica') gs.push(o); return gs.length && o.en === undefined && DIBUJO.includes(o.t) ? { ...o, en: planoDe(o, gs) } : o; }); }
+/** El dibujo `o` cuando su gráfica pasa de `a` a `b`: conserva sus coordenadas en los ejes, no su grosor ni el tamaño del texto. */
+function llevar(o, a, b) {
+  const V = g => g.dim === 3 ? { x0: 0, x1: 1, y0: 0, y1: 1 } : g.v, va = V(a), vb = V(b), ha = plano(a).h, hb = plano(b).h;
+  const kx = b.w / a.w * (va.x1 - va.x0) / (vb.x1 - vb.x0), ky = hb / ha * (va.y1 - va.y0) / (vb.y1 - vb.y0), ox = b.x + (va.x0 - vb.x0) / (vb.x1 - vb.x0) * b.w, oy = b.y + (vb.y1 - va.y1) / (vb.y1 - vb.y0) * hb;
+  const f = (x, y) => { const [u, v] = local(a, x, y); return deLocal(b, ox + (u - a.x) * kx, oy + (v - a.y) * ky).map(q => Math.round(q * 1e4) / 1e4); };
+  if (o.t === 'trazo') { const p = o.p.slice(); for (let i = 0; i < p.length; i += 3) [p[i], p[i + 1]] = f(p[i], p[i + 1]); return { ...o, p }; }
+  if (o.t === 'flecha') { const q = e => { const [x, y] = f(e.x, e.y); return { ...e, x, y }; }; return { ...o, a: q(o.a), b: q(o.b) }; }
+  const [mx, my] = f(o.x + o.w / 2, o.y + o.h / 2), w = o.t === 'texto' ? o.w : o.w * kx, h = o.t === 'texto' ? o.h : o.h * ky;
+  return { ...o, x: mx - w / 2, y: my - h / 2, w, h, rot: (o.rot || 0) + (b.rot || 0) - (a.rot || 0) };
+}
+/** Al sustituir la lista `antes` por `lista`, lleva detrás de cada gráfica que cambió lo dibujado en ella. */
+function seguir(antes, lista) {
+  const m = new Map(); for (const b of lista) if (b.t === 'grafica') { const a = antes.find(o => o.id === b.id); if (a && ['x', 'y', 'w', 'h', 'v', 'rot'].some(k => a[k] !== b[k])) m.set(b.id, [a, b]); }
+  if (!m.size) return lista; const viejos = new Set(antes);
+  // Lo que ya cambió por su cuenta, porque también estaba elegido, no se mueve dos veces.
+  return lista.map(o => o.en && m.has(o.en) && viejos.has(o) ? llevar(o, ...m.get(o.en)) : o);
+}
+/** Las cajas de lo que se ve: lo que sale del plano por moverlo o acercarlo no cuenta. */
+function aLaVista(os) { return os.flatMap(o => { const c = caja(o), g = o.en && obj(o.en); if (!g) return [c]; const k = caja(g), r = [Math.max(c[0], k[0]), Math.max(c[1], k[1]), Math.min(c[2], k[2]), Math.min(c[3], k[3])]; return r[0] <= r[2] && r[1] <= r[3] ? [r] : []; }); }
+/** Lo elegido y lo dibujado en las gráficas elegidas, en el orden de la pizarra. */
+const elegidos = () => doc.objetos.filter(o => sel.has(o.id) || sel.has(o.en));
 
 // ---------------------------------------------------------------- Dibujo
 let pedido = false;
@@ -292,10 +330,15 @@ function visibleTodo(c, v, objetos, conMate) {
     const d = o.x > p.x ? 1 : -1, a = [p.x + (d > 0 ? p.w : 0), p.y + p.h / 2], b = [o.x + (d > 0 ? 0 : o.w), o.y + o.h / 2], m = (a[0] + b[0]) / 2;
     c.strokeStyle = o.c; c.lineWidth = 2.5; c.beginPath(); c.moveTo(...a); c.bezierCurveTo(m, a[1], m, b[1], ...b); c.stroke();
   }
+  const gs = new Map(objetos.filter(o => o.t === 'grafica').map(o => [o.id, o]));
   for (const o of objetos) {
     const k = caja(o); if (k[2] + 20 < v[0] || k[0] - 20 > v[2] || k[3] + 20 < v[1] || k[1] - 20 > v[3]) if (!mat) continue;
     if (editando?.id === o.id && o.t === 'texto') continue;
-    pintaObjeto(c, mat && sel.has(o.id) ? transformar(o, mat) : o);
+    const g = o.en && (gs.get(o.en) || obj(o.en)), va = mat && sel.has(o.id), q = va ? transformar(o, mat) : o;
+    // Un dibujo que se arrastra fuera de su plano se ve entero.
+    if (!g || va && !sel.has(g.id)) { pintaObjeto(c, q); continue; }
+    const b = mat && sel.has(g.id) ? transformar(g, mat) : g, { x, y, w, h } = plano(b);
+    c.save(); c.beginPath(); pol(c, [[x, y], [x + w, y], [x + w, y + h], [x, y + h]].map(p => deLocal(b, ...p))); c.clip(); pintaObjeto(c, b === g || va ? q : llevar(o, g, b)); c.restore();
   }
   if (conMate) pintaMate(c);
 }
@@ -325,10 +368,10 @@ async function calcular() {
   calculando = true; const lento = setTimeout(() => $('#estado').textContent = 'Leyendo…', 500);
   const v = vez;
   try {
-    const trazos = doc.objetos.filter(o => o.t === 'trazo' && !o.m && !o.fig).map(o => { const p = []; for (let i = 0; i < o.p.length; i += 3) p.push(o.p[i], o.p[i + 1]); return { id: o.id, p }; });
+    const trazos = doc.objetos.filter(o => o.t === 'trazo' && !o.m && !o.fig && aLaVista([o]).length).map(o => { const p = []; for (let i = 0; i < o.p.length; i += 3) p.push(o.p[i], o.p[i + 1]); return { id: o.id, p }; });
     const textos = [];
     for (const o of doc.objetos) {
-      if (o.t === 'texto') { cx.font = `${o.tam}px ${LETRA}`; o.texto.split('\n').forEach((l, i) => { if (/[=<>≤≥∫]/.test(l)) textos.push({ id: o.id + ':' + i, x: o.x, y: o.y + i * linTexto(o.tam), w: cx.measureText(l).width, h: linTexto(o.tam), texto: l }); }); }
+      if (o.t === 'texto' && aLaVista([o]).length) { cx.font = `${o.tam}px ${LETRA}`; o.texto.split('\n').forEach((l, i) => { if (/[=<>≤≥∫]/.test(l)) textos.push({ id: o.id + ':' + i, x: o.x, y: o.y + i * linTexto(o.tam), w: cx.measureText(l).width, h: linTexto(o.tam), texto: l }); }); }
       if (o.t === 'grafica') o.ecs.forEach((e, i) => { if (e.manual) textos.push({ id: `ec:${o.id}:${i}`, x: 0, y: 1e8 + i * 100, w: 10, h: 50, texto: e.texto }); });
     }
     const r = await pedir('/api/hoja', { trazos, textos, correcciones: doc.correcciones, grados: conf.grados, monedas: conf.monedas });
@@ -539,7 +582,7 @@ function refrescaFicha(l) {
 /** Pasa una línea a mano a texto con el mismo tamaño y lugar, para poder cambiar sus números. */
 function aTexto(l, texto) {
   if (!l.letra) return l.ids[0];
-  const h = lugar(l)?.h || 30, o = medirTexto({ id: nid(), t: 'texto', x: l.caja[0], y: 0, tam: h * 1.35, texto: bonito(texto), c: obj(l.ids[0])?.c }); o.y = (l.caja[1] + l.caja[3]) / 2 - o.h / 2;
+  const h = lugar(l)?.h || 30, o = medirTexto({ id: nid(), t: 'texto', x: l.caja[0], y: 0, tam: h * 1.35, texto: bonito(texto), c: obj(l.ids[0])?.c }); o.y = (l.caja[1] + l.caja[3]) / 2 - o.h / 2; o.en = planoDe(o, doc.objetos);
   const k = o.id + ':0'; poner([...doc.objetos.filter(q => !l.ids.includes(q.id)), o].map(q => q.t === 'grafica' ? { ...q, ecs: q.ecs.map(e => e.ids.some(i => l.ids.includes(i)) ? { ...e, ids: [k] } : e) } : q), false);
   return k;
 }
@@ -591,17 +634,20 @@ const pasoEje = r => { const p = 10 ** Math.floor(Math.log10(r / 6)), k = r / 6 
 const cifra = v => typeof v === 'string' ? v : String(+v.toPrecision(6));
 /** Texto de una ecuación para leerlo, no para volver a calcularlo. */
 const lindo = t => bonito(t).replace(/([_^])(?:\((-?\d+)\)|(-?\d+)(?![\d.]))/g, (q, s, a, b, i, todo) => s === '_' && todo[i - 1] !== '∫' ? q : [...(a ?? b)].map(k => (s === '^' ? '⁰¹²³⁴⁵⁶⁷⁸⁹⁻' : '₀₁₂₃₄₅₆₇₈₉₋')[k === '-' ? 10 : +k]).join('')).replaceAll('*', '·').replaceAll('<=', '≤').replaceAll('>=', '≥');
+/** Los nombres puestos a mano o, si no, los de la primera ecuación. */
+function nombresEjes(o) { const e = o.ecs.find(e => e.ejes), [a, b] = !e ? ['x', 'y'] : e.nombre === 'x' ? ['x', e.ejes[0]] : [e.ejes[0], e.nombre]; return [o.nx || a, o.ny || b]; }
+/** Cada cuánto va una marca y cada cuántas lleva número, para que no se pisen. Sin `paso`, o si no caben, automático. */
+function marcas(rango, largo, paso, hueco) { const s = paso / rango * largo; if (!(s >= 4)) return [pasoEje(rango * 420 / largo), 1]; return [paso, hueco > s ? pasoEje(hueco / s * 6) : 1]; }
 function pintaGrafica(c, todo) {
   c.fillStyle = conf.oscuro ? '#262628' : '#ffffff'; redondo(c, todo, 12); c.fill(); c.strokeStyle = conf.oscuro ? '#55555a' : '#cfcfd4'; c.lineWidth = 1.2; c.stroke(); c.clip();
   const o = plano(todo); pintaPar(c, todo); c.beginPath(); c.rect(o.x, o.y, o.w, o.h); c.clip();
   if (o.dim === 3) return pinta3D(c, o);
   const { x, y, w, h, v } = o, X = q => x + (q - v.x0) / (v.x1 - v.x0) * w, Y = q => y + h - (q - v.y0) / (v.y1 - v.y0) * h, t = tinta('auto');
-  c.lineWidth = 1.2; c.lineCap = 'butt'; c.font = `11px ${UI}`; const px = pasoEje((v.x1 - v.x0) * 420 / w), py = pasoEje((v.y1 - v.y0) * 420 / h), ex = lim(X(0), x + 2, x + w - 30), ey = lim(Y(0), y + 12, y + h - 4);
-  for (let q = Math.ceil(v.x0 / px) * px; q <= v.x1; q += px) { c.strokeStyle = t; c.globalAlpha = .1; c.beginPath(); c.moveTo(X(q), y); c.lineTo(X(q), y + h); c.stroke(); c.globalAlpha = .65; c.fillStyle = t; if (Math.abs(q) > px / 2) c.fillText(cifra(q), X(q) + 3, Math.min(ey + 13, y + h - 4)); }
-  for (let q = Math.ceil(v.y0 / py) * py; q <= v.y1; q += py) { c.globalAlpha = .1; c.beginPath(); c.moveTo(x, Y(q)); c.lineTo(x + w, Y(q)); c.stroke(); c.globalAlpha = .65; if (Math.abs(q) > py / 2) c.fillText(cifra(q), ex + 4, Y(q) - 3); }
+  c.lineWidth = 1.2; c.lineCap = 'butt'; c.font = `11px ${UI}`; const anchoN = Math.max(...[v.x0, v.x1].map(q => c.measureText(cifra(o.px ? Math.trunc(q / o.px) * o.px : 0)).width)) + 8, [px, nx] = marcas(v.x1 - v.x0, w, o.px, anchoN), [py, ny] = marcas(v.y1 - v.y0, h, o.py, 15), ex = lim(X(0), x + 2, x + w - 30), ey = lim(Y(0), y + 12, y + h - 4);
+  for (let i = Math.ceil(v.x0 / px); i * px <= v.x1; i++) { const q = i * px; c.strokeStyle = t; c.globalAlpha = .1; c.beginPath(); c.moveTo(X(q), y); c.lineTo(X(q), y + h); c.stroke(); c.globalAlpha = .65; c.fillStyle = t; if (i && i % nx === 0) c.fillText(cifra(q), X(q) + 3, Math.min(ey + 13, y + h - 4)); }
+  for (let i = Math.ceil(v.y0 / py); i * py <= v.y1; i++) { const q = i * py; c.globalAlpha = .1; c.beginPath(); c.moveTo(x, Y(q)); c.lineTo(x + w, Y(q)); c.stroke(); c.globalAlpha = .65; if (i && i % ny === 0) c.fillText(cifra(q), ex + 4, Y(q) - 3); }
   c.globalAlpha = .75; c.lineWidth = 1.4; c.beginPath(); c.moveTo(X(0), y); c.lineTo(X(0), y + h); c.moveTo(x, Y(0)); c.lineTo(x + w, Y(0)); c.stroke(); c.globalAlpha = 1;
-  const e0 = o.ecs.find(e => e.ejes);
-  if (e0) { const inv = e0.nombre === 'x'; c.font = `italic 14px ${UI}`; c.fillText(inv ? 'x' : e0.ejes[0], x + w - 16, ey - 6); c.fillText(inv ? e0.ejes[0] : e0.nombre, ex + 6, y + 16); }
+  const [n1, n2] = nombresEjes(o); c.font = `italic 14px ${UI}`; c.textAlign = 'right'; c.fillText(n1, x + w - 8, ey - 6); c.textAlign = 'left'; c.fillText(n2, ex + 6, y + 16);
   const ms = o.ecs.map(e => !e.oculta && e.ejes && (e.ejes.length === 1 || e.clase === 'reg') ? muestra(e, v, 2, o) : null);
   // Primero los rellenos, para que ninguna zona tape una curva.
   const M = new DOMMatrix([w / (v.x1 - v.x0), 0, 0, -h / (v.y1 - v.y0), X(0), Y(0)]);
@@ -685,7 +731,7 @@ function fusionar(gs) {
   let n = gs[0]; for (const g of gs.slice(1)) n = fundir(n, g.ecs, g.par);
   const vs = gs.map(g => g.v); n.v = { x0: Math.min(...vs.map(v => v.x0)), x1: Math.max(...vs.map(v => v.x1)), y0: Math.min(...vs.map(v => v.y0)), y1: Math.max(...vs.map(v => v.y1)) };
   const fuera = new Set(gs.slice(1).map(g => g.id)), punta = e => fuera.has(e.id) ? { ...e, id: n.id } : e;
-  poner(doc.objetos.filter(o => !fuera.has(o.id)).map(o => o.id === n.id ? n : o.t === 'flecha' ? { ...o, a: punta(o.a), b: punta(o.b) } : o));
+  poner(doc.objetos.filter(o => !fuera.has(o.id)).map(o => o.id === n.id ? n : fuera.has(o.en) ? { ...llevar(o, gs.find(g => g.id === o.en), n), en: n.id } : o.t === 'flecha' ? { ...o, a: punta(o.a), b: punta(o.b) } : o));
   sel = new Set([n.id]); cerrarFicha(); calcularLuego(0); menuSel(); pintar();
 }
 let fundiendo = null;
@@ -749,7 +795,31 @@ function fichaGrafica(o) {
   };
   pinta();
   f.querySelector('.nueva').onchange = ev => { const g = obj(o.id), t = ev.target.value.trim(); if (!t) return; parche(o.id, { ecs: [...g.ecs, { ids: [`ec:${o.id}:${g.ecs.length}`], manual: true, texto: t, c: CURVAS.find(k => !g.ecs.some(q => q.c === k)) || CURVAS[g.ecs.length % 6] }] }); ev.target.value = ''; pinta(); calcularLuego(0); };
-  const [px, py] = aPant(o.x + o.w, o.y); f.style.left = lim(px + 16, 12, innerWidth - 312) + 'px'; f.style.top = lim(py, 60, Math.max(60, innerHeight - f.offsetHeight - 90)) + 'px';
+  alLado(f, o);
+}
+function alLado(f, o) { const [px, py] = aPant(o.x + o.w, o.y); f.style.left = lim(px + 16, 12, innerWidth - 312) + 'px'; f.style.top = lim(py, 60, Math.max(60, innerHeight - f.offsetHeight - 90)) + 'px'; }
+/** Desde dónde hasta dónde va cada eje, cada cuánto lleva una marca y cómo se llama. */
+function fichaEjes(o) {
+  const f = $('#ficha'); f.hidden = false; ficha = { g: o.id };
+  const eje = k => `<div class="fila tres"><label>Eje ${k}: desde<input type="number" step="any" data-k="${k}0"></label><label>Hasta<input type="number" step="any" data-k="${k}1"></label><label>Marcas cada<input type="number" step="any" min="0" placeholder="Auto" data-k="p${k}"></label></div>`;
+  f.innerHTML = `<div class="fila"><div class="grande ex">Ejes y escala</div><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div>${eje('x')}${eje('y')}<div class="fila tres"><label>Nombre del eje x<input type="text" maxlength="30" data-k="nx"></label><label>Nombre del eje y<input type="text" maxlength="30" data-k="ny"></label></div><div class="error" role="alert"></div>`;
+  f.querySelector('.cerrar').onclick = () => { cerrarFicha(); menuSel(); }; const es = [...f.querySelectorAll('input')], er = f.querySelector('.error');
+  // También al mover o acercar la gráfica con la ficha abierta.
+  const pinta = ficha.ejes = () => { const g = obj(o.id); if (!g) return; const n = nombresEjes({ ...g, nx: '', ny: '' }); for (const e of es) { const k = e.dataset.k; if (k[0] === 'n') e.placeholder = n[k === 'nx' ? 0 : 1]; if (e !== document.activeElement) e.value = k in g.v ? +g.v[k].toPrecision(6) : g[k] ?? ''; } };
+  for (const e of es) {
+    e.onkeydown = q => { if (q.key === 'Enter') e.blur(); };
+    e.onchange = () => {
+      const g = obj(o.id), k = e.dataset.k, n = e.valueAsNumber; if (!g) return cerrarFicha(); er.textContent = '';
+      if (k[0] === 'n') return parche(g.id, { [k]: e.value.trim() });
+      if (e.validity.badInput) { er.textContent = 'Escribe un número.'; return; }
+      if (k[0] === 'p') { if (n <= 0) { er.textContent = 'Tiene que ser mayor que 0.'; return; } if (n / (g.v[k[1] + 1] - g.v[k[1] + 0]) * (k === 'px' ? g.w : plano(g).h) < 4) er.textContent = 'No caben tantas marcas: se verán automáticas hasta que acerques la gráfica.'; return parche(g.id, { [k]: n || undefined }); }
+      const v = { ...g.v, [k]: n }; if (!Number.isFinite(n)) { er.textContent = 'Escribe un número.'; return; }
+      if (!(v[k[0] + 1] - v[k[0] + 0] > 1e-6)) { er.textContent = '«Desde» tiene que ser menor que «Hasta».'; return; }
+      parche(g.id, { v });
+    };
+    e.onblur = () => { if (!er.textContent) pinta(); };
+  }
+  pinta(); alLado(f, o); menuSel();
 }
 
 // ---------------------------------------------------------------- Menú circular
@@ -819,8 +889,9 @@ lienzo.addEventListener('pointerdown', e => {
     if (i === 4) { accion = { ...base, tipo: 'girar', c }; return; }
     if (i >= 0) { accion = { ...base, tipo: 'escalar', c, i }; return; }
   }
-  const o = encontrar(x, y);
-  if (o && sel.size === 1 && sel.has(o.id) && o.t === 'grafica' && x > o.x + 22 && x < o.x + o.w - 22 && y > o.y + 22 && y < o.y + o.h - 22) { hito(); accion = { ...base, tipo: 'vista', o }; return; }
+  // Con el plano elegido, lo dibujado en él es parte del plano: arrastrar lo mueve todo y un toque elige el dibujo.
+  const s = encontrar(x, y), g = sel.size === 1 && s?.en && sel.has(s.en) && obj(s.en), o = g || s;
+  if (o && sel.size === 1 && sel.has(o.id) && o.t === 'grafica' && x > o.x + 22 && x < o.x + o.w - 22 && y > o.y + 22 && y < o.y + o.h - 22) { hito(); accion = { ...base, tipo: 'vista', o, sobre: g && s.id }; return; }
   if (!o) { if (!e.shiftKey) sel.clear(); accion = { ...base, tipo: 'marco' }; cerrarFicha(); }
   else {
     const ids = ampliar(o); if (e.shiftKey) ids.forEach(i => sel.has(i) ? sel.delete(i) : sel.add(i)); else if (!sel.has(o.id)) { sel = new Set(ids); cerrarFicha(); }
@@ -988,15 +1059,15 @@ function soltar(e) {
       limpiaViva(); const o = { id: nid(), t: 'trazo', p: a.p, ...estiloTrazo(), ...(a.fig && { fig: 1 }) };
       if (util === 'laser') { laser.push({ o, t: performance.now() }); animaLaser(); } else anadir(o); break;
     }
-    case 'marco': { if (marco) for (const o of doc.objetos) { const c = caja(o); if (c[0] >= marco[0] && c[1] >= marco[1] && c[2] <= marco[2] && c[3] <= marco[3]) ampliar(o).forEach(i => sel.add(i)); } break; }
+    case 'marco': { if (marco) for (const o of doc.objetos) { const [c] = aLaVista([o]); if (c && c[0] >= marco[0] && c[1] >= marco[1] && c[2] <= marco[2] && c[3] <= marco[3]) ampliar(o).forEach(i => sel.add(i)); } break; }
     case 'figura': { const m = quieto || !marco ? [a.x - 70, a.y - 55, a.x + 70, a.y + 55] : marco, o = { id: nid(), t: 'figura', f: figura, x: m[0], y: m[1], w: Math.max(12, m[2] - m[0]), h: Math.max(12, m[3] - m[1]), c: color, texto: '' }; anadir(o); elegir('sel'); sel = new Set([o.id]); break; }
-    case 'flecha': { limpiaViva(); if (quieto) break; const B = encontrar(x, y, esCaja); anadir({ id: nid(), t: 'flecha', a: a.o ? { id: a.o.id, x: a.x, y: a.y } : { x: a.x, y: a.y }, b: B && B !== a.o ? { id: B.id, x, y } : { x, y }, c: color, w: 3 }); break; }
+    case 'flecha': { limpiaViva(); if (quieto) break; const B = encontrar(x, y, esCaja); if (B?.t === 'grafica' && B === a.o) a.o = null; anadir({ id: nid(), t: 'flecha', a: a.o ? { id: a.o.id, x: a.x, y: a.y } : { x: a.x, y: a.y }, b: B && B !== a.o && !(B.t === 'grafica' && dentroDe(B, a.x, a.y)) ? { id: B.id, x, y } : { x, y }, c: color, w: 3 }); break; }
     case 'recorte': { const o = obj(recorte); recorte = null; if (o && marco) { const r = o.rec || [0, 0, 1, 1], q = [Math.max(marco[0], o.x), Math.max(marco[1], o.y), Math.min(marco[2], o.x + o.w), Math.min(marco[3], o.y + o.h)]; if (q[2] - q[0] > 8 && q[3] - q[1] > 8) parche(o.id, { x: q[0], y: q[1], w: q[2] - q[0], h: q[3] - q[1], rec: [r[0] + (q[0] - o.x) / o.w * r[2], r[1] + (q[1] - o.y) / o.h * r[3], (q[2] - q[0]) / o.w * r[2], (q[3] - q[1]) / o.h * r[3]] }); } break; }
     case 'mover': case 'escalar': case 'girar':
-      if (mat) { const m = mat; mat = null; poner(doc.objetos.map(o => sel.has(o.id) ? transformar(o, m) : o)); }
+      if (mat) { const m = mat; mat = null; poner(doc.objetos.map(o => { if (!sel.has(o.id)) return o; const q = transformar(o, m); return DIBUJO.includes(q.t) && !(q.en && sel.has(q.en)) ? { ...q, en: planoDe(q, doc.objetos) } : q; })); }
       else if (a.tipo === 'mover' && quieto) tocar(a.o, e);
       break;
-    case 'vista': if (quieto) atras.pop(); break;
+    case 'vista': if (quieto) { atras.pop(); if (a.sobre) { sel = new Set([a.sobre]); cerrarFicha(); } } break;
     case 'par': if (doc.objetos === a.antes) { atras.pop(); botones(); } break;
   }
   marco = null; menuSel(); pintar();
@@ -1027,7 +1098,7 @@ lienzo.addEventListener('wheel', e => {
   if (e.ctrlKey) return zoom(Math.exp(-e.deltaY * .004), e.clientX, e.clientY);
   cam.x += (e.shiftKey ? e.deltaY : e.deltaX) / cam.z; cam.y += (e.shiftKey ? 0 : e.deltaY) / cam.z; menuSel(); pintar();
 }, { passive: false });
-function verTodo() { if (!doc.objetos.length) { cam = { x: -80, y: -110, z: 1 }; return pintar(); } const c = unirCajas(doc.objetos.map(caja)), z = lim(Math.min((innerWidth - 120) / (c[2] - c[0] + 1), (innerHeight - 220) / (c[3] - c[1] + 1)), .05, 1.5); cam = { z, x: (c[0] + c[2]) / 2 - innerWidth / 2 / z, y: (c[1] + c[3]) / 2 - (innerHeight - 40) / 2 / z }; menuSel(); pintar(); }
+function verTodo() { if (!doc.objetos.length) { cam = { x: -80, y: -110, z: 1 }; return pintar(); } const c = unirCajas(aLaVista(doc.objetos)), z = lim(Math.min((innerWidth - 120) / (c[2] - c[0] + 1), (innerHeight - 220) / (c[3] - c[1] + 1)), .05, 1.5); cam = { z, x: (c[0] + c[2]) / 2 - innerWidth / 2 / z, y: (c[1] + c[3]) / 2 - (innerHeight - 40) / 2 / z }; menuSel(); pintar(); }
 
 // ---------------------------------------------------------------- Editor de texto
 let editando = null;
@@ -1069,14 +1140,14 @@ function voltear(ids) { hito(); for (const id of ids) { const v = obj(id).vuelta
 function boton(pad, t, h, o = {}) { const b = document.createElement('button'); if (o.ico) { b.className = 'ic'; b.innerHTML = ico(o.ico); b.title = t; b.setAttribute('aria-label', t); } else b.textContent = t; if (o.pulsado !== undefined) b.setAttribute('aria-pressed', o.pulsado); b.onclick = h; pad.append(b); return b; }
 function colores(pad, lista, actual, h) { for (const c of lista) { const b = document.createElement('button'); b.className = 'color'; b.style.background = tinta(c); b.setAttribute('aria-label', 'Color ' + (c === 'auto' ? 'de tinta' : c)); b.setAttribute('aria-pressed', c === actual); b.onclick = () => h(c); pad.append(b); } }
 function menuSel() {
-  const m = $('#contexto'); if (!sel.size || util !== 'sel' || mat || editando) { m.hidden = true; return; }
+  const m = $('#contexto'); if (!sel.size || util !== 'sel' || mat || editando || ficha.ejes) { m.hidden = true; return; }
   const os = [...sel].map(obj), o = os[0], uno = os.length === 1; m.innerHTML = ''; m.hidden = false;
   const todos = p => { poner(doc.objetos.map(q => sel.has(q.id) ? { ...q, ...(typeof p === 'function' ? p(q) : p) } : q)); menuSel(); };
   const gs = os.filter(q => q.t === 'grafica'); if (gs.length > 1) boton(m, 'Fusionar gráficas', () => fusionar(gs)).classList.add('pri');
   if (os.every(q => ['trazo', 'texto', 'figura', 'flecha'].includes(q.t))) colores(m, os.every(q => q.m) ? MARCAS : PLUMAS, o.c, c => todos({ c }));
   if (os.every(q => q.t === 'nota')) colores(m, NOTAS, o.c, c => todos({ c }));
   if (uno && o.t === 'grafica') {
-    boton(m, 'Ecuaciones', () => fichaGrafica(obj(o.id))); if (o.dim === 2) { boton(m, 'Igualar ejes', () => vista(obj(o.id), 'igualar')); boton(m, 'Centrar origen', () => vista(obj(o.id), 'origen')); }
+    boton(m, 'Ecuaciones', () => fichaGrafica(obj(o.id))); if (o.dim === 2) { boton(m, 'Ejes y escala', () => fichaEjes(obj(o.id))); boton(m, 'Igualar ejes', () => vista(obj(o.id), 'igualar')); boton(m, 'Centrar origen', () => vista(obj(o.id), 'origen')); }
     if (doc.objetos.some(q => q.t === 'grafica' && q.id !== o.id && q.dim === o.dim)) boton(m, 'Fusionar con…', () => { fundiendo = o.id; m.hidden = true; aviso('Toca la otra gráfica'); }).title = 'Pasar las curvas de otra gráfica a esta';
     boton(m, 'Mejor vista', () => vista(obj(o.id), 'mejor')); boton(m, '−', () => vista(obj(o.id), 'zoom-')).title = 'Alejar la gráfica'; boton(m, '+', () => vista(obj(o.id), 'zoom+')).title = 'Acercar la gráfica';
   }
@@ -1089,23 +1160,23 @@ function menuSel() {
   if (os.every(q => q.t === 'tarjeta')) boton(m, 'Voltear', () => voltear([...sel]));
   if (uno && ['texto', 'nota', 'figura', 'nodo', 'tarjeta', 'ruleta', 'flecha'].includes(o.t)) boton(m, 'Editar', () => editar(obj(o.id)));
   if (!uno) { const g = o.g && os.every(q => q.g === o.g); boton(m, g ? 'Desagrupar' : 'Agrupar', () => { const id = nid(); todos({ g: g ? undefined : id }); }); }
-  boton(m, 'Al frente', () => poner([...doc.objetos.filter(q => !sel.has(q.id)), ...doc.objetos.filter(q => sel.has(q.id))]));
-  boton(m, 'Al fondo', () => poner([...doc.objetos.filter(q => sel.has(q.id)), ...doc.objetos.filter(q => !sel.has(q.id))]));
+  boton(m, 'Al frente', () => { const s = new Set(elegidos()); poner([...doc.objetos.filter(q => !s.has(q)), ...s]); });
+  boton(m, 'Al fondo', () => { const s = new Set(elegidos()); poner([...s, ...doc.objetos.filter(q => !s.has(q))]); });
   boton(m, 'Plantilla', guardarPlantilla).title = 'Guardar como plantilla'; boton(m, 'Exportar', () => exportar('png', true)).title = 'Exportar la selección a PNG';
-  boton(m, 'Duplicar', () => pegarObjetos(os), { ico: 'dup' }); boton(m, 'Eliminar', quitarSel, { ico: 'bas' });
+  boton(m, 'Duplicar', () => pegarObjetos(elegidos()), { ico: 'dup' }); boton(m, 'Eliminar', quitarSel, { ico: 'bas' });
   const c = cajaSel(), [x, y] = aPant((c[0] + c[2]) / 2, c[1]), [, y2] = aPant(0, c[3]), w = m.offsetWidth, h = m.offsetHeight; m.style.left = lim(x - w / 2, 12, innerWidth - w - 12) + 'px'; m.style.top = (y - h - 48 > 54 ? y - h - 48 : lim(y2 + 18, 54, innerHeight - h - 84)) + 'px';
 }
-function quitarSel() { if (!sel.size) return; poner(doc.objetos.filter(o => !sel.has(o.id) && !(o.t === 'flecha' && [o.a.id, o.b.id].some(i => sel.has(i))))); sel.clear(); cerrarFicha(); menuSel(); }
+function quitarSel() { if (!sel.size) return; poner(doc.objetos.filter(o => !sel.has(o.id) && !sel.has(o.en) && !(o.t === 'flecha' && [o.a.id, o.b.id].some(i => sel.has(i))))); sel.clear(); cerrarFicha(); menuSel(); }
 function pegarObjetos(os, en) {
   const ids = new Map(os.map(o => [o.id, nid()])), gs = new Map(), c = unirCajas(os.map(caja)), dx = en ? en[0] - (c[0] + c[2]) / 2 : 24, dy = en ? en[1] - (c[1] + c[3]) / 2 : 24;
   const punta = e => ({ x: e.x, y: e.y, ...(ids.has(e.id) ? { id: ids.get(e.id) } : {}) });
-  const n = os.map(o => { const q = transformar(o.t === 'flecha' ? { ...o, a: punta(o.a), b: punta(o.b) } : o, { cx: 0, cy: 0, dx, dy }); q.id = ids.get(o.id); if (o.g) { if (!gs.has(o.g)) gs.set(o.g, nid()); q.g = gs.get(o.g); } if (o.padre) q.padre = ids.get(o.padre) || o.padre; if (o.t === 'grafica') q.ecs = o.ecs.map((e, i) => e.manual ? { ...e, ids: [`ec:${q.id}:${i}`] } : { ...e, ids: e.ids.map(k => ids.get(k) || k) }); return q; });
-  anadir(...n); elegir('sel'); sel = new Set(n.map(o => o.id)); menuSel(); pintar();
+  const n = os.map(o => { const q = transformar(o.t === 'flecha' ? { ...o, a: punta(o.a), b: punta(o.b) } : o, { cx: 0, cy: 0, dx, dy }); q.id = ids.get(o.id); q.en = ids.get(o.en); if (o.g) { if (!gs.has(o.g)) gs.set(o.g, nid()); q.g = gs.get(o.g); } if (o.padre) q.padre = ids.get(o.padre) || o.padre; if (o.t === 'grafica') q.ecs = o.ecs.map((e, i) => e.manual ? { ...e, ids: [`ec:${q.id}:${i}`] } : { ...e, ids: e.ids.map(k => ids.get(k) || k) }); return q; });
+  anadir(...n); elegir('sel'); sel = new Set(n.filter(o => !o.en).map(o => o.id)); menuSel(); pintar();
 }
 
 // ---------------------------------------------------------------- Plantillas, archivos y exportación
 async function plantillas() { try { return (await pedir('/api/pizarra/plantillas')).lista || []; } catch { return []; } }
-async function guardarPlantilla() { const os = [...sel].map(obj), n = prompt('Nombre de la plantilla'); if (!n) return; try { const l = await plantillas(); await pedir('/api/pizarra/plantillas', { lista: [...l, { nombre: n.slice(0, 60), os }] }); aviso('Plantilla guardada'); } catch (e) { aviso('No se guardó la plantilla: ' + e.message); } }
+async function guardarPlantilla() { const os = elegidos(), n = prompt('Nombre de la plantilla'); if (!n) return; try { const l = await plantillas(); await pedir('/api/pizarra/plantillas', { lista: [...l, { nombre: n.slice(0, 60), os }] }); aviso('Plantilla guardada'); } catch (e) { aviso('No se guardó la plantilla: ' + e.message); } }
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf' };
 async function subir(fs, en = aMundo(innerWidth / 2, innerHeight / 2)) {
   for (const f of fs) {
@@ -1126,19 +1197,19 @@ function imagenDe(os, max, margen = 40) {
   conf.resolver = { ...cr, graficas: false }; sel = new Set();
   try {
     // La primera pasada, en un lienzo mínimo, dice hasta dónde llegan los resultados.
-    l.width = l.height = 1; pinta(); const c = unirCajas([...os.map(caja), ...zonas.map(z => z.c)]);
+    l.width = l.height = 1; pinta(); const c = unirCajas([...aLaVista(os), ...zonas.map(z => z.c)]);
     const w = c[2] - c[0] + 2 * margen, h = c[3] - c[1] + 2 * margen, k = Math.min(2, max / Math.max(w, h)); l.width = Math.max(1, w * k); l.height = Math.max(1, h * k);
     g.fillStyle = conf.oscuro ? '#1c1c1e' : '#fff'; g.fillRect(0, 0, l.width, l.height); g.setTransform(k, 0, 0, k, (margen - c[0]) * k, (margen - c[1]) * k); visto = new Map(ya); pinta();
   } finally { conf.resolver = cr; sel = s; zonas = zz; hoja = hh; visto = vv; }
   return l;
 }
 function exportar(que, soloSel) {
-  const os = soloSel ? doc.objetos.filter(o => sel.has(o.id)) : doc.objetos; if (!os.length) return aviso('No hay nada que exportar'); const l = imagenDe(os, 8000);
+  const os = soloSel ? elegidos() : doc.objetos; if (!os.length) return aviso('No hay nada que exportar'); const l = imagenDe(os, 8000);
   if (que === 'png') return l.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (doc.nombre || 'pizarra').replace(/[\\/:*?"<>|]/g, '-') + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); });
   const d = document.createElement('div'); d.id = 'impresion'; const i = new Image(); d.append(i); d.hidden = false; d.style.display = 'none'; document.body.append(d); i.onload = () => { print(); d.remove(); }; i.src = l.toDataURL('image/png');
 }
 addEventListener('paste', e => { if (editando || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const f = [...e.clipboardData.files]; if (f.length) return subir(f); const t = e.clipboardData.getData('text/plain'); const en = aMundo(innerWidth / 2, innerHeight / 2); if (t.startsWith('lmb:')) { try { pegarObjetos(JSON.parse(t.slice(4)), en); } catch { aviso('No se pudo pegar'); } } else if (t.trim()) anadir(medirTexto({ id: nid(), t: 'texto', x: en[0] - 100, y: en[1], tam: 26, texto: t.trim().slice(0, 5000), c: 'auto' })); });
-for (const k of ['copy', 'cut']) addEventListener(k, e => { if (editando || /INPUT|TEXTAREA/.test(e.target.tagName) || !sel.size) return; e.preventDefault(); e.clipboardData.setData('text/plain', 'lmb:' + JSON.stringify(doc.objetos.filter(o => sel.has(o.id)))); if (k === 'cut') quitarSel(); });
+for (const k of ['copy', 'cut']) addEventListener(k, e => { if (editando || /INPUT|TEXTAREA/.test(e.target.tagName) || !sel.size) return; e.preventDefault(); e.clipboardData.setData('text/plain', 'lmb:' + JSON.stringify(elegidos())); if (k === 'cut') quitarSel(); });
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); subir([...e.dataTransfer.files], punto(e)); });
 
 // ---------------------------------------------------------------- Documentos: PDF tal cual o LaTeX
@@ -1188,14 +1259,17 @@ const aUrl = b => new Promise((s, n) => { const f = new FileReader(); f.onload =
 const roce = o => { const c = caja(o); return Math.max(c[2] - c[0], c[3] - c[1]) < 12; };
 /** Lo que hay en la pizarra abierta, en orden de lectura, para pasarlo a LaTeX. */
 function paraLatex(n) {
-  const foto = (os, max, m) => claro(() => imagenDe(os, max, m)).toDataURL('image/png'), v = [], usados = new Set(), graficas = []; let dibujo = false;
+  const foto = (os, max, m) => claro(() => imagenDe(os, max, m)).toDataURL('image/png'), enPlano = o => !!(o.en && obj(o.en)), v = [], usados = new Set(), graficas = []; let dibujo = false;
   for (const q of hoja.lineas) {
     if (q.ids[0].startsWith('ec:')) continue; const l = conValor(q), os = l.ids.map(i => obj(i.split(':')[0])).filter(Boolean); for (const o of os) usados.add(o.id);
+    // Lo dibujado en un plano ya sale en la imagen del plano.
+    if (os.length && os.every(enPlano)) continue;
     // Lo que no se entiende o se leyó con dudas va como se escribió.
     v.push([l.caja[1], (l.tipo === 'error' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.exacta || l.algebra ? l.resultado.replace(/([\d\p{L}^_]+)\/(?:\(([\d\p{L}^_]+)\)|([\d\p{L}^_]+))/gu, (q, a, b, c) => `((${a})/(${b || c}))`) : l.resultado : null }, l.ids]);
   }
   const mete = (y, x) => { const i = v.findIndex(q => q[0] > y); v.splice(i < 0 ? v.length : i, 0, [y, x]); };
   for (const o of doc.objetos) {
+    if (enPlano(o)) continue;
     if (o.t === 'texto') o.texto.split('\n').forEach((t, i) => { if (t.trim() && !hoja.lineas.some(l => l.ids.includes(o.id + ':' + i))) mete(o.y + i * linTexto(o.tam), { nota: t }); });
     else if (o.t === 'nota' || o.t === 'tarjeta') { const t = [o.texto, o.dorso].filter(Boolean).join('\n'); if (t) mete(o.y, { nota: t }); }
     else if (o.t === 'grafica') graficas.push(o);
@@ -1203,7 +1277,7 @@ function paraLatex(n) {
     else if (!usados.has(o.id) && !(o.t === 'trazo' && (o.m || roce(o)))) dibujo = true;
   }
   // Cada gráfica va justo detrás de la última de sus ecuaciones.
-  for (const o of graficas) { const x = { grafica: true, imagen: foto([o], 1600, 2) }, i = v.findLastIndex(q => q[2]?.some(k => o.ecs.some(e => e.ids.includes(k)))); if (i < 0) mete(o.y, x); else v.splice(i + 1, 0, [v[i][0], x]); }
+  for (const o of graficas) { const x = { grafica: true, imagen: foto(doc.objetos.filter(q => q === o || q.en === o.id), 1600, 2) }, i = v.findLastIndex(q => q[2]?.some(k => o.ecs.some(e => e.ids.includes(k)))); if (i < 0) mete(o.y, x); else v.splice(i + 1, 0, [v[i][0], x]); }
   const f = /^(\d{4})-(\d\d)-(\d\d)-h/.exec(doc.nombre);
   return { nombre: (f ? `Pizarra del ${f[3]}/${f[2]}/${f[1]}` : /^Pizarra sin título/.test(doc.nombre) || !doc.nombre ? `Pizarra ${n + 1}` : doc.nombre) + (numPaginas() > 1 ? ` · página ${doc.pagina + 1}` : ''), items: v.map(q => q[1]), dibujo, imagen: foto(doc.objetos, 2000) };
 }
@@ -1266,7 +1340,7 @@ async function guardar() {
 // El aviso de cierre de Edge solo admite 64 kB; si hay más sin guardar, se guarda y se pide confirmar el cierre.
 addEventListener('beforeunload', e => { if (sucio && JSON.stringify(datos(false)).length > 6e4) { guardar(); e.preventDefault(); } });
 addEventListener('pagehide', () => { if (sucio) WEB ? puente.rescate(doc.id, datos(false)) : navigator.sendBeacon('/api/pizarra/' + doc.id, JSON.stringify(datos(false))); });
-function estrenar(d) { doc = { correcciones: {}, objetos: [], carpeta: '', ...d }; if (doc.paginas) doc.pagina = lim(doc.pagina | 0, 0, doc.paginas.length - 1); vez++; atras = []; adelante = []; sel.clear(); hoja = { lineas: [], altura: 40 }; visto.clear(); cerrarFicha(); menuSel(); $('#nombre').value = doc.nombre; localStorage.ultima = doc.id; document.title = doc.nombre + ' · Local Math Board'; botones(); $('#estado').textContent = ''; tira(); verTodo(); calcularLuego(0); }
+function estrenar(d) { doc = { correcciones: {}, objetos: [], carpeta: '', ...d }; if (doc.paginas) doc.pagina = lim(doc.pagina | 0, 0, doc.paginas.length - 1); doc.objetos = anclar(doc.objetos); vez++; atras = []; adelante = []; sel.clear(); hoja = { lineas: [], altura: 40 }; visto.clear(); cerrarFicha(); menuSel(); $('#nombre').value = doc.nombre; localStorage.ultima = doc.id; document.title = doc.nombre + ' · Local Math Board'; botones(); $('#estado').textContent = ''; tira(); verTodo(); calcularLuego(0); }
 async function abrirPizarra(id) { if (!await guardar()) return; try { estrenar({ ...await pedir('/api/pizarra/' + id), id }); $('#lateral').hidden = true; } catch (e) { aviso('No se pudo abrir: ' + e.message); } }
 /** «2026-12-23-h14m55s33», el nombre de una pizarra hasta que se le ponga otro. */
 const fechaHora = (d = new Date(), n = v => String(v).padStart(2, '0')) => `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}-h${n(d.getHours())}m${n(d.getMinutes())}s${n(d.getSeconds())}`;
@@ -1304,7 +1378,7 @@ async function lateral(donde = doc.carpeta || '', lado) {
       const ya = f.querySelector('select'); if (ya) return ya.remove(); const k = document.createElement('select'), op = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; k.append(o); }; k.setAttribute('aria-label', 'Carpeta de ' + q.nombre);
       op('', 'Sin carpeta'); for (const c of cs) op('=' + c, c); op('+', 'Nueva carpeta…'); k.value = q.carpeta ? '=' + q.carpeta : ''; f.append(k); k.focus();
       k.onchange = () => { let c = k.value.slice(1); if (k.value === '+' && !(c = pideNombre('Nombre de la carpeta'))) return k.remove(); hacer(async () => { if (k.value === '+') await guardaCs([...cs, c]); await aCarpeta([q.id], c); }); };
-    }, { ico: 'carp' }); if (ladoDe?.(q.id) === 'local' && ladoDe.dentro) boton(f, `Pasar «${q.nombre}» a la nube`, () => hacer(() => fusionar([q.id])), { ico: 'nube' }); d.append(f);
+    }, { ico: 'carp' }); if (ladoDe?.(q.id) === 'local' && ladoDe.dentro) boton(f, `Pasar «${q.nombre}» a la nube`, () => hacer(() => pasarANube([q.id])), { ico: 'nube' }); d.append(f);
   };
   const pinta = busca => {
     const d = p.querySelector('.lista'); d.innerHTML = ''; const titulo = t => { const f = document.createElement('div'), h = document.createElement('h3'); f.className = 'fila'; h.className = 'ex'; h.textContent = t; f.append(h); d.append(f); return f; };
@@ -1314,7 +1388,7 @@ async function lateral(donde = doc.carpeta || '', lado) {
       const g = document.createElement('div'); g.className = 'lados'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Dónde están las pizarras'); d.append(g);
       for (const [v, t] of [['local', 'Local'], ['nube', 'En la nube']]) boton(g, `${t} (${todas.filter(q => ladoDe(q.id) === v).length})`, () => lateral('', v), { pulsado: v === lado });
       const e = document.createElement('p'); e.className = 'pista'; e.textContent = lado === 'nube' ? 'Se sincronizan en todos tus equipos. Aquí queda una copia para trabajar sin internet.' : `Solo están en este ${WEB ? 'navegador' : 'equipo'}.${ladoDe.dentro ? '' : ' Entra con Google para poder pasarlas a la nube.'}`; d.append(e);
-      if (lado === 'local' && ladoDe.dentro && l.length) boton(d, 'Fusionar con la nube', () => { if (confirm(`¿Pasar a la nube ${l.length === 1 ? 'tu pizarra local' : `tus ${l.length} pizarras locales`}? Se juntan con las que ya tienes allí y no se borra ninguna.`)) hacer(() => fusionar(l.map(q => q.id))); }).className = 'sec';
+      if (lado === 'local' && ladoDe.dentro && l.length) boton(d, 'Fusionar con la nube', () => { if (confirm(`¿Pasar a la nube ${l.length === 1 ? 'tu pizarra local' : `tus ${l.length} pizarras locales`}? Se juntan con las que ya tienes allí y no se borra ninguna.`)) hacer(() => pasarANube(l.map(q => q.id))); }).className = 'sec';
     }
     if (donde) {
       const f = document.createElement('div'), t = document.createElement('b'); f.className = 'fila'; d.append(f); boton(f, 'Volver a todas las carpetas', () => lateral('', lado), { ico: 'izq' }); t.className = 'ex'; t.textContent = donde; f.append(t);
@@ -1347,7 +1421,7 @@ function dejarPagina() {
   doc.paginas ||= [{}]; doc.pagina ||= 0; hacerMini(); const s = doc.paginas[doc.pagina]; for (const k of DE_PAGINA) s[k] = doc[k]; vistas.set(s, { atras, adelante, cam, hoja, visto });
 }
 function tomarPagina(i) {
-  const s = doc.paginas[i], v = vistas.get(s); doc.pagina = i; doc.objetos = s.objetos || []; doc.correcciones = s.correcciones || {}; doc.aceptadas = s.aceptadas; doc.formas = s.formas; for (const k of DE_PAGINA) delete s[k];
+  const s = doc.paginas[i], v = vistas.get(s); doc.pagina = i; doc.objetos = anclar(s.objetos || []); doc.correcciones = s.correcciones || {}; doc.aceptadas = s.aceptadas; doc.formas = s.formas; for (const k of DE_PAGINA) delete s[k];
   ({ atras, adelante, hoja, visto } = v || { atras: [], adelante: [], hoja: { lineas: [], altura: 40 }, visto: new Map() }); if (v) cam = v.cam; else verTodo();
   vez++; sel.clear(); recorte = fundiendo = null; laser = []; cerrarFicha(); menuSel(); botones(); tira(); pintar(); calcularLuego(0);
 }
@@ -1472,7 +1546,7 @@ function opciones() {
 async function mas() {
   const o = $('#opciones'); if (!o.hidden && o.dataset.mas === '1') { o.hidden = true; delete o.dataset.mas; return; } o.innerHTML = ''; o.hidden = false; o.dataset.mas = 1; const [x, y] = aMundo(innerWidth / 2, innerHeight / 2);
   const pon = (q, ed) => { const n = { id: nid(), x: x - q.w / 2, y: y - q.h / 2, ...q }; anadir(n); o.hidden = true; elegir('sel'); sel = new Set([n.id]); menuSel(); if (ed) setTimeout(() => editar(n)); };
-  boton(o, 'Plano cartesiano', () => pon({ t: 'grafica', dim: 2, w: 420, h: 340, v: { x0: -10, x1: 10, y0: -8.1, y1: 8.1 }, a: -.7, b: .55, ecs: [] })); boton(o, 'Mapa mental', () => pon({ t: 'nodo', w: 190, h: 64, texto: '', c: '#ff9f0a' }, 1));
+  boton(o, 'Plano cartesiano', () => pon({ t: 'grafica', dim: 2, w: 420, h: 340, v: { x0: -10, x1: 10, y0: -8.1, y1: 8.1 }, a: -.7, b: .55, ecs: [] }) || fichaEjes(obj([...sel][0]))); boton(o, 'Mapa mental', () => pon({ t: 'nodo', w: 190, h: 64, texto: '', c: '#ff9f0a' }, 1));
   boton(o, 'Tarjeta de dos caras', () => pon({ t: 'tarjeta', w: 220, h: 140, texto: '', dorso: '' }, 1)); boton(o, 'Dado', () => pon({ t: 'dado', w: 90, h: 90, v: 5 })); boton(o, 'Moneda', () => pon({ t: 'moneda', w: 100, h: 100, v: 1 }));
   boton(o, 'Ruleta', () => pon({ t: 'ruleta', w: 300, h: 300, ang: 0, op: ['Uno', 'Dos', 'Tres', 'Cuatro'] })); boton(o, 'Temporizador', () => { o.hidden = true; const m = +(prompt('¿Cuántos minutos?', '5') || '').replace(',', '.'); if (m > 0) contar(m * 60); });
   for (const [i, p] of (await plantillas()).entries()) { const b = boton(o, p.nombre, e => { if (e.shiftKey) { if (confirm(`¿Borrar la plantilla «${p.nombre}»?`)) plantillas().then(l => pedir('/api/pizarra/plantillas', { lista: l.filter((_, j) => j !== i) })).then(() => o.hidden = true, q => aviso(q.message)); } else { o.hidden = true; pegarObjetos(p.os, [x, y]); } }); b.classList.add('sec'); b.title = 'Plantilla. Mayús+clic para borrarla'; }
@@ -1490,7 +1564,7 @@ const ACCIONES = {
   color: ['Color siguiente', 'C', () => { const m = util === 'marca', l = m ? MARCAS : PLUMAS, s = l[(l.indexOf(m ? conf.colorMarca : color) + 1) % l.length]; ponColor(s); }],
   resolver: ['Activar o apagar Resolver', 'R', () => { conf.resolver = { ...conf.resolver, todo: !conf.resolver.todo }; guardaConf(); cerrarFicha(); paleta(); pintar(); aviso(conf.resolver.todo ? 'Resolver activado' : 'Resolver apagado'); }],
   acercar: ['Acercar', 'Ctrl++', () => zoom(1.25)], alejar: ['Alejar', 'Ctrl+-', () => zoom(.8)], todo: ['Ver todo', 'Ctrl+0', () => verTodo()],
-  duplicar: ['Duplicar la selección', 'Ctrl+D', () => sel.size && pegarObjetos([...sel].map(obj))], elegirTodo: ['Seleccionar todo', 'Ctrl+A', () => { elegir('sel'); sel = new Set(doc.objetos.map(o => o.id)); menuSel(); pintar(); }],
+  duplicar: ['Duplicar la selección', 'Ctrl+D', () => sel.size && pegarObjetos(elegidos())], elegirTodo: ['Seleccionar todo', 'Ctrl+A', () => { elegir('sel'); sel = new Set(doc.objetos.map(o => o.id)); menuSel(); pintar(); }],
   guardar: ['Guardar ahora', 'Ctrl+S', () => guardar()], documento: ['Guardar en PDF, imagen o LaTeX', 'Shift+D', () => panelDocumento()], nueva: ['Pizarra nueva', 'Shift+N', () => nueva(doc.carpeta)],
   pagAnt: ['Página anterior', 'PageUp', () => pasar(() => irPagina((doc.pagina || 0) - 1))], pagSig: ['Página siguiente', 'PageDown', () => pasar(() => irPagina((doc.pagina || 0) + 1))], pagNueva: ['Página nueva', 'Ctrl+Enter', () => pasar(() => nuevaPagina())],
 };
