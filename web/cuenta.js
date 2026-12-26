@@ -120,13 +120,13 @@ if (NUBE) (() => {
     const s = leeS(); panel.innerHTML = ''; const t = document.createElement('p'); t.className = 'pista'; t.setAttribute('role', 'status');
     if (s) { t.textContent = `${s.correo}. ${texto || 'Sincronizando…'}`; panel.append(t); const f = document.createElement('div'); f.className = 'fila'; panel.append(f); boton(f, 'Sincronizar', () => { texto = 'Sincronizando…'; pinta(); sincronizar(); }).className = 'sec'; boton(f, 'Salir de la cuenta', salir).className = 'sec'; }
     else { t.textContent = texto || 'Entra para tener tus pizarras en cualquier computadora. Las que ya hay aquí siguen siendo locales hasta que las fusiones.'; panel.append(t); boton(panel, 'Entrar con Google', () => entrar().catch(e => aviso(e.message))).className = 'sec'; }
-    if (WEB && DESCARGA) { const a = document.createElement('a'); a.href = DESCARGA; a.textContent = 'Descargar la versión para Windows'; a.rel = 'noopener'; panel.append(a); }
+    if (WEB) for (const [h, t] of [[DESCARGA, 'Descargar la versión para Windows'], ['privacidad.html', 'Privacidad']]) { const a = document.createElement('a'); a.href = h; a.textContent = t; a.rel = 'noopener'; panel.append(a); }
   }
   globalThis.panelCuenta = p => { panel = document.createElement('section'); panel.className = 'cuenta'; panel.setAttribute('aria-label', 'Cuenta'); p.querySelector('.docu').after(panel); pinta(); };
   listo = (async () => {
     if (WEB) await puente.listo; const q = new URLSearchParams(location.search), c = q.get('code'); if (!c && !q.has('error')) return; history.replaceState(null, '', location.pathname);
     if (!c) return aviso('No se inició la sesión: ' + (q.get('error_description') || q.get('error'))); const v = localStorage.verificador; delete localStorage.verificador; if (!v) return;
-    try { await ficha('pkce', { auth_code: c, code_verifier: v }); aviso('Sesión iniciada'); } catch (e) { aviso('No se inició la sesión: ' + e.message, true); }
+    try { await ficha('pkce', { auth_code: c, code_verifier: v }); aviso('Sesión iniciada'); sincronizar(); } catch (e) { aviso('No se inició la sesión: ' + e.message, true); }
   })();
   sincronizar();
 })();
