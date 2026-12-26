@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local Math Board</title>
+<link rel="icon" href="icono.svg">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="lienzo" tabindex="0" aria-label="Pizarra"></canvas>
+<canvas id="viva" aria-hidden="true"></canvas>
+<header>
+  <button id="b-menu" class="ic" title="Mis pizarras" aria-label="Mis pizarras"></button>
+  <input id="nombre" aria-label="Nombre de la pizarra" maxlength="80" spellcheck="false">
+  <span id="estado" role="status"></span>
+  <span class="hueco"></span>
+  <div id="hojas" role="group" aria-label="Páginas">
+    <button id="b-ant" class="ic" title="Página anterior" aria-label="Página anterior"></button>
+    <button id="b-pag" title="Ver las páginas" aria-label="Ver las páginas">1 / 1</button>
+    <button id="b-sig" class="ic" title="Página siguiente" aria-label="Página siguiente"></button>
+    <button id="b-pagn" class="ic" title="Añadir página" aria-label="Añadir página"></button>
+  </div>
+  <button id="b-deshacer" class="ic" title="Deshacer (Ctrl+Z)" aria-label="Deshacer"></button>
+  <button id="b-rehacer" class="ic" title="Rehacer (Ctrl+Y)" aria-label="Rehacer"></button>
+  <button id="b-menos" class="ic" title="Alejar" aria-label="Alejar">−</button>
+  <button id="b-zoom" title="Ver todo">100%</button>
+  <button id="b-mas" class="ic" title="Acercar" aria-label="Acercar">+</button>
+  <button id="b-ajustes" class="ic" title="Ajustes" aria-label="Ajustes"></button>
+</header>
+<nav id="paleta" aria-label="Herramientas"></nav>
+<div id="opciones" class="flota" hidden></div>
+<div id="contexto" class="flota" hidden></div>
+<div id="radial" role="menu" aria-label="Menú rápido" hidden></div>
+<div id="ficha" class="tarjeta" role="dialog" aria-label="Operación" hidden></div>
+<aside id="paginas" aria-label="Páginas" hidden></aside>
+<aside id="lateral" class="panel" aria-label="Mis pizarras" hidden></aside>
+<aside id="ajustes" class="panel der" aria-label="Ajustes" hidden></aside>
+<aside id="visor" aria-label="PDF" hidden></aside>
+<div id="grados" class="flota" hidden></div>
+<div id="reloj" class="flota" hidden></div>
+<div id="aviso" role="alert" hidden></div>
+<input type="file" id="archivo" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" multiple hidden>
+<div id="lector" class="flota" role="status" hidden></div>
+<script src="puente.js"></script>
+<script src="nube.js"></script>
+<script src="app.js"></script>
+<script src="cuenta.js"></script>
+</body>
+</html>
