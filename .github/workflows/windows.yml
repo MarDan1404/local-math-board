@@ -1,0 +1,22 @@
+# Al subir una etiqueta v*, compila el programa de Windows y lo publica con el lector de letra (que vive en gh-pages).
+name: Programa de Windows
+on: { push: { tags: ['v*'] } }
+permissions: { contents: write }
+jobs:
+  zip:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: gh-pages, path: web-publicada }
+      - run: rustup target add x86_64-pc-windows-gnu
+      - run: cargo build --release --locked --target x86_64-pc-windows-gnu
+      - shell: pwsh
+        run: |
+          $d = 'zip/Local Math Board'; New-Item -ItemType Directory "$d/modelo" | Out-Null
+          Copy-Item target/x86_64-pc-windows-gnu/release/local-math-board.exe "$d/Local Math Board.exe"
+          Copy-Item modelo/* "$d/modelo"; Copy-Item web-publicada/modelo/*.onnx "$d/modelo"
+          Set-Content "$d/LEE ESTO PRIMERO.txt" (Get-Content guia.txt) -Encoding utf8BOM
+          Compress-Archive $d Local-Math-Board.zip
+          gh release create $env:GITHUB_REF_NAME Local-Math-Board.zip --title "Local Math Board $env:GITHUB_REF_NAME" --notes "Descarga Local-Math-Board.zip, descomprímelo entero y abre «Local Math Board.exe». Windows puede avisar de que no conoce el programa, porque no tiene firma digital."
+        env: { GH_TOKEN: '${{ github.token }}' }

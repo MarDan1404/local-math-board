@@ -7,6 +7,13 @@ Es la misma pizarra dentro del navegador. El cálculo (Rust) y el lector de letr
 
 El repositorio no lleva el modelo (`modelo/*.onnx`) ni la letra real de las pruebas (`pruebas/*.json`): sin esos archivos no se construye la web y fallan las pruebas que los leen.
 
+## Para publicar una versión nueva
+
+- **Código**: `git push`.
+- **Programa de Windows**: `git tag v1.1` y `git push origin v1.1`. GitHub lo compila y lo deja en Releases; el enlace de descarga de la web siempre da el último.
+- **Web**: construirla, y desde `publicar/` subir su contenido a la rama `gh-pages`:
+  `git worktree add ../pizarra-web gh-pages` (una vez), copiar `publicar/` encima, y allí `git add -A`, `git commit` y `git push`.
+
 ## Para poner las cuentas
 
 1. Crear un proyecto en Supabase, pegar `supabase.sql` en SQL Editor y ejecutarlo.
