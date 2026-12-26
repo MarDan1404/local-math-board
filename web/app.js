@@ -23,7 +23,7 @@ const T = {
   g0: 'M5 12h14', g1: 'M5 12h14', g2: 'M6 12h12',
   auto: 'M4 10h11M4 16h11M19 3v6M16 6h6', autoNo: 'M5 9h14M5 15h14M5 20L19 4',
   graf: 'M4 3v17h17M7 15c3 0 4-9 7-9s3 6 6 6', mano: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
-  carp: 'M3 6h6l2 2h10v11H3z', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7', sub: 'M6 15l6-6 6 6', baj: 'M6 9l6 6 6-6', pagM: 'M6 3h8l5 5v13H6zM12 11v6M9 14h6', asa: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  nube: 'M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.2A4.5 4.5 0 0 0 7 18M12 16v-5M9.5 13l2.5-2.5 2.5 2.5', carp: 'M3 6h6l2 2h10v11H3z', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7', sub: 'M6 15l6-6 6 6', baj: 'M6 9l6 6 6-6', pagM: 'M6 3h8l5 5v13H6zM12 11v6M9 14h6', asa: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 };
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${T[n]}"/></svg>`;
 
@@ -1242,7 +1242,7 @@ function estrenar(d) { doc = { correcciones: {}, objetos: [], carpeta: '', ...d 
 async function abrirPizarra(id) { if (!await guardar()) return; try { estrenar({ ...await pedir('/api/pizarra/' + id), id }); $('#lateral').hidden = true; } catch (e) { aviso('No se pudo abrir: ' + e.message); } }
 /** «2026-12-23-h14m55s33», el nombre de una pizarra hasta que se le ponga otro. */
 const fechaHora = (d = new Date(), n = v => String(v).padStart(2, '0')) => `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}-h${n(d.getHours())}m${n(d.getMinutes())}s${n(d.getSeconds())}`;
-async function nueva(carpeta = '') { if (!await guardar()) return; estrenar({ id: nid(), nombre: fechaHora(), carpeta }); $('#lateral').hidden = true; }
+async function nueva(carpeta = '', lado) { if (!await guardar()) return; estrenar({ id: nid(), nombre: fechaHora(), carpeta }); if (lado === 'local') globalThis.alNuevaLocal?.(doc.id); $('#lateral').hidden = true; }
 /** Las carpetas son el nombre que lleva cada pizarra; esta lista recuerda además las que están vacías. */
 async function carpetasGuardadas() { try { return (await pedir('/api/pizarra/carpetas')).lista || []; } catch { return []; } }
 async function aCarpeta(ids, c) {
@@ -1251,44 +1251,57 @@ async function aCarpeta(ids, c) {
     else await pedir('/api/pizarra/' + id, { ...await pedir('/api/pizarra/' + id), carpeta: c });
   }
 }
-/** El panel «Mis pizarras», abierto en una carpeta ('' = la vista general). */
-async function lateral(donde = doc.carpeta || '') {
+/** El panel «Mis pizarras», abierto en una carpeta ('' = la vista general). Con cuenta tiene dos lados: 'local' y 'nube'. */
+async function lateral(donde = doc.carpeta || '', lado) {
   const p = $('#lateral'); await guardar(); let l, cs; try { l = await pedir('/api/pizarras'); cs = await carpetasGuardadas(); } catch (e) { return aviso(e.message); }
-  cs = [...new Set([...cs, ...l.map(q => q.carpeta).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })); if (!cs.includes(donde)) donde = ''; l.sort((a, b) => b.fecha - a.fecha);
+  const todas = l.sort((a, b) => b.fecha - a.fecha), ladoDe = await globalThis.ladosCuenta?.();
+  if (ladoDe) {
+    lado ||= ladoDe(doc.id); const otras = l.filter(q => ladoDe(q.id) !== lado); l = l.filter(q => ladoDe(q.id) === lado);
+    // Una carpeta que solo usa el otro lado no aparece en este.
+    cs = cs.filter(c => l.some(q => q.carpeta === c) || !otras.some(q => q.carpeta === c));
+  }
+  lateral.otra = () => lateral(donde, lado);
+  cs = [...new Set([...cs, ...l.map(q => q.carpeta).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })); if (!cs.includes(donde)) donde = '';
   p.hidden = false; p.innerHTML = `<div class="fila"><h2>Mis pizarras</h2><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div><button class="pri nueva"></button><button class="sec docu">Guardar en PDF, imagen o LaTeX</button><input type="text" placeholder="Buscar en todas" aria-label="Buscar pizarras"><div class="lista"></div><button class="sec quitar">${WEB ? 'Eliminar esta pizarra' : 'Mover esta pizarra a la papelera'}</button>`;
   p.querySelector('.cerrar').onclick = () => p.hidden = true; p.querySelector('.docu').onclick = panelDocumento;
-  const n = p.querySelector('.nueva'); n.textContent = donde ? 'Nueva pizarra en esta carpeta' : 'Nueva pizarra'; n.onclick = () => nueva(donde);
-  const hacer = async (f, ver = donde) => { try { await f(); } catch (e) { aviso('No se pudo completar: ' + e.message); } lateral(ver); };
+  const n = p.querySelector('.nueva'); n.textContent = donde ? 'Nueva pizarra en esta carpeta' : 'Nueva pizarra'; n.onclick = () => nueva(donde, lado);
+  const hacer = async (f, ver = donde) => { try { await f(); } catch (e) { aviso('No se pudo completar: ' + e.message); } lateral(ver, lado); };
   /** Pide un nombre libre; '' si se cancela o ya existe. */
   const pideNombre = (t, v = '') => { const c = (prompt(t, v) || '').trim().slice(0, 40); if (!c || c === v) return ''; if (cs.some(x => x !== v && x.toLowerCase() === c.toLowerCase())) { aviso('Ya hay una carpeta con ese nombre'); return ''; } return c; };
   const guardaCs = async lista => { await pedir('/api/pizarra/carpetas', { lista }); globalThis.alGuardar?.(); }, cuantas = k => k === 1 ? '1 pizarra' : `${k} pizarras`;
   const fila = (d, q, conCarpeta) => {
     const f = document.createElement('div'), b = document.createElement('button'), m = document.createElement(q.mini?.startsWith('data:image/') ? 'img' : 'i'), s = document.createElement('span'), e = document.createElement('small'); f.className = 'fz'; b.className = 'pz' + (q.id === doc.id ? ' activa' : ''); if (m.tagName === 'IMG') { m.src = q.mini; m.alt = ''; }
-    s.textContent = q.nombre; e.textContent = [conCarpeta && q.carpeta, new Date(q.fecha).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' }), q.paginas > 1 && q.paginas + ' páginas'].filter(Boolean).join(' · '); s.append(e); b.append(m, s); b.onclick = () => abrirPizarra(q.id); f.append(b);
+    s.textContent = q.nombre; e.textContent = [conCarpeta && ladoDe && (ladoDe(q.id) === 'nube' ? 'En la nube' : 'Local'), conCarpeta && q.carpeta, new Date(q.fecha).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' }), q.paginas > 1 && q.paginas + ' páginas'].filter(Boolean).join(' · '); s.append(e); b.append(m, s); b.onclick = () => abrirPizarra(q.id); f.append(b);
     boton(f, `Mover «${q.nombre}» a una carpeta`, () => {
       const ya = f.querySelector('select'); if (ya) return ya.remove(); const k = document.createElement('select'), op = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; k.append(o); }; k.setAttribute('aria-label', 'Carpeta de ' + q.nombre);
       op('', 'Sin carpeta'); for (const c of cs) op('=' + c, c); op('+', 'Nueva carpeta…'); k.value = q.carpeta ? '=' + q.carpeta : ''; f.append(k); k.focus();
       k.onchange = () => { let c = k.value.slice(1); if (k.value === '+' && !(c = pideNombre('Nombre de la carpeta'))) return k.remove(); hacer(async () => { if (k.value === '+') await guardaCs([...cs, c]); await aCarpeta([q.id], c); }); };
-    }, { ico: 'carp' }); d.append(f);
+    }, { ico: 'carp' }); if (ladoDe?.(q.id) === 'local' && ladoDe.dentro) boton(f, `Pasar «${q.nombre}» a la nube`, () => hacer(() => fusionar([q.id])), { ico: 'nube' }); d.append(f);
   };
   const pinta = busca => {
     const d = p.querySelector('.lista'); d.innerHTML = ''; const titulo = t => { const f = document.createElement('div'), h = document.createElement('h3'); f.className = 'fila'; h.className = 'ex'; h.textContent = t; f.append(h); d.append(f); return f; };
-    if (busca) { const v = l.filter(q => (q.nombre || '').toLowerCase().includes(busca.toLowerCase())); for (const q of v) fila(d, q, true); if (!v.length) d.textContent = 'Ninguna pizarra con ese nombre.'; return; }
+    if (busca) { const v = todas.filter(q => (q.nombre || '').toLowerCase().includes(busca.toLowerCase())); for (const q of v) fila(d, q, true); if (!v.length) d.textContent = 'Ninguna pizarra con ese nombre.'; return; }
     const aqui = l.filter(q => (q.carpeta || '') === donde);
+    if (ladoDe) {
+      const g = document.createElement('div'); g.className = 'lados'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Dónde están las pizarras'); d.append(g);
+      for (const [v, t] of [['local', 'Local'], ['nube', 'En la nube']]) boton(g, `${t} (${todas.filter(q => ladoDe(q.id) === v).length})`, () => lateral('', v), { pulsado: v === lado });
+      const e = document.createElement('p'); e.className = 'pista'; e.textContent = lado === 'nube' ? 'Se sincronizan en todos tus equipos. Aquí queda una copia para trabajar sin internet.' : `Solo están en este ${WEB ? 'navegador' : 'equipo'}.${ladoDe.dentro ? '' : ' Entra con Google para poder pasarlas a la nube.'}`; d.append(e);
+      if (lado === 'local' && ladoDe.dentro && l.length) boton(d, 'Fusionar con la nube', () => { if (confirm(`¿Pasar a la nube ${l.length === 1 ? 'tu pizarra local' : `tus ${l.length} pizarras locales`}? Se juntan con las que ya tienes allí y no se borra ninguna.`)) hacer(() => fusionar(l.map(q => q.id))); }).className = 'sec';
+    }
     if (donde) {
-      const f = document.createElement('div'), t = document.createElement('b'); f.className = 'fila'; d.append(f); boton(f, 'Volver a todas las carpetas', () => lateral(''), { ico: 'izq' }); t.className = 'ex'; t.textContent = donde; f.append(t);
+      const f = document.createElement('div'), t = document.createElement('b'); f.className = 'fila'; d.append(f); boton(f, 'Volver a todas las carpetas', () => lateral('', lado), { ico: 'izq' }); t.className = 'ex'; t.textContent = donde; f.append(t);
       boton(f, 'Cambiar el nombre de la carpeta', () => { const c = pideNombre('Nombre de la carpeta', donde); if (c) hacer(async () => { await guardaCs([...cs, c]); await aCarpeta(aqui.map(q => q.id), c); await guardaCs([...cs.filter(x => x !== donde), c]); }, c); }, { ico: 'lapiz' });
       boton(f, 'Quitar la carpeta', () => { if (!aqui.length || confirm(`¿Quitar la carpeta «${donde}»? No se borra nada: lo que hay dentro (${cuantas(aqui.length)}) queda en «Sin carpeta».`)) hacer(async () => { await aCarpeta(aqui.map(q => q.id), ''); await guardaCs(cs.filter(x => x !== donde)); }, ''); }, { ico: 'bas' });
     } else {
       boton(titulo('Carpetas'), 'Nueva carpeta', () => { const c = pideNombre('Nombre de la carpeta'); if (c) hacer(() => guardaCs([...cs, c]), c); }).className = 'sec';
-      for (const c of cs) { const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'), e = document.createElement('small'); b.className = 'pz carp'; i.innerHTML = ico('carp'); s.textContent = c; e.textContent = cuantas(l.filter(q => q.carpeta === c).length); s.append(e); b.append(i, s); b.onclick = () => lateral(c); d.append(b); }
+      for (const c of cs) { const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'), e = document.createElement('small'); b.className = 'pz carp'; i.innerHTML = ico('carp'); s.textContent = c; e.textContent = cuantas(l.filter(q => q.carpeta === c).length); s.append(e); b.append(i, s); b.onclick = () => lateral(c, lado); d.append(b); }
       if (cs.length) titulo('Sin carpeta');
     }
     for (const q of aqui) fila(d, q);
-    if (!aqui.length) { const v = document.createElement('p'); v.className = 'pista'; v.textContent = donde ? 'Esta carpeta está vacía.' : cs.length ? 'Todas tus pizarras están en carpetas.' : 'Todavía no hay pizarras guardadas.'; d.append(v); }
+    if (!aqui.length) { const v = document.createElement('p'); v.className = 'pista'; v.textContent = donde ? 'Esta carpeta está vacía.' : cs.length ? 'Todas tus pizarras están en carpetas.' : lado === 'nube' ? 'Todavía no hay pizarras en la nube.' : lado ? 'No hay pizarras locales.' : 'Todavía no hay pizarras guardadas.'; d.append(v); }
   };
   globalThis.panelCuenta?.(p); pinta(''); p.querySelector('input').oninput = e => pinta(e.target.value.trim());
-  p.querySelector('.quitar').onclick = async () => { if (!confirm(`¿${WEB ? 'Eliminar' : 'Mover'} «${doc.nombre}»${WEB ? '' : ' a la papelera'}${numPaginas() > 1 ? `, con sus ${numPaginas()} páginas` : ''}? ${WEB ? 'No se puede recuperar.' : 'Quedará en la carpeta notas/papelera.'}`)) return; try { sucio = true; if (!await guardar()) return; await pedir('/api/pizarra/' + doc.id, undefined, 'DELETE'); globalThis.alBorrar?.(doc.id); sucio = false; const r = l.find(q => q.id !== doc.id); r ? await abrirPizarra(r.id) : await nueva(); } catch (e) { aviso('No se pudo mover: ' + e.message); } };
+  p.querySelector('.quitar').onclick = async () => { if (!confirm(`¿${WEB ? 'Eliminar' : 'Mover'} «${doc.nombre}»${WEB ? '' : ' a la papelera'}${numPaginas() > 1 ? `, con sus ${numPaginas()} páginas` : ''}? ${WEB ? 'No se puede recuperar.' : 'Quedará en la carpeta notas/papelera.'}${ladoDe?.(doc.id) === 'nube' ? ' También se quitará de la nube y de tus otros equipos.' : ''}`)) return; try { sucio = true; if (!await guardar()) return; await pedir('/api/pizarra/' + doc.id, undefined, 'DELETE'); globalThis.alBorrar?.(doc.id); sucio = false; const r = [...l, ...todas].find(q => q.id !== doc.id); r ? await abrirPizarra(r.id) : await nueva(); } catch (e) { aviso('No se pudo mover: ' + e.message); } };
 }
 
 // ---------------------------------------------------------------- Páginas

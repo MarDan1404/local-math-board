@@ -122,11 +122,12 @@ input[type=range]{width:100%;accent-color:var(--acento)}
 #docu .ia{font-size:13px;color:var(--suave)}
 #docu .ia,#docu .cual{display:grid;gap:8px}
 #docu .cual{grid-template-columns:repeat(4,1fr)}
-#docu .cual button{border:1px solid var(--linea);color:var(--texto);padding:6px 4px}
-#docu .cual button[aria-pressed=true]{background:var(--acento-f);color:var(--acento);border-color:var(--acento)}
+#docu .cual button,.lados button{border:1px solid var(--linea);color:var(--texto);padding:6px 4px}
+#docu .cual button[aria-pressed=true],.lados button[aria-pressed=true]{background:var(--acento-f);color:var(--acento);border-color:var(--acento)}
 #docu .hacer{justify-content:flex-end}
 #visor{position:fixed;top:0;right:0;bottom:0;width:min(46vw,760px);background:var(--panel);border-left:1px solid var(--linea);display:flex;flex-direction:column}
 #visor iframe{flex:1;border:0;width:100%}
+.lados{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 section.cuenta{display:grid;gap:8px}
 section.cuenta p{margin:0}
 #lector{bottom:12px;right:12px;padding:7px 12px;font-size:12px;color:var(--suave)}

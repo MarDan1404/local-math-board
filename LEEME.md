@@ -72,6 +72,15 @@ La segunda orden mide el lector con letra sintética (`node pruebas/genera.js > 
 `PIZARRA_PUERTO=7118` arranca una copia de prueba sin tocar la que está en uso.
 Después de compilar, copia `target/release/local-math-board.exe` como `Local Math Board.exe`.
 
+## Cuenta: Local y En la nube
+
+En **Mis pizarras**, entra con Google. El panel queda con dos lados:
+
+- **Local**: solo en este equipo. Lo que ya tenías antes de entrar se queda aquí.
+- **En la nube**: se sincroniza en todos tus equipos, con una copia aquí para trabajar sin internet.
+
+**Fusionar con la nube** pasa todas las locales; el botón de la nube junto a una pizarra pasa solo esa.
+
 ## Guardar en PDF, imagen o LaTeX
 
 Abre el menú de arriba a la izquierda y elige **Guardar en PDF, imagen o LaTeX**. Marca una o varias pizarras y ponle título al documento.

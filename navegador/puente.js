@@ -66,7 +66,11 @@ const puente = (() => {
     throw Error('No existe');
   }
   atiende.rescate = (id, d) => { try { localStorage.rescate = JSON.stringify({ id, d }); } catch { } };
-  atiende.vaciar = async () => { for (const a of ['pizarras', 'archivos']) await bd(a, 'readwrite', q => { q.clear(); }); };
+  /** Borra todo menos las pizarras que se quedan y sus imágenes. */
+  atiende.vaciar = async (quedan = []) => {
+    const t = JSON.stringify(await Promise.all(quedan.map(lee)));
+    for (const [a, sigue] of [['pizarras', k => quedan.includes(k)], ['archivos', k => t.includes(k)]]) { const ks = await bd(a, 'readonly', q => q.getAllKeys()); await bd(a, 'readwrite', q => { for (const k of ks) if (!sigue(k)) q.delete(k); }); }
+  };
   atiende.lector = () => pide('abrir');
   /** Sin el trabajador de servicio no hay modo sin conexión ni imágenes; la primera vez hay que cargar la página de nuevo. */
   atiende.listo = (async () => {

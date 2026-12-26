@@ -67,12 +67,15 @@ if (NUBE) (() => {
     const s = leeS(); if (!s) return;
     const ap = await api('/rest/v1/rpc/aprobado', { method: 'POST' }); if (!ap.ok) throw Error('La cuenta no respondió bien (' + ap.status + ')');
     if (!await ap.json()) throw Error('Tu correo todavía no está aprobado: pídeselo a quien administra la pizarra');
-    let n = await leeN();
-    if (n.usuario && n.usuario !== s.id) { if (!confirm(`Las pizarras de este equipo son de otra cuenta. ¿Añadirlas también a la de ${s.correo}?`)) { delete localStorage.sesion; throw Error('No se cambió de cuenta'); } n = {}; }
-    n = { usuario: s.id, vistas: {}, borradas: [], archivos: [], ...n, usuario: s.id }; await ponN(n);
+    let n = await leeN(); const antes = JSON.stringify(n);
     const L = await locales(), R = new Map((await tabla('select=id,version,marca,borrada&limit=10000')).map(r => [r.id, r]));
+    // Al entrar, lo que ya había aquí se queda como local: solo sube si la persona lo fusiona.
+    if (n.usuario !== s.id) n = { usuario: s.id, vistas: {}, borradas: [], archivos: [], locales: [...L.keys()].filter(id => !LISTAS.includes(id)) };
+    else if (n.fuera) { n.locales = [...L.keys()].filter(id => !LISTAS.includes(id) && !n.vistas[id]); delete n.fuera; }
+    n.locales = n.locales.filter(id => !R.has(id) || R.get(id).borrada); await ponN(n);
     try {
       for (const id of new Set([...L.keys(), ...R.keys()])) {
+        if (n.locales.includes(id)) continue;
         const l = L.get(id), r = R.get(id), v = n.vistas[id], aqui = l !== undefined && l !== v?.m, alli = r && r.version !== v?.v;
         if (l === undefined) {
           if (r.borrada) continue;
@@ -84,6 +87,7 @@ if (NUBE) (() => {
       }
       n.borradas = [];
     } finally { await ponN(n); }
+    const p = $('#lateral'); if (JSON.stringify(n) !== antes && !p.hidden && !p.querySelector('select, input:focus') && !p.querySelector('input').value) lateral.otra();
   }
 
   // ---- Cuándo
@@ -92,25 +96,30 @@ if (NUBE) (() => {
   async function sincronizar() {
     clearTimeout(reloj); if (!leeS()) return false; await listo;
     // Una sola pestaña a la vez.
-    try { await navigator.locks.request(G, vuelta); di('En tu cuenta', 'Todo está guardado en tu cuenta.'); return true; }
+    try { await navigator.locks.request(G, vuelta); di(lado(await leeN(), doc.id) === 'nube' ? 'En la nube' : 'Guardado', 'La nube está al día.'); return true; }
     catch (e) { e instanceof Sin ? di('Sin conexión', 'Guardado en este equipo. Se subirá a tu cuenta cuando vuelva la conexión.') : (console.warn(e), di('Sin subir', e.message + '. Tus pizarras siguen guardadas en este equipo.')); return false; }
     finally { clearTimeout(reloj); if (leeS()) reloj = setTimeout(() => document.hidden || sincronizar(), 6e4); }
   }
   globalThis.alGuardar = () => { if (leeS()) { clearTimeout(reloj); reloj = setTimeout(sincronizar, 3000); } };
-  globalThis.alBorrar = id => navigator.locks.request(G, async () => { const n = await leeN(); if (n.vistas) { delete n.vistas[id]; (n.borradas ||= []).push(id); await ponN(n); } }).then(alGuardar);
+  globalThis.alBorrar = id => navigator.locks.request(G, async () => { const n = await leeN(); if (n.vistas) { delete n.vistas[id]; if (n.locales.includes(id)) n.locales = n.locales.filter(x => x !== id); else n.borradas.push(id); await ponN(n); } }).then(alGuardar);
+  globalThis.alNuevaLocal = id => navigator.locks.request(G, async () => { const n = await leeN(); if (n.locales && !n.locales.includes(id)) { n.locales.push(id); await ponN(n); } });
+  const lado = (n, id) => !n.locales.includes(id) && (n.vistas[id] || !n.fuera) ? 'nube' : 'local';
+  /** Dice de qué lado está cada pizarra; nada si aquí nunca se entró en una cuenta. */
+  globalThis.ladosCuenta = async () => { const n = await leeN(); return n.usuario && Object.assign(id => lado(n, id), { dentro: !!leeS() }); };
+  globalThis.fusionar = async ids => { await navigator.locks.request(G, async () => { const n = await leeN(); n.locales = n.locales.filter(id => !ids.includes(id)); await ponN(n); }); sincronizar(); };
   addEventListener('online', sincronizar); document.addEventListener('visibilitychange', () => { if (!document.hidden && leeS()) sincronizar(); });
 
   // ---- Panel
   async function salir() {
-    if (!WEB) { if (confirm('¿Salir de la cuenta? Tus pizarras siguen en este equipo, pero dejarán de sincronizarse.')) { delete localStorage.sesion; $('#estado').textContent = ''; pinta(); } return; }
-    if (!await guardar()) return; const bien = await sincronizar();
-    if (!confirm(bien ? '¿Salir? Tus pizarras siguen en tu cuenta y se quitan de este navegador.' : 'Hay cambios que todavía no se subieron a tu cuenta. Si sales ahora, SE PIERDEN. ¿Salir de todos modos?')) return;
-    await navigator.locks.request(G, async () => { delete localStorage.sesion; delete localStorage.ultima; await puente.vaciar(); }); sucio = false; location.reload();
+    if (!WEB) { if (confirm('¿Salir de la cuenta? Tus pizarras siguen en este equipo, pero dejarán de sincronizarse.')) { await navigator.locks.request(G, async () => { delete localStorage.sesion; const n = await leeN(); if (n.usuario) await ponN({ ...n, fuera: true }); }); texto = $('#estado').textContent = ''; lateral.otra(); } return; }
+    if (!await guardar()) return; const bien = await sincronizar(), n = await leeN(), quedan = (await pedir('/api/pizarras')).map(p => p.id).filter(id => n.usuario && lado(n, id) === 'local');
+    if (!confirm(bien ? '¿Salir? Tus pizarras de la nube siguen en tu cuenta y se quitan de este navegador.' + (quedan.length ? ' Las locales se quedan aquí.' : '') : 'Hay cambios que todavía no se subieron a tu cuenta. Si sales ahora, SE PIERDEN. ¿Salir de todos modos?')) return;
+    await navigator.locks.request(G, async () => { delete localStorage.sesion; delete localStorage.ultima; await puente.vaciar(quedan); }); sucio = false; location.reload();
   }
   function pinta() {
     const s = leeS(); panel.innerHTML = ''; const t = document.createElement('p'); t.className = 'pista'; t.setAttribute('role', 'status');
     if (s) { t.textContent = `${s.correo}. ${texto || 'Sincronizando…'}`; panel.append(t); const f = document.createElement('div'); f.className = 'fila'; panel.append(f); boton(f, 'Sincronizar', () => { texto = 'Sincronizando…'; pinta(); sincronizar(); }).className = 'sec'; boton(f, 'Salir de la cuenta', salir).className = 'sec'; }
-    else { t.textContent = texto || 'Entra para tener tus pizarras en cualquier computadora. Las que hay aquí se añaden a tu cuenta.'; panel.append(t); boton(panel, 'Entrar con Google', () => entrar().catch(e => aviso(e.message))).className = 'sec'; }
+    else { t.textContent = texto || 'Entra para tener tus pizarras en cualquier computadora. Las que ya hay aquí siguen siendo locales hasta que las fusiones.'; panel.append(t); boton(panel, 'Entrar con Google', () => entrar().catch(e => aviso(e.message))).className = 'sec'; }
     if (WEB && DESCARGA) { const a = document.createElement('a'); a.href = DESCARGA; a.textContent = 'Descargar la versión para Windows'; a.rel = 'noopener'; panel.append(a); }
   }
   globalThis.panelCuenta = p => { panel = document.createElement('section'); panel.className = 'cuenta'; panel.setAttribute('aria-label', 'Cuenta'); p.querySelector('.docu').after(panel); pinta(); };
