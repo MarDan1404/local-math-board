@@ -32,6 +32,12 @@ Los resultados salen como fracción o en términos de π cuando el decimal serí
 
 Con letras sin valor, `=` opera la expresión: `3y-y=` da `2y`, `(x+1)^2=` da `x²+2x+1` y `x/2+x/3=` da `5x/6`. Si la letra ya tiene valor en la pizarra, sale el número.
 
+## Plano cartesiano
+
+En `··· > Plano cartesiano` sale un plano vacío con su ficha **Ejes y escala**: desde dónde hasta dónde va cada eje, de cuánto en cuánto lleva marcas (vacío es automático) y cómo se llama. En cualquier gráfica 2D está en el botón **Ejes y escala** al elegirla.
+
+Lo que dibujas dentro (trazos, figuras, flechas o texto) queda sujeto al plano: lo sigue al moverlo, agrandarlo, girarlo o cambiar la escala, y se recorta al salir de la vista. También se copia y se borra con él. Con el plano elegido, toca un dibujo para elegir solo ese; arrástralo fuera para soltarlo.
+
 ## Líneas rectas y figuras
 
 Dibuja una línea con el lápiz o el resaltador y déjalo quieto medio segundo al final: se endereza y muestra sus grados (0 a 359, en sentido antihorario). Sin levantar, puedes estirarla y girarla.

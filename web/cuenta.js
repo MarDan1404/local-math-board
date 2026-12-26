@@ -106,7 +106,7 @@ if (NUBE) (() => {
   const lado = (n, id) => !n.locales.includes(id) && (n.vistas[id] || !n.fuera) ? 'nube' : 'local';
   /** Dice de qué lado está cada pizarra; nada si aquí nunca se entró en una cuenta. */
   globalThis.ladosCuenta = async () => { const n = await leeN(); return n.usuario && Object.assign(id => lado(n, id), { dentro: !!leeS() }); };
-  globalThis.fusionar = async ids => { await navigator.locks.request(G, async () => { const n = await leeN(); n.locales = n.locales.filter(id => !ids.includes(id)); await ponN(n); }); sincronizar(); };
+  globalThis.pasarANube = async ids => { await navigator.locks.request(G, async () => { const n = await leeN(); n.locales = n.locales.filter(id => !ids.includes(id)); await ponN(n); }); sincronizar(); };
   addEventListener('online', sincronizar); document.addEventListener('visibilitychange', () => { if (!document.hidden && leeS()) sincronizar(); });
 
   // ---- Panel
