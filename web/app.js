@@ -28,7 +28,7 @@ const T = {
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${T[n]}"/></svg>`;
 
 // ---------------------------------------------------------------- Estado
-const conf = Object.assign({ oscuro: true, arriba: false, fondo: 'puntos', resultados: 'insertar', resolver: { todo: true, operaciones: true, ecuaciones: true, calculo: true, graficas: true }, grados: false, miLetra: true, tipo: 'pluma', grosores: { lapiz: [2, 3, 5], marca: [12, 18, 30] }, libre: { lapiz: 8, marca: 45 }, cual: { lapiz: 1, marca: 1 }, colorMarca: MARCAS[0], monedas: {}, fechaMonedas: '' },
+const conf = Object.assign({ forma: 'auto', oscuro: true, arriba: false, fondo: 'puntos', resultados: 'insertar', resolver: { todo: true, operaciones: true, ecuaciones: true, calculo: true, graficas: true }, grados: false, miLetra: true, tipo: 'pluma', grosores: { lapiz: [2, 3, 5], marca: [12, 18, 30] }, libre: { lapiz: 8, marca: 45 }, cual: { lapiz: 1, marca: 1 }, colorMarca: MARCAS[0], monedas: {}, fechaMonedas: '' },
   JSON.parse(localStorage.conf || '{}'));
 let glifos = JSON.parse(localStorage.glifos || '{}');
 let doc = { id: '', nombre: '', carpeta: '', objetos: [], correcciones: {} };
@@ -400,10 +400,11 @@ aprender.v = new Set();
 const rutasG = new WeakMap();
 /** Escribe un resultado; devuelve su ancho. y es la línea base. */
 function escribir(c, s, x, y, h, col) {
-  const x0 = x, m = s.match(/^(-?[\d.]+)(.*)$/s); c.fillStyle = col; let resto = s;
-  if (conf.miLetra && m && [...m[1]].every(k => glifos[k])) {
+  const x0 = x, m = s.match(/^([-+\d./π()]*\d[-+\d./π()]*)(.*)$/s); c.fillStyle = col; let resto = s;
+  if (conf.miLetra && m && [...m[1]].every(k => glifos[k] || /[/π()+]/.test(k))) {
     [...m[1]].forEach((k, i) => {
-      const v = glifos[k], g = v[i % v.length];
+      const v = glifos[k]; if (!v) { c.font = `${h * 1.15}px ${LETRA}`; c.fillText(k, x, y); x += c.measureText(k).width + .1 * h; return; }
+      const g = v[i % v.length];
       c.save(); c.translate(x, y); c.scale(h, h);
       for (const t of g.t) { let r = rutasG.get(t); if (!r) rutasG.set(t, r = rutaTrazo(t.p, t.w, 0, t.k)); c.fill(r); }
       c.restore(); x += (g.a + .2) * h;
@@ -426,9 +427,15 @@ function lugar(l) {
 const rotulo = l => (l.clase === 'ec' ? '→ ' : '') + lindo(l.resultado);
 /** Si el panel «Resolver» deja ver el resultado de esa línea. */
 const seResuelve = l => conf.resolver.todo && (l.tipo !== 'resultado' || conf.resolver[l.clase === 'ec' ? 'ecuaciones' : l.calculo ? 'calculo' : 'operaciones']);
+/** Decimal, o fracción y π. Sola, elige la exacta si hay π o el decimal es largo, salvo que la cuenta ya lleve decimales. */
+function enForma(l) {
+  if (!l.exacto) return l;
+  const decimal = l.decimal ?? l.resultado, f = doc.formas?.[clave(l)] || conf.forma, larga = l.exacto.includes('π') || /\.\d{5}/.test(decimal);
+  const exacta = f === 'exacta' || f === 'auto' && larga && !/\d[.,]\d/.test(l.texto); return { ...l, decimal, exacta, resultado: exacta ? l.exacto : decimal };
+}
 /** Una integral con «=» y deslizadores vale lo que marque su gráfica; sin gráfica, lo que valga con todos en 1. */
 function conValor(l) {
-  if (l.tipo !== 'grafica' || l.clase !== 'int' || !l.par.length || !l.texto.endsWith('=')) return l;
+  if (l.tipo !== 'grafica' || l.clase !== 'int' || !l.par.length || !l.texto.endsWith('=')) return enForma(l);
   const o = doc.objetos.find(o => o.t === 'grafica' && o.ecs.some(e => e.ids.some(i => l.ids.includes(i)))), e = o?.ecs.find(e => e.ids.some(i => l.ids.includes(i)));
   const v = e ? !e.error && muestra(e, o.v, 2, o)?.valor : l.inicial; if (typeof v !== 'number' && typeof v !== 'string') return l;
   return { ...l, tipo: 'resultado', calculo: true, vivo: true, resultado: `${cifra(v)}  (${l.par.map(p => `${p} = ${cifra(o ? valorPar(o, p).v : PAR.v)}`).join(', ')})` };
@@ -509,6 +516,7 @@ function refrescaFicha(l) {
   const a = f.querySelector('.acc'); a.innerHTML = '';
   const b = (t, h, k = 'sec') => { const q = document.createElement('button'); q.className = k; q.textContent = t; q.onclick = h; a.append(q); };
   if (l.resultado || l.valor) b('Copiar', () => navigator.clipboard.writeText(l.resultado || l.valor).then(() => aviso('Copiado'), () => aviso('No se pudo copiar')));
+  if (l.exacto) b(l.exacta ? 'En decimal' : l.exacto.includes('π') ? 'En términos de π' : 'En fracción', () => { doc.formas = { ...doc.formas, [clave(l)]: l.exacta ? 'decimal' : 'exacta' }; guardarLuego(); refrescaFicha(l); pintar(); });
   if (dibujable(l)) {
     b(rotuloGrafica(l), () => graficar(l), 'pri');
     const g = doc.objetos.filter(o => o.t === 'grafica' && o.dim === l.dim).pop(); if (g) b('Añadir a la gráfica', () => { unirEn(g, [ecuacion(l, g.ecs.length)]); cerrarFicha(); });
@@ -735,14 +743,20 @@ const RADIAL = [['lapiz', 'lapiz', 'Lápiz'], ['goma', 'goma', 'Goma'], ['rehace
 let relojRadial;
 /** Las opciones de siempre en círculo alrededor de la punta: se tocan, o se desliza hasta una y se suelta. */
 function abrirRadial(x, y) {
-  const m = $('#radial'), R = 88, [cx, cy] = [lim(x, 130, innerWidth - 130), lim(y, 130, innerHeight - 130)]; m.innerHTML = ''; m.hidden = false; m.style.left = cx + 'px'; m.style.top = cy + 'px';
+  const m = $('#radial'), R = 88, [cx, cy] = [lim(x, 130, innerWidth - 182), lim(y, 130, innerHeight - 182)]; m.innerHTML = ''; m.hidden = false; m.style.left = cx + 'px'; m.style.top = cy + 'px';
   cerrarFicha(); for (const i of ['#contexto', '#opciones']) $(i).hidden = true;
   RADIAL.forEach(([id, i, t], n) => {
-    const a = n * Math.PI / 4 - Math.PI / 2, b = boton(m, t, () => { m.hidden = true; ACCIONES[id][2](); }); b.setAttribute('role', 'menuitem'); b.title = conAtajo(t, id);
+    const a = n * Math.PI / 4 - Math.PI / 2, b = boton(m, t, () => { if (id === 'color') return abrirColores(); m.hidden = true; ACCIONES[id][2](); }); b.setAttribute('role', 'menuitem'); b.title = conAtajo(t, id); b.dataset.id = id;
     b.innerHTML = (i ? ico(i) : `<i style="background:${tinta(util === 'marca' ? conf.colorMarca : color)}"></i>`) + `<span>${t}</span>`; b.classList.toggle('puesto', util === id || id === 'resolver' && conf.resolver.todo);
     b.style.left = R * Math.cos(a) + 'px'; b.style.top = R * Math.sin(a) + 'px';
   });
   const c = boton(m, 'Cerrar', () => m.hidden = true, { ico: 'x' }); c.setAttribute('role', 'menuitem');
+}
+/** Los colores en arco por fuera de «Otro color»: se sigue deslizando y se suelta en uno, o se toca. */
+function abrirColores() {
+  const m = $('#radial'), marca = util === 'marca', l = marca ? MARCAS : PLUMAS; if (m.querySelector('.color')) return;
+  colores(m, l, marca ? conf.colorMarca : color, c => { m.hidden = true; ponColor(c); });
+  m.querySelectorAll('.color').forEach((b, n) => { const a = Math.PI / 4 + (n - (l.length - 1) / 2) * .29; b.setAttribute('role', 'menuitem'); b.style.left = 152 * Math.cos(a) + 'px'; b.style.top = 152 * Math.sin(a) + 'px'; });
 }
 /** Mantener quieto sobre la hoja abre el menú; lo que se había empezado no deja marca. */
 function mantener(a) {
@@ -812,7 +826,7 @@ lienzo.addEventListener('pointermove', e => {
   if (!accion || accion.id !== e.pointerId) { if (!accion) flotar(e, x, y); return; }
   const a = accion, dx = x - a.x, dy = y - a.y; if (Math.hypot(e.clientX - a.px, e.clientY - a.py) > 6) clearTimeout(relojRadial);
   switch (a.tipo) {
-    case 'radial': { const b = opcionEn(e); for (const q of $('#radial').children) q.classList.toggle('sobre', q === b); return; }
+    case 'radial': { const b = opcionEn(e); if (b?.dataset.id === 'color') abrirColores(); else if (b && !b.classList.contains('color')) for (const q of $('#radial').querySelectorAll('.color')) q.remove(); for (const q of $('#radial').children) q.classList.toggle('sobre', q === b); return; }
     case 'mano': cam.x = a.cam.x - (e.clientX - a.px) / cam.z; cam.y = a.cam.y - (e.clientY - a.py) / cam.z; menuSel(); return pintar();
     case 'zona': if (a.p && Math.hypot(e.clientX - a.px, e.clientY - a.py) > 6) { a.tipo = 'tinta'; a.p.push(x, y, presion(e)); pintaViva(); } return;
     case 'tinta': {
@@ -1164,7 +1178,7 @@ function paraLatex(n) {
   for (const q of hoja.lineas) {
     if (q.ids[0].startsWith('ec:')) continue; const l = conValor(q), os = l.ids.map(i => obj(i.split(':')[0])).filter(Boolean); for (const o of os) usados.add(o.id);
     // Lo que no se entiende o se leyó con dudas va como se escribió.
-    v.push([l.caja[1], (l.tipo === 'error' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.resultado : null }, l.ids]);
+    v.push([l.caja[1], (l.tipo === 'error' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.exacta ? l.resultado.replace(/([\dπ^]+)\/(?:\(([\dπ^]+)\)|([\dπ^]+))/g, (q, a, b, c) => `((${a})/(${b || c}))`) : l.resultado : null }, l.ids]);
   }
   const mete = (y, x) => { const i = v.findIndex(q => q[0] > y); v.splice(i < 0 ? v.length : i, 0, [y, x]); };
   for (const o of doc.objetos) {
@@ -1305,9 +1319,9 @@ async function lateral(donde = doc.carpeta || '', lado) {
 }
 
 // ---------------------------------------------------------------- Páginas
-// La página abierta vive en `doc` (objetos, correcciones, aceptadas) y las demás en `doc.paginas`, donde el hueco
+// La página abierta vive en `doc` (objetos, correcciones, aceptadas, formas) y las demás en `doc.paginas`, donde el hueco
 // de la abierta solo guarda su miniatura. Una pizarra de una sola página no lleva esa lista, como antes.
-const DE_PAGINA = ['objetos', 'correcciones', 'aceptadas'];
+const DE_PAGINA = ['objetos', 'correcciones', 'aceptadas', 'formas'];
 /** Vista e historial de cada página ya visitada, para volver a ella tal como se dejó. */
 const vistas = new WeakMap();
 /** Cambia al pasar de página o de pizarra: una lectura pedida antes ya no vale. */
@@ -1319,7 +1333,7 @@ function dejarPagina() {
   doc.paginas ||= [{}]; doc.pagina ||= 0; hacerMini(); const s = doc.paginas[doc.pagina]; for (const k of DE_PAGINA) s[k] = doc[k]; vistas.set(s, { atras, adelante, cam, hoja, visto });
 }
 function tomarPagina(i) {
-  const s = doc.paginas[i], v = vistas.get(s); doc.pagina = i; doc.objetos = s.objetos || []; doc.correcciones = s.correcciones || {}; doc.aceptadas = s.aceptadas; for (const k of DE_PAGINA) delete s[k];
+  const s = doc.paginas[i], v = vistas.get(s); doc.pagina = i; doc.objetos = s.objetos || []; doc.correcciones = s.correcciones || {}; doc.aceptadas = s.aceptadas; doc.formas = s.formas; for (const k of DE_PAGINA) delete s[k];
   ({ atras, adelante, hoja, visto } = v || { atras: [], adelante: [], hoja: { lineas: [], altura: 40 }, visto: new Map() }); if (v) cam = v.cam; else verTodo();
   vez++; sel.clear(); recorte = fundiendo = null; laser = []; cerrarFicha(); menuSel(); botones(); tira(); pintar(); calcularLuego(0);
 }
@@ -1331,7 +1345,7 @@ async function quitarPagina() {
   if (numPaginas() < 2) return; const s = doc.paginas[doc.pagina], id = nid(), nombre = `${doc.nombre} · página ${doc.pagina + 1}`;
   if (doc.objetos.length) {
     if (!confirm(`¿Eliminar la página ${doc.pagina + 1}? Quedará una copia en la carpeta notas/papelera.`)) return;
-    try { hacerMini(); await pedir('/api/pizarra/' + id, { id, nombre, carpeta: '', objetos: doc.objetos, correcciones: doc.correcciones, aceptadas: doc.aceptadas, fecha: Date.now(), mini: s.mini }); await pedir('/api/pizarra/' + id, undefined, 'DELETE'); } catch (e) { return aviso('No se pudo eliminar la página: ' + e.message); }
+    try { hacerMini(); await pedir('/api/pizarra/' + id, { id, nombre, carpeta: '', objetos: doc.objetos, correcciones: doc.correcciones, aceptadas: doc.aceptadas, formas: doc.formas, fecha: Date.now(), mini: s.mini }); await pedir('/api/pizarra/' + id, undefined, 'DELETE'); } catch (e) { return aviso('No se pudo eliminar la página: ' + e.message); }
   }
   const i = doc.pagina; if (doc.paginas?.[i] !== s || doc.paginas.length < 2) return; doc.paginas.splice(i, 1); tomarPagina(Math.min(i, doc.paginas.length - 1)); guardarLuego();
 }
@@ -1352,6 +1366,7 @@ function tema() { document.documentElement.classList.toggle('oscuro', conf.oscur
 function panelAjustes() {
   const p = $('#ajustes'); p.hidden = false; p.innerHTML = `<div class="fila"><h2>Ajustes</h2><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div>
   <label>Resultados<select data-k="resultados"><option value="insertar">Escribirlos solos</option><option value="sugerir">Sugerirlos con un botón</option></select></label>
+  <label>Forma de los resultados<select data-k="forma"><option value="auto">Automática</option><option value="exacta">Fracción y π</option><option value="decimal">Decimal</option></select></label>
   <label>Ángulos<select data-k="grados"><option value="false">Radianes</option><option value="true">Grados</option></select></label>
   <label>Letra de los resultados<select data-k="miLetra"><option value="true">La mía</option><option value="false">Letra manuscrita</option></select></label>
   <label>Tema<select data-k="oscuro"><option value="true">Oscuro</option><option value="false">Claro</option></select></label>
@@ -1425,6 +1440,7 @@ function muestraTrazo(k) {
   for (let i = 0; i <= 30; i++) p.push(3 + i, 14 - Math.sin(i / 30 * 2 * Math.PI) * 6, .15 + .75 * Math.sin(i / 30 * Math.PI));
   pintaTrazo(g, { p, c: 'auto', w: k === 'pincel' ? 5 : 4, k }); return l;
 }
+function ponColor(c) { if (util === 'marca') { conf.colorMarca = c; guardaConf(); } else { color = c; if (util !== 'lapiz') elegir('lapiz'); } opciones(); }
 function opciones() {
   const o = $('#opciones'); o.innerHTML = ''; o.hidden = !['lapiz', 'marca', 'texto', 'figura', 'flecha'].includes(util); if (o.hidden) return;
   delete o.dataset.mas;
@@ -1457,7 +1473,7 @@ const ACCIONES = {
   sel: ['Seleccionar', 'V', () => elegir('sel')], mano: ['Mover la vista', 'H', () => elegir('mano')], texto: ['Texto', 'T', () => elegir('texto')], nota: ['Nota adhesiva', 'N', () => elegir('nota')], figura: ['Figuras', 'F', () => elegir('figura')], flecha: ['Flecha', 'A', () => elegir('flecha')],
   deshacer: ['Deshacer', 'Ctrl+Z', () => deshacer(atras, adelante)], rehacer: ['Rehacer', 'Ctrl+Y', () => deshacer(adelante, atras)],
   fino: ['Trazo pequeño', '1', () => grosorAtajo(0)], medio: ['Trazo mediano', '2', () => grosorAtajo(1)], grueso: ['Trazo grande', '3', () => grosorAtajo(2)],
-  color: ['Color siguiente', 'C', () => { const m = util === 'marca', l = m ? MARCAS : PLUMAS, s = l[(l.indexOf(m ? conf.colorMarca : color) + 1) % l.length]; if (m) { conf.colorMarca = s; guardaConf(); } else { color = s; if (util !== 'lapiz') elegir('lapiz'); } opciones(); }],
+  color: ['Color siguiente', 'C', () => { const m = util === 'marca', l = m ? MARCAS : PLUMAS, s = l[(l.indexOf(m ? conf.colorMarca : color) + 1) % l.length]; ponColor(s); }],
   resolver: ['Activar o apagar Resolver', 'R', () => { conf.resolver = { ...conf.resolver, todo: !conf.resolver.todo }; guardaConf(); cerrarFicha(); paleta(); pintar(); aviso(conf.resolver.todo ? 'Resolver activado' : 'Resolver apagado'); }],
   acercar: ['Acercar', 'Ctrl++', () => zoom(1.25)], alejar: ['Alejar', 'Ctrl+-', () => zoom(.8)], todo: ['Ver todo', 'Ctrl+0', () => verTodo()],
   duplicar: ['Duplicar la selección', 'Ctrl+D', () => sel.size && pegarObjetos([...sel].map(obj))], elegirTodo: ['Seleccionar todo', 'Ctrl+A', () => { elegir('sel'); sel = new Set(doc.objetos.map(o => o.id)); menuSel(); pintar(); }],

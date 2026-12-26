@@ -150,6 +150,109 @@ fn fraccion(v: f64) -> Option<(f64, f64)> {
     (2..=12).map(f64::from).find(|q| v.fract() != 0.0 && (v * q - (v * q).round()).abs() < 1e-12 * (1.0 + v.abs())).map(|q| ((v * q).round(), q))
 }
 
+// ---------------------------------------------------------------- Forma exacta
+
+/// Fracciones por potencias de π: 2π+1/3 es {1: 2/1, 0: 1/3}. Vacío es 0.
+type Exacta = std::collections::BTreeMap<i32, (i128, i128)>;
+
+/// La suma de los términos, ya reducida. `None` si las cifras se disparan.
+fn juntar(v: impl IntoIterator<Item = (i32, i128, i128)>) -> Option<Exacta> {
+    let mut o = Exacta::new();
+    for (k, n, d) in v {
+        let (a, b) = o.get(&k).copied().unwrap_or((0, 1));
+        let (n, d) = (a.checked_mul(d)?.checked_add(n.checked_mul(b)?)?, b.checked_mul(d)?);
+        let (mut x, mut y) = (n.abs(), d.abs());
+        while y != 0 {
+            (x, y) = (y, x % y);
+        }
+        if n == 0 {
+            o.remove(&k);
+        } else if d == 0 || d.abs() / x > 1_000_000_000_000 || n.abs() / x > 1_000_000_000_000_000 {
+            return None;
+        } else {
+            o.insert(k, (n / x * d.signum(), d.abs() / x));
+        }
+    }
+    Some(o)
+}
+
+fn multiplicar(a: &Exacta, b: &Exacta) -> Option<Exacta> {
+    let v: Option<Vec<_>> = a.iter().flat_map(|(i, x)| b.iter().map(move |(j, y)| Some((i + j, x.0.checked_mul(y.0)?, x.1.checked_mul(y.1)?)))).collect();
+    juntar(v?)
+}
+
+/// Solo se da la vuelta a un término suelto.
+fn invertir(a: &Exacta) -> Option<Exacta> {
+    let (k, (n, d)) = a.iter().next().filter(|_| a.len() == 1)?;
+    juntar([(-k, *d, *n)])
+}
+
+/// Una fracción, o una fracción de π, a partir de su valor: sin(π/6) es 1/2.
+fn reconocer(v: f64) -> Option<Exacta> {
+    if v.is_nan() || v.abs() > 1e4 {
+        return None;
+    }
+    let busca = |v: f64| (1..=360).find(|q| (v * *q as f64 - (v * *q as f64).round()).abs() < 1e-11 * *q as f64).map(|q| ((v * q as f64).round() as i128, q));
+    let (k, (n, d)) = busca(v).map(|f| (0, f)).or_else(|| busca(v / std::f64::consts::PI).map(|f| (1, f)))?;
+    if n == 0 && v != 0.0 { None } else { juntar([(k, n, d)]) }
+}
+
+fn exacta(e: &Exp, env: &Entorno, grados: bool) -> Option<Exacta> {
+    let ex = |e: &Exp| exacta(e, env, grados);
+    match e {
+        Exp::Val(c) if c.d == SIN && c.v == std::f64::consts::PI / 180.0 => juntar([(1, 1, 180)]),
+        // 0.25 se guarda tal como se escribió: 25/100.
+        Exp::Val(c) if c.d == SIN && c.u.is_none() => {
+            let s = c.v.to_string();
+            let (a, b) = s.split_once('.').unwrap_or((&s, ""));
+            juntar([(0, format!("{a}{b}").parse().ok()?, 10i128.checked_pow(b.len() as u32)?)])
+        }
+        Exp::Var(n) if (n == "pi" || n == "π") && !env.v.contains_key(n) => juntar([(1, 1, 1)]),
+        Exp::Neg(a) => multiplicar(&ex(a)?, &juntar([(0, -1, 1)])?),
+        Exp::Porc(a) => multiplicar(&ex(a)?, &juntar([(0, 1, 100)])?),
+        Exp::Bin('+' | '-', _, b) if matches!(&**b, Exp::Porc(_)) => None,
+        Exp::Bin(o @ ('+' | '-'), a, b) => {
+            let (a, b, s) = (ex(a)?, ex(b)?, if *o == '-' { -1 } else { 1 });
+            juntar(a.iter().map(|(k, f)| (*k, f.0, f.1)).chain(b.iter().map(|(k, f)| (*k, s * f.0, f.1))))
+        }
+        Exp::Bin('*', a, b) => multiplicar(&ex(a)?, &ex(b)?),
+        Exp::Bin('/', a, b) => multiplicar(&ex(a)?, &invertir(&ex(b)?)?),
+        Exp::Bin(_, a, b) => {
+            let (mut a, n) = (ex(a)?, literal(b).filter(|n| n.fract() == 0.0 && n.abs() <= 64.0)? as i32);
+            if n < 0 {
+                a = invertir(&a)?;
+            }
+            (0..n.abs()).try_fold(juntar([(0, 1, 1)])?, |s, _| multiplicar(&s, &a))
+        }
+        e => valor(e, env, grados).ok().filter(|c| c.d == SIN && c.u.is_none()).and_then(|c| reconocer(c.v)),
+    }
+}
+
+fn texto_exacto(e: &Exacta) -> String {
+    let mut s = String::new();
+    for (k, (n, d)) in e.iter().rev() {
+        let pi = match k.abs() { 0 => String::new(), 1 => "π".into(), k => format!("π^{k}") };
+        let arriba = match (*k > 0, n.abs()) { (true, 1) => pi.clone(), (true, n) => format!("{n}{pi}"), (_, n) => n.to_string() };
+        let abajo = match (*k < 0, *d) { (true, 1) => pi, (true, d) => format!("({d}{pi})"), (_, 1) => String::new(), (_, d) => d.to_string() };
+        s += if *n < 0 { "-" } else if s.is_empty() { "" } else { "+" };
+        s += &arriba;
+        if !abajo.is_empty() {
+            s += "/";
+            s += &abajo;
+        }
+    }
+    s
+}
+
+/// El resultado `v` como fracción o en términos de π, si dice algo que el decimal o la propia cuenta no digan.
+pub(super) fn exacto(e: &Exp, expr: &str, v: f64, env: &Entorno, grados: bool) -> Option<String> {
+    let propia = if matches!(e, Exp::Int(..) | Exp::Fun(..)) { None } else { exacta(e, env, grados) };
+    let r = propia.or_else(|| reconocer(v))?;
+    let n: f64 = r.iter().map(|(k, f)| f.0 as f64 / f.1 as f64 * std::f64::consts::PI.powi(*k)).sum();
+    let (t, limpia) = (texto_exacto(&r), expr.replace("pi", "π").replace(['(', ')', ' ', '*', '·'], ""));
+    ((n - v).abs() <= 1e-9 * (1.0 + v.abs()) && t.contains(['/', 'π']) && r.values().all(|f| f.1 < 10_000) && t.replace(['(', ')'], "") != limpia).then_some(t)
+}
+
 // ---------------------------------------------------------------- Simplificar
 
 /// Un producto: numerador, denominador y factores elevados a un número.
@@ -466,8 +569,8 @@ fn raices(p: &[f64]) -> Vec<f64> {
     o
 }
 
-/// Resuelve `izq = der` para `x`. Devuelve lo que se escribe junto a la ecuación.
-pub(super) fn resolver(izq: &Exp, der: &Exp, x: &str, env: &Entorno, grados: bool) -> Result<String, String> {
+/// Resuelve `izq = der` para `x`. Devuelve lo que se escribe junto a la ecuación, y también con fracciones si las hay.
+pub(super) fn resolver(izq: &Exp, der: &Exp, x: &str, env: &Entorno, grados: bool) -> Result<(String, Option<String>), String> {
     let g = bin('-', izq.clone(), der.clone());
     if let Some(mut p) = polinomio(&g, x, env, grados) {
         let grande = p.iter().fold(0.0f64, |m, c| m.max(c.abs()));
@@ -475,15 +578,15 @@ pub(super) fn resolver(izq: &Exp, der: &Exp, x: &str, env: &Entorno, grados: boo
             p.pop();
         }
         if p.len() == 1 {
-            return Ok(if p[0].abs() <= 1e-14 * grande { "se cumple siempre" } else { "no tiene solución" }.into());
+            return Ok((if p[0].abs() <= 1e-14 * grande { "se cumple siempre" } else { "no tiene solución" }.into(), None));
         }
         let r = raices(&p);
-        return Ok(if r.is_empty() { "no tiene solución real".into() } else { escribir(x, r, usize::MAX) });
+        return Ok(if r.is_empty() { ("no tiene solución real".into(), None) } else { escribir(x, r, usize::MAX) });
     }
     buscar(&g, x, env, grados)
 }
 
-fn escribir(x: &str, mut r: Vec<f64>, tope: usize) -> String {
+fn escribir(x: &str, mut r: Vec<f64>, tope: usize) -> (String, Option<String>) {
     for v in &mut r {
         if v.abs() < 1e-12 {
             *v = 0.0;
@@ -497,17 +600,18 @@ fn escribir(x: &str, mut r: Vec<f64>, tope: usize) -> String {
         r.truncate(tope);
         r.sort_by(f64::total_cmp);
     }
-    if let [v] = r[..] {
-        return format!("{x} = {}", texto_num(v));
-    }
     let sub = |i: usize| (i + 1).to_string().chars().map(|c| "₀₁₂₃₄₅₆₇₈₉".chars().nth(c as usize - 48).unwrap_or(c)).collect::<String>();
-    let s: Vec<String> = r.iter().enumerate().map(|(i, v)| format!("{x}{} = {}", sub(i), texto_num(*v))).collect();
-    s.join(",  ") + if mas { " …" } else { "" }
+    let junta = |t: &dyn Fn(f64) -> String| {
+        let s: Vec<String> = r.iter().enumerate().map(|(i, v)| format!("{x}{} = {}", if r.len() == 1 { String::new() } else { sub(i) }, t(*v))).collect();
+        s.join(",  ") + if mas { " …" } else { "" }
+    };
+    let exacto = junta(&|v| reconocer(v).map(|e| texto_exacto(&e)).filter(|t| t.contains(['/', 'π'])).unwrap_or_else(|| texto_num(v)));
+    (junta(&texto_num), Some(exacto).filter(|t| t.contains(['/', 'π'])))
 }
 
 /// Busca soluciones por cambios de signo y por mínimos que tocan el cero.
 // shortcut: solo mira 5000 puntos entre -10000 y 10000; dos raíces muy juntas se pueden escapar.
-fn buscar(g: &Exp, x: &str, env: &Entorno, grados: bool) -> Result<String, String> {
+fn buscar(g: &Exp, x: &str, env: &Entorno, grados: bool) -> Result<(String, Option<String>), String> {
     let mut env = env.clone();
     let mut fallo = None;
     let mut en = |e: &Exp, v: f64| {
@@ -531,7 +635,7 @@ fn buscar(g: &Exp, x: &str, env: &Entorno, grados: bool) -> Result<String, Strin
     }
     // Varios ceros seguidos cerca del origen no son soluciones sueltas.
     if (1..xs.len() - 1).any(|i| xs[i].abs() < 5.0 && ys[i - 1..=i + 1].iter().all(|y| *y == 0.0)) {
-        return Ok("tiene infinitas soluciones".into());
+        return Ok(("tiene infinitas soluciones".into(), None));
     }
     let dg = derivada(g, x, 1, grados).ok();
     let mut r = vec![];
@@ -557,7 +661,7 @@ fn buscar(g: &Exp, x: &str, env: &Entorno, grados: bool) -> Result<String, Strin
             }
         }
     }
-    Ok(if r.is_empty() { "no encontré soluciones".into() } else { escribir(x, r, 3) })
+    Ok(if r.is_empty() { ("no encontré soluciones".into(), None) } else { escribir(x, r, 3) })
 }
 
 // ---------------------------------------------------------------- Integrales hasta el infinito

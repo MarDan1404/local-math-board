@@ -28,6 +28,8 @@ Una nota al final de una ecuación, como `2x = 8 (÷2)`, `(·3)` o `x − 4 = 6 
 
 El primer botón de la barra, **Resolver**, apaga todo o solo una parte: operaciones, ecuaciones, integrales y derivadas, o el botón de insertar gráfica.
 
+Los resultados salen como fracción o en términos de π cuando el decimal sería largo: `2π+3π=` da `5π` y `1/3+1/3=` da `2/3`. Toca un resultado para verlo en decimal o en fracción; en **Ajustes > Forma de los resultados** se elige siempre una de las dos.
+
 ## Líneas rectas y figuras
 
 Dibuja una línea con el lápiz o el resaltador y déjalo quieto medio segundo al final: se endereza y muestra sus grados (0 a 359, en sentido antihorario). Sin levantar, puedes estirarla y girarla.
@@ -36,7 +38,7 @@ Con una figura cerrada, hecha de un solo trazo, pasa lo mismo: queda limpia si e
 
 ## Menú circular
 
-Deja quieto el lápiz medio segundo largo sobre la hoja, o haz clic derecho en un hueco. Sale un círculo con Lápiz, Goma, Rehacer, Otro color, Resolver, Seleccionar, Deshacer y Resaltador. Toca una opción, o desliza hasta ella y suelta. No depende de Wacom.
+Deja quieto el lápiz medio segundo largo sobre la hoja, o haz clic derecho en un hueco. Sale un círculo con Lápiz, Goma, Rehacer, Otro color, Resolver, Seleccionar, Deshacer y Resaltador. Toca una opción, o desliza hasta ella y suelta. Al pasar por Otro color se abren los colores: sigue deslizando y suelta en el que quieras. No depende de Wacom.
 
 ## Mover la barra
 

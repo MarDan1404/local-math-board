@@ -1831,6 +1831,7 @@ fn linea_directa(texto: &str, letra: bool, env: &mut Entorno, aj: &Ajustes) -> V
         };
         return match valor(&e, env, aj.grados).and_then(|c| Ok((escrito(&c)?, c))) {
             Ok((t, c)) => {
+                let exacto = if c.d == SIN && c.u.is_none() { calculo::exacto(&e, expr, c.v, env, aj.grados) } else { None };
                 if ult >= 2 {
                     if let Some(n) = nombre(partes[ult - 2], letra) {
                         env.v.insert(n, c);
@@ -1840,6 +1841,7 @@ fn linea_directa(texto: &str, letra: bool, env: &mut Entorno, aj: &Ajustes) -> V
                 r["tipo"] = json!("resultado");
                 r["calculo"] = json!(deriva(&e) || integra(&e));
                 r["resultado"] = json!(t);
+                r["exacto"] = json!(exacto);
                 r
             }
             Err(m) => error(m),
@@ -1919,8 +1921,8 @@ fn integra(e: &Exp) -> bool {
 fn despejar(izq: &Exp, der: &Exp, l: &BTreeSet<String>, texto: &str, env: &Entorno, aj: &Ajustes) -> Result<Value, String> {
     match l.first() {
         Some(x) if l.len() == 1 && (x.chars().count() == 1 || x.contains('_')) => {
-            let r = calculo::resolver(izq, der, x, env, aj.grados)?;
-            Ok(json!({"tipo": "resultado", "clase": "ec", "ejes": [x], "resultado": r, "texto": texto}))
+            let (r, exacto) = calculo::resolver(izq, der, x, env, aj.grados)?;
+            Ok(json!({"tipo": "resultado", "clase": "ec", "ejes": [x], "resultado": r, "exacto": exacto, "texto": texto}))
         }
         _ => Err("Deja sola una variable a un lado del «=»".into()),
     }
@@ -2113,6 +2115,20 @@ mod pruebas {
     fn res(l: &str) -> String {
         let r = hoja(&[l], false);
         r["resultado"].as_str().map_or_else(|| r.to_string(), Into::into)
+    }
+
+    #[test]
+    fn forma_exacta() {
+        let r = |t: &str| linea(t, false, &mut Entorno::default(), &Ajustes { grados: false, monedas: Default::default() })["exacto"].as_str().unwrap_or("-").to_string();
+        for (t, e) in [
+            ("2pi+3pi=", "5π"), ("1+π+π=", "2π+1"), ("2π+1=", "-"), ("π/2+π/3=", "5π/6"), ("1/3+1/6=", "1/2"), ("4/6=", "2/3"), ("1-5/3=", "-2/3"), ("(2/3)^(-2)=", "9/4"),
+            ("π*π=", "π^2"), ("1/π+1/π=", "2/π"), ("1/(2π)+1/π=", "3/(2π)"), ("sin(π/6)=", "1/2"), ("atan(1)=", "π/4"), ("∫_2^(4)(x^(2)-3x)dx=", "2/3"), ("∫_0^(1)4/(1+x^2)dx=", "π"),
+            ("3x=1", "x = 1/3"), ("6x^2-5x+1=0", "x₁ = 1/3,  x₂ = 1/2"),
+            // Lo que ya está dicho, lo entero y lo que no es exacto se queda en decimal.
+            ("1/3=", "-"), ("2π=", "-"), ("2+3=", "-"), ("sqrt(2)=", "-"), ("e+1=", "-"), ("sin(π/3)=", "-"), ("x^2=2", "-"), ("5 m/3=", "-"), ("200+10%=", "-"), ("(1/3)^40=", "-"), ("0.3333333*2=", "-"),
+        ] {
+            assert_eq!(r(t), e, "{t}");
+        }
     }
 
     #[test]

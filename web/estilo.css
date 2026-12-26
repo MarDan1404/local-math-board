@@ -26,6 +26,8 @@ header .hueco{flex:1;pointer-events:none}
 #radial button{position:absolute;transform:translate(-50%,-50%);width:66px;height:54px;padding:0;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;touch-action:none}
 #radial .ic{left:0;top:0;width:40px;height:40px;color:var(--suave)}
 #radial i{width:20px;height:20px;border-radius:50%;border:1px solid var(--linea)}
+#radial .color{width:36px;height:36px;border-radius:50%}
+#radial .color.sobre{outline:3px solid var(--acento);outline-offset:2px}
 #radial .puesto{color:var(--acento)}
 #radial .sobre,#radial button:hover{background:var(--acento-f);color:var(--acento)}
 #paleta{display:flex;gap:1px;padding:4px;border-radius:12px;max-width:calc(100vw - 24px);max-height:calc(100vh - 70px);overflow:auto;scrollbar-width:thin}
