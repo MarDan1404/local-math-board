@@ -650,15 +650,27 @@ pub fn sin_coma(trazos: &[Trazo], ids: &[usize]) -> Vec<usize> {
     ids.iter().enumerate().filter(|(k, _)| Some(*k) != coma).map(|x| *x.1).collect()
 }
 
-/// Dos rayas cortas, parecidas y una sobre otra.
-pub fn tiene_igual(trazos: &[Trazo]) -> bool {
-    let c: Vec<Caja> = trazos.iter().map(Caja::de).filter(|c| c.al() < 0.4 * c.an()).collect();
-    c.iter().enumerate().any(|(i, a)| {
-        c[i + 1..].iter().any(|b| {
+/// Los «=» del papel: dos rayas cortas, parecidas y una sobre otra.
+fn iguales(cajas: &[Caja]) -> Vec<Caja> {
+    let c: Vec<&Caja> = cajas.iter().filter(|c| c.al() < 0.4 * c.an()).collect();
+    c.iter().enumerate().flat_map(|(i, a)| {
+        c[i + 1..].iter().filter(|b| {
             let an = a.an().max(b.an());
             a.solape_x(b) > 0.6 * an && a.an().min(b.an()) > 0.5 * an && (a.cy() - b.cy()).abs() < an
-        })
-    })
+        }).map(|b| a.con(b))
+    }).collect()
+}
+
+pub fn tiene_igual(trazos: &[Trazo]) -> bool {
+    !iguales(&trazos.iter().map(Caja::de).collect::<Vec<_>>()).is_empty()
+}
+
+/// Cuántos «=» hay, si la línea acaba en uno: detrás no hay nada que leer.
+pub fn acaba_en_igual(trazos: &[Trazo]) -> Option<usize> {
+    let cajas: Vec<Caja> = trazos.iter().map(Caja::de).collect();
+    let v = iguales(&cajas);
+    let u = v.iter().max_by(|a, b| a.x0.total_cmp(&b.x0))?;
+    cajas.iter().all(|c| (c.x0 + c.x1) / 2.0 <= u.x1).then_some(v.len())
 }
 
 /// Separa los signos de una línea sencilla por huecos horizontales.
@@ -729,6 +741,15 @@ mod pruebas {
             // Sin «dx» no se inventa.
             assert!(cierre(&dentro).is_none(), "{f}");
         }
+    }
+
+    #[test]
+    fn igual_al_final() {
+        let igual = |x: f32| vec![caja(x, 15.0, 26.0, 1.0), caja(x, 27.0, 26.0, 1.0)];
+        let base = [palabra(0.0, 0.0, 2), igual(70.0), palabra(110.0, 0.0, 2)].concat();
+        assert_eq!(acaba_en_igual(&base), None);
+        assert_eq!(acaba_en_igual(&[base, igual(180.0)].concat()), Some(2));
+        assert_eq!(acaba_en_igual(&palabra(0.0, 0.0, 2)), None);
     }
 
     #[test]

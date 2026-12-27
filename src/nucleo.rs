@@ -241,6 +241,13 @@ mod pruebas {
         medir_hoja("pruebas/calculo.json");
     }
 
+    /// Fracciones con letras y con «=» al final: detrás el modelo se inventaba otra. `node pruebas/genera.js fracciones`
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_fracciones() {
+        medir_hoja("pruebas/fracciones.json");
+    }
+
     fn medir_hoja(archivo: &str) {
         let app = Nucleo::new(Lector::abrir("modelo".as_ref()).map_err(|e| e.to_string()));
         let casos: Vec<Value> = serde_json::from_slice(&std::fs::read(archivo).unwrap()).unwrap();

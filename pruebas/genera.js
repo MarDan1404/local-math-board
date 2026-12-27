@@ -30,8 +30,24 @@ const T = ['12+35=', '7*8=', 'x=5', 'x+10=', 'y=x^2', '250-75=', '3.5*2=', '9*(4
 const NUEVOS = ['y=ax+b', 'y>x^2', 'y<2x+1', 'y=x^2-2x', 'y=bx^2', 'x^2+y^2=4', 'y=ax^2', '1<x<3'];
 /** ∫ de `a` a `b`, con sus límites pequeños a la derecha del signo. */
 const integral = (a, b, t, e) => [[...arc(26, -18, 11, 14, -PI * .1, -PI, 8), [14, 30], ...arc(3, 74, 11, 14, 0, PI * .9, 8)], ...linea(a, 24, 66, 24, e), ...linea(b, 40, -30, 24, e), ...linea(t, 58, 0, 56, e)];
+const ancho = t => Math.max(...t.flat().map(q => q[0])), mueve = (t, dx) => t.map(s => s.map(([u, v]) => [u + dx, v]));
+const pi = (x, y, h) => [[[x, y + h * .2], [x + h * .32, y + h * .15], [x + h * .66, y + h * .18]], [[x + h * .2, y + h * .2], [x + h * .17, y + h * .7], [x + h * .1, y + h]], [[x + h * .47, y + h * .2], [x + h * .44, y + h * .75], [x + h * .48, y + h * .96], [x + h * .58, y + h * .97]]];
+/** Fracciones [arriba, abajo] y signos sueltos en fila, con la raya a la altura y. «2p» es 2π. */
+const fila = (ps, x, y, h, e) => ps.flatMap(t => {
+  let s;
+  if (typeof t === 'string') s = linea(t, x, y - h * .54, h, e);
+  else {
+    const [a, b] = [linea(t[0], x, y - h * 1.22, h, e), t[1] === '2p' ? [...linea('2', x, y + h * .28, h, e), ...pi(x + h * .75, y + h * .28, h)] : linea(t[1], x, y + h * .28, h, e)];
+    const w = Math.max(ancho(a), ancho(b));
+    s = [...mueve(a, (w - ancho(a)) / 2), [[x - 6, y], [w + 8, y]], ...mueve(b, (w - ancho(b)) / 2)];
+  }
+  x = ancho(s) + h * .42; return s;
+});
+const FRACCIONES = [['((x+1)/(2pi))-((x)/(2pi))=', [['x+1', '2p'], '-', ['x', '2p'], '='], 12], ['((x)/(2))+((x)/(3))=', [['x', '2'], '+', ['x', '3'], '='], 3], ['((x+1)/(2))=5', [['x+1', '2'], '=', '5'], 3], ['((x)/(2))=((5)/(4))', [['x', '2'], '=', ['5', '4']], 3]];
 module.exports = { linea, integral };
-if (require.main === module) {
+if (require.main === module && process.argv[2] === 'fracciones') {
+  console.log(JSON.stringify(FRACCIONES.flatMap(([t, f, n]) => Array.from({ length: n }, (_, i) => ({ t, p: fila(f, 30, 0, 42, i % 3 && n < 12 ? i % 3 : 0).map(s => s.flat()) })))));
+} else if (require.main === module) {
   const lista = process.argv[2] === 'nuevos' ? NUEVOS : T;
   const v = [0, 1, 2].flatMap(e => lista.map(t => ({ t, e, p: linea(t, 0, 0, 56, e) })));
   if (lista === NUEVOS) for (const e of [0, 1, 2]) for (const [a, b, t] of [['0', '2', 'x^2dx'], ['1', '3', '2xdx='], ['0', '1', 'xdx=']]) v.push({ t: `∫_${a}^(${b})${t}`, e, p: integral(a, b, t, e) });

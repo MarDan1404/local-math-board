@@ -307,6 +307,7 @@ impl Lector {
         let ids: Vec<usize> = (0..trazos.len()).collect();
         let signos = tinta::signos(trazos, &ids).len() as f32;
         let igual = tinta::tiene_igual(trazos);
+        let ultimo = tinta::acaba_en_igual(trazos);
         let integral = tinta::integral(trazos).is_some();
         let mut votos: Vec<(String, f32)> = vec![];
         for (n, (radio, margen, ancho)) in ENCUADRES.into_iter().enumerate() {
@@ -315,7 +316,11 @@ impl Lector {
                 continue;
             }
             let (latex, seguridad) = self.leer_imagen(&dibujar(trazos, radio, margen, ancho))?;
-            let texto = mate::arreglar(&mate::latex_a_texto(&latex));
+            let mut texto = mate::arreglar(&mate::latex_a_texto(&latex));
+            // Con fracciones, el modelo a veces sigue escribiendo tras el último «=», donde el papel está vacío.
+            if let Some((k, _)) = ultimo.and_then(|n| texto.match_indices('=').nth(n - 1)) {
+                texto.truncate(k + 1);
+            }
             let sensato = mate::sensato(&texto) && (!integral || texto.starts_with('∫')) && (texto.contains('=') == igual || texto.contains(['≤', '≥']));
             // Los paréntesis que añade la conversión y los signos partidos no cuentan como diferencia.
             let largo = texto.chars().filter(|c| !"()^".contains(*c)).count() as f32;
