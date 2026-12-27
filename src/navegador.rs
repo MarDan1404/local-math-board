@@ -1,5 +1,6 @@
 //! El cálculo y el lector de letra de la pizarra, para que funcionen dentro del navegador.
 mod curva;
+mod estadistica;
 mod latex;
 #[allow(dead_code)]
 mod letra;

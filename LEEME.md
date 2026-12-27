@@ -7,7 +7,7 @@ Pizarra matemática local. Abre `Local Math Board.exe`: arranca un servidor que 
 - `notas/`: tus pizarras, imágenes y PDF. Es lo único que hace falta copiar como respaldo.
 - `documentos/`: los PDF y LaTeX que creas, cada uno en su carpeta.
 - `src/`: Rust. `letra.rs` lee la letra, `tinta.rs` agrupa trazos en líneas, `mate.rs` calcula (`mate/calculo.rs`: derivadas y ecuaciones),
-  `curva.rs` saca las muestras de curvas, zonas y áreas, `main.rs` sirve la página.
+  `curva.rs` saca las muestras de curvas, zonas y áreas, `estadistica.rs` las distribuciones normal y binomial, `main.rs` sirve la página.
 - `web/`: la interfaz (JavaScript, porque el dibujo ocurre en el navegador). Va dentro del `.exe`.
 
 ## Qué se puede graficar
@@ -37,6 +37,15 @@ Con letras sin valor, `=` opera la expresión: `3y-y=` da `2y`, `(x+1)^2=` da `x
 En `··· > Plano cartesiano` sale un plano vacío con su ficha **Ejes y escala**: desde dónde hasta dónde va cada eje, de cuánto en cuánto lleva marcas (vacío es automático) y cómo se llama. En cualquier gráfica 2D está en el botón **Ejes y escala** al elegirla.
 
 Lo que dibujas dentro (trazos, figuras, flechas o texto) queda sujeto al plano: lo sigue al moverlo, agrandarlo, girarlo o cambiar la escala, y se recorta al salir de la vista. También se copia y se borra con él. Con el plano elegido, toca un dibujo para elegir solo ese; arrástralo fuera para soltarlo.
+
+## Estadística
+
+El icono de la campana, en la barra, abre las distribuciones:
+
+- **Normal**: media μ y desviación σ (no la varianza). Calcula P(X ≤ b), P(X ≥ a), P(a ≤ X ≤ b), o halla b a partir de su probabilidad.
+- **Binomial**: n y p. Calcula P(X = k), con ≤, <, ≥, > o entre dos valores, y enseña la media y la varianza.
+
+Los datos admiten decimales y cuentas, como `1/6`. El resultado sale al escribir; **Insertar gráfica** pone la distribución en la pizarra con esa parte sombreada. Elige la gráfica y pulsa **Datos** para cambiarla.
 
 ## Líneas rectas y figuras
 

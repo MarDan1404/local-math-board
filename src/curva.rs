@@ -7,6 +7,9 @@ type P = [f64; 2];
 
 /// Lo que pide la página, según la clase de ecuación.
 pub fn muestrear(v: &Value, aj: &Ajustes) -> Result<Value, String> {
+    if v["clase"] == "prob" {
+        return crate::estadistica::muestrear(v, aj);
+    }
     let mut h = Hoja::nueva(v, aj)?;
     let num = |k: &str| v[k].as_f64().filter(|n| n.is_finite()).ok_or_else(|| format!("Falta {k}"));
     let ejes: Vec<&str> = v["ejes"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();

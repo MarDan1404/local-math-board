@@ -1532,7 +1532,7 @@ fn cumple(Comp(a, o, b): &Comp, env: &Entorno, grados: bool) -> Result<bool, Str
 }
 
 /// Gauss-Kronrod de 15 puntos, partiendo por la mitad donde más error queda.
-fn integrar(f: &mut dyn FnMut(f64) -> Result<f64, String>, a: f64, b: f64) -> Result<f64, String> {
+pub fn integrar(f: &mut dyn FnMut(f64) -> Result<f64, String>, a: f64, b: f64) -> Result<f64, String> {
     const X: [f64; 8] = [0.991455371120813, 0.949107912342759, 0.864864423359769, 0.741531185599394, 0.586087235467691, 0.405845151377397, 0.207784955007898, 0.0];
     const K: [f64; 8] = [0.022935322010529, 0.063092092629979, 0.104790010322250, 0.140653259715525, 0.169004726639267, 0.190350578064785, 0.204432940075298, 0.209482141084728];
     const G: [f64; 4] = [0.129484966168870, 0.279705391489277, 0.381830050505119, 0.417959183673469];
@@ -1617,6 +1617,13 @@ pub fn texto_cant(c: &Cant) -> Result<String, String> {
 fn leer(s: &str, cx: &Ctx) -> Result<Exp, String> {
     let t = cx.simbolos(s)?;
     Lec { t: &t, i: 0, prof: 0, abs: false, aj: cx.aj, env: cx.env }.todo()
+}
+
+/// Lo que vale un dato escrito en un cuadro, como «1/6» o «0,25».
+pub fn cuanto(s: &str, aj: &Ajustes) -> Result<f64, String> {
+    let env = Entorno::default();
+    let c = valor(&leer(s, &Ctx { env: &env, aj, letra: false })?, &env, aj.grados)?;
+    if c.d == SIN && c.v.is_finite() { Ok(c.v) } else { Err("No es un número".into()) }
 }
 
 /// «f(x)» a la izquierda del «=»: nombre de la función y su variable.

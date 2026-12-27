@@ -2,6 +2,7 @@
 //! Local Math Board: servidor que solo escucha en este equipo y abre la pizarra en una ventana.
 mod curva;
 mod documento;
+mod estadistica;
 mod latex;
 mod letra;
 mod mate;
