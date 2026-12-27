@@ -23,7 +23,7 @@ const T = {
   g0: 'M5 12h14', g1: 'M5 12h14', g2: 'M6 12h12',
   auto: 'M4 10h11M4 16h11M19 3v6M16 6h6', autoNo: 'M5 9h14M5 15h14M5 20L19 4',
   graf: 'M4 3v17h17M7 15c3 0 4-9 7-9s3 6 6 6', mano: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
-  nube: 'M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.2A4.5 4.5 0 0 0 7 18M12 16v-5M9.5 13l2.5-2.5 2.5 2.5', carp: 'M3 6h6l2 2h10v11H3z', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7', sub: 'M6 15l6-6 6 6', baj: 'M6 9l6 6 6-6', pagM: 'M6 3h8l5 5v13H6zM12 11v6M9 14h6', asa: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
+  nube: 'M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.2A4.5 4.5 0 0 0 7 18M12 16v-5M9.5 13l2.5-2.5 2.5 2.5', bajar: 'M12 4v11M7 10l5 5 5-5M5 20h14', carp: 'M3 6h6l2 2h10v11H3z', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7', sub: 'M6 15l6-6 6 6', baj: 'M6 9l6 6 6-6', pagM: 'M6 3h8l5 5v13H6zM12 11v6M9 14h6', asa: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 };
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${T[n]}"/></svg>`;
 
@@ -1629,6 +1629,7 @@ addEventListener('keyup', e => { if (e.key === ' ') { espacio = false; lienzo.st
 addEventListener('resize', () => { medir(); menuSel(); colocarBarra(); });
 { const r = new ResizeObserver(colocarBarra); for (const i of ['header', '#paleta', '#opciones', '#visor', '#paginas']) r.observe($(i)); }
 $('#b-menu').innerHTML = ico('menu'); $('#b-deshacer').innerHTML = ico('des'); $('#b-rehacer').innerHTML = ico('reh'); $('#b-ajustes').innerHTML = ico('aju');
+if (WEB) { const a = document.createElement('a'); a.id = 'b-bajar'; a.href = DESCARGA; a.title = 'Descargar el programa para Windows (114 MB)'; a.innerHTML = ico('bajar') + 'Descargar'; $('#b-ajustes').after(a); }
 $('#b-menu').onclick = () => $('#lateral').hidden ? lateral() : $('#lateral').hidden = true; $('#b-ajustes').onclick = () => $('#ajustes').hidden ? panelAjustes() : $('#ajustes').hidden = true;
 $('#b-deshacer').onclick = () => deshacer(atras, adelante); $('#b-rehacer').onclick = () => deshacer(adelante, atras);
 $('#b-ant').innerHTML = ico('izq'); $('#b-sig').innerHTML = ico('der'); $('#b-pagn').innerHTML = ico('pagM');

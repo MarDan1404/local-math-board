@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Permiso · Local Math Board</title>
+<style>body{font:17px/1.6 system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 20px}button{font:inherit;padding:8px 18px;margin-right:8px}#t{overflow-wrap:anywhere}</style>
+<h1>Permiso para guardar en la nube</h1>
+<p id="t" role="status">Buscando la solicitud…</p>
+<p id="b" hidden><button id="si">Aprobar</button><button id="no">Rechazar</button></p>
+<script src="nube.js"></script>
+<script>
+// La ficha va tras «#» para que no llegue a los registros de ningún servidor. Abrir el enlace no aprueba nada: hay que pulsar.
+const $ = i => document.getElementById(i), DICE = { espera: 'pide permiso para guardar sus pizarras en la nube.', si: 'tiene permiso.', no: 'no tiene permiso.' };
+async function responder(si) {
+  $('si').disabled = $('no').disabled = true;
+  try {
+    const r = await fetch(NUBE.url + '/rest/v1/rpc/responder_permiso', { method: 'POST', headers: { apikey: NUBE.clave, 'Content-Type': 'application/json' }, body: JSON.stringify({ f: location.hash.slice(1), si }) });
+    if (!r.ok && r.status !== 400) throw 0; const s = r.ok && await r.json();
+    $('t').textContent = s ? `${s.correo} ${DICE[s.estado]}` : 'Este enlace no es válido.'; $('b').hidden = !s;
+  } catch { $('t').textContent = 'No se pudo conectar. No cambió nada: vuelve a intentarlo.'; $('b').hidden = si === null; }
+  $('si').disabled = $('no').disabled = false;
+}
+$('si').onclick = () => responder(true); $('no').onclick = () => responder(false); responder(null);
+</script>
+</html>
