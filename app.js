@@ -442,10 +442,10 @@ function aprender() {
 aprender.v = new Set();
 const rutasG = new WeakMap();
 const FRACCION = /((?:\d+|\p{L}[⁰¹²³⁴-⁹₀-₉]*)+)\/(?:\(((?:\d+|\p{L}[⁰¹²³⁴-⁹₀-₉]*)+)\)|((?:\d+|\p{L}[⁰¹²³⁴-⁹₀-₉]*)+))/gu;
-/** Escribe un resultado; devuelve su ancho. y es la línea base. Con `apila`, las fracciones van con su raya y no como 2/3. */
+/** Escribe un resultado; devuelve su ancho. y es la línea base. `apila` es el tamaño de las fracciones con su raya; sin él van como 2/3. */
 function escribir(c, s, x, y, h, col, apila) {
   if (!apila) return escribirSeguido(c, s, x, y, h, col);
-  const x0 = x, k = h * .72, eje = y - h * .5, mia = [...s].every(q => !/\d/.test(q) || glifos[q]); let i = 0;
+  const x0 = x, k = h * apila, eje = y - h * .5, mia = [...s].every(q => !/\d/.test(q) || glifos[q]); let i = 0;
   for (const m of s.matchAll(FRACCION)) {
     if (m.index > i) x += escribirSeguido(c, s.slice(i, m.index), x, y, h, col, mia) + h * .1;
     const n = m[1], d = m[2] || m[3], an = escribirSeguido(c, n, 0, 0, k, null, mia), ad = escribirSeguido(c, d, 0, 0, k, null, mia), w = Math.max(an, ad) + h * .3;
@@ -456,19 +456,34 @@ function escribir(c, s, x, y, h, col, apila) {
   if (i < s.length) x += escribirSeguido(c, s.slice(i), x, y, h, col, mia);
   return x - x0;
 }
+/** Alto y pie de una cifra aprendida: en la línea de donde salió podía ir torcida o más pequeña que las demás. */
+const talla = new WeakMap();
+/** Tamaño de las letras de la tipografía junto a las cifras del usuario. */
+const JUNTO = 1.35;
+function tallaDe(g) {
+  let v = talla.get(g); if (v) return v; const ys = g.t.flatMap(t => t.p.filter((_, i) => i % 3 === 1)), pie = Math.max(...ys);
+  talla.set(g, v = { e: 1 / Math.max(pie - Math.min(...ys), .3), pie }); return v;
+}
+/** Una π con el trazo de la cifra `g`: el lector no aprende letras y la de la tipografía desentona. */
+const PI = [[0, -.62, .1, -.72, .3, -.74, .55, -.72, .72, -.76], [.24, -.73, .23, -.45, .17, -.18, .08, 0], [.5, -.73, .47, -.4, .47, -.14, .53, -.01, .63, -.02, .7, -.1]], pis = new WeakMap();
+function piComo(g) {
+  let v = pis.get(g); if (!v) pis.set(g, v = { a: .72, t: PI.map(q => ({ w: g.t[0].w * tallaDe(g).e, k: g.t[0].k, p: q.flatMap((n, i) => i % 2 ? [n, .45] : [n]) })) });
+  return v;
+}
 /** Sin color solo mide. */
 function escribirSeguido(c, s, x, y, h, col, mia = true) {
-  const x0 = x, m = s.match(/^([-+\d./π()]*\d[-+\d./π()]*)(.*)$/s); if (col) c.fillStyle = col; let resto = s;
+  const x0 = x, m = s.match(/^([-+\d./π()]*\d[-+\d./π()]*)(.*)$/s); if (col) c.fillStyle = col; let resto = s, tam = 1.15;
   if (conf.miLetra && mia && m && [...m[1]].every(k => glifos[k] || /[/π()+]/.test(k))) {
+    const cifra1 = glifos[m[1].match(/\d/)[0]][0];
     [...m[1]].forEach((k, i) => {
-      const v = glifos[k]; if (!v) { c.font = `${h * 1.15}px ${LETRA}`; if (col) c.fillText(k, x, y); x += c.measureText(k).width + .1 * h; return; }
-      const g = v[i % v.length];
-      if (col) { c.save(); c.translate(x, y); c.scale(h, h); for (const t of g.t) { let r = rutasG.get(t); if (!r) rutasG.set(t, r = rutaTrazo(t.p, t.w, 0, t.k)); c.fill(r); } c.restore(); }
-      x += (g.a + .2) * h;
+      const v = k === 'π' ? [piComo(cifra1)] : glifos[k]; if (!v) { c.font = `${h * JUNTO}px ${LETRA}`; if (col) c.fillText(k, x, y); x += c.measureText(k).width + .1 * h; return; }
+      const g = v[i % v.length], { e, pie } = /\d/.test(k) ? tallaDe(g) : { e: 1, pie: 0 };
+      if (col) { c.save(); c.translate(x, y); c.scale(h * e, h * e); c.translate(0, -pie); for (const t of g.t) { let r = rutasG.get(t); if (!r) rutasG.set(t, r = rutaTrazo(t.p, t.w, 0, t.k)); c.fill(r); } c.restore(); }
+      x += (g.a * e + .2) * h;
     });
-    resto = m[2];
+    resto = m[2]; tam = JUNTO;
   }
-  if (resto) { c.font = `${h * 1.15}px ${LETRA}`; if (col) c.fillText(resto, x, y); x += c.measureText(resto).width; }
+  if (resto) { c.font = `${h * tam}px ${LETRA}`; if (col) c.fillText(resto, x, y); x += c.measureText(resto).width; }
   return x - x0;
 }
 function lugar(l) {
@@ -517,7 +532,8 @@ function pintaMate(c) {
       if (conf.resultados === 'sugerir' && !(doc.aceptadas || []).includes(clave(l))) { chip(c, l, 'Resolver', p, 'resolver'); continue; }
       const f = lim((ahora - visto.get(k)) / 380, 0, 1); if (f < 1) animando = true;
       c.save(); if (f < 1) { c.beginPath(); c.rect(p.x - 5, p.y - p.h * 2, f * (l.resultado.length + 1) * p.h, p.h * 3.4); c.clip(); }
-      const w = escribir(c, rotulo(l), p.x, p.y, p.h, acento, l.exacta || l.algebra), alta = (l.exacta || l.algebra) && l.resultado.includes('/') ? p.h * .35 : 0; c.restore();
+      // Junto a una fracción escrita a mano hay sitio para otra igual de grande.
+      const apila = (l.exacta || l.algebra) && (l.texto.includes(')/(') ? 1 : .72), w = escribir(c, rotulo(l), p.x, p.y, p.h, acento, apila), alta = apila && l.resultado.includes('/') ? p.h * (apila - .37) : 0; c.restore();
       zonas.push({ l, c: [p.x - 4, p.y - p.h * 1.3 - alta, p.x + w + 4, p.y + p.h * .5 + alta], ver: 1 });
       p.x += w + p.h * .5;
     }
