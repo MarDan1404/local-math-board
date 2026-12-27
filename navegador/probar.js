@@ -1,5 +1,5 @@
-// Abre la versión web en este equipo, sin publicarla: node navegador/probar.js
-const http = require('http'), fs = require('fs'), path = require('path'), S = path.join(__dirname, '../publicar'), P = 7130;
+// Abre la versión web en este equipo, sin publicarla: node navegador/probar.js (SALIDA y PUERTO, si no son los de siempre)
+const http = require('http'), fs = require('fs'), path = require('path'), S = path.resolve(process.env.SALIDA || path.join(__dirname, '../publicar')), P = +process.env.PUERTO || 7130;
 const T = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml' };
 http.createServer((q, r) => {
   const u = decodeURIComponent(q.url.split('?')[0]), f = path.join(S, u === '/' ? 'index.html' : u);

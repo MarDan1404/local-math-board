@@ -5,14 +5,14 @@ const puente = (() => {
   const pide = (que, v) => new Promise((ok, no) => { esperan.set(++n, [ok, no]); obrero.postMessage({ n, que, v }); });
   let pct = -1; obrero.onmessage = ({ data: d }) => {
     if (d.progreso !== undefined) { const p = Math.floor(d.progreso * 100); if (p !== pct) { pct = p; progreso(p); } return; }
-    const [ok, no] = esperan.get(d.n); esperan.delete(d.n); d.error ? no(Error(d.error)) : ok(d.r);
+    const [ok, no] = esperan.get(d.n); esperan.delete(d.n); d.error ? no(Error(deMotor(d.error))) : ok(d.r);
   };
-  obrero.onerror = e => { for (const [, no] of esperan.values()) no(Error(e.message || 'Se cerró el lector')); esperan.clear(); };
-  function progreso(p) { const e = document.querySelector('#lector'); e.hidden = p >= 100; e.textContent = `Preparando el lector de letra… ${p} %`; }
+  obrero.onerror = e => { for (const [, no] of esperan.values()) no(Error(e.message || tr`Se cerró el lector`)); esperan.clear(); };
+  function progreso(p) { const e = document.querySelector('#lector'); e.hidden = p >= 100; e.textContent = tr`Preparando el lector de letra… ${p} %`; }
 
   // ---- Guardado en este navegador
-  const BD = new Promise((ok, no) => { const r = indexedDB.open('local-math-board', 1); r.onupgradeneeded = () => { for (const a of ['pizarras', 'archivos']) r.result.createObjectStore(a); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(Error('Este navegador no deja guardar. ¿Es una ventana privada?')); });
-  const bd = async (a, modo, f) => { const t = (await BD).transaction(a, modo), q = f(t.objectStore(a)); return new Promise((ok, no) => { t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error || Error('No se pudo guardar')); }); };
+  const BD = new Promise((ok, no) => { const r = indexedDB.open('local-math-board', 1); r.onupgradeneeded = () => { for (const a of ['pizarras', 'archivos']) r.result.createObjectStore(a); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(Error(tr`Este navegador no deja guardar. ¿Es una ventana privada?`)); });
+  const bd = async (a, modo, f) => { const t = (await BD).transaction(a, modo), q = f(t.objectStore(a)); return new Promise((ok, no) => { t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error || Error(tr`No se pudo guardar`)); }); };
   navigator.storage?.persist?.();
   const lee = id => bd('pizarras', 'readonly', a => a.get(id)), pon = (id, v) => bd('pizarras', 'readwrite', a => { a.put(v, id); });
   /** Lo último, si la página se cerró a mitad de guardar. */
@@ -36,15 +36,15 @@ const puente = (() => {
     return new Blob([...partes, ...indice, f], { type: 'application/zip' });
   }
   async function documento(v) {
-    const t = limpio(v.titulo || 'Documento'); if (v.pdf) { bajar(t + '.pdf', new Blob([await deUrl(v.pdf)], { type: 'application/pdf' })); return { mensaje: `Se descargó «${t}.pdf».` }; }
+    const t = limpio(v.titulo || 'Documento'); if (v.pdf) { bajar(t + '.pdf', new Blob([await deUrl(v.pdf)], { type: 'application/pdf' })); return { mensaje: tr`Se descargó «${t + '.pdf'}».` }; }
     if (v.imagenes) {
-      if (!v.imagenes[1]) { bajar(t + '.png', new Blob([await deUrl(v.imagenes[0])], { type: 'image/png' })); return { mensaje: `Se descargó «${t}.png».` }; }
-      bajar(t + '.zip', zip(await Promise.all(v.imagenes.map(async (u, i) => [`${t} ${i + 1}.png`, await deUrl(u)])))); return { mensaje: `Se descargó «${t}.zip», con ${v.imagenes.length} imágenes.` };
+      if (!v.imagenes[1]) { bajar(t + '.png', new Blob([await deUrl(v.imagenes[0])], { type: 'image/png' })); return { mensaje: tr`Se descargó «${t + '.png'}».` }; }
+      bajar(t + '.zip', zip(await Promise.all(v.imagenes.map(async (u, i) => [`${t} ${i + 1}.png`, await deUrl(u)])))); return { mensaje: tr`Se descargó «${t + '.zip'}», con ${v.imagenes.length} imágenes.` };
     }
     const fs = [], guarda = async (e, f) => { delete e.archivo; if (e.imagen) { fs.push([f, await deUrl(e.imagen)]); e.archivo = f; delete e.imagen; } };
     for (const [i, p] of v.pizarras.entries()) { await guarda(p, `imagenes/pizarra-${i + 1}.png`); for (const [k, e] of (p.items || []).entries()) await guarda(e, `imagenes/pizarra-${i + 1}-${k + 1}.png`); }
     const { tex } = await pide('latex', { titulo: v.titulo, pizarras: v.pizarras }); bajar(t + '.zip', zip([[t + '.tex', new TextEncoder().encode(tex)], ...fs]));
-    return { mensaje: `Se descargó «${t}.zip», con el .tex y sus imágenes. Para ver el PDF, súbelo a Overleaf o compílalo con tu LaTeX.` };
+    return { mensaje: tr`Se descargó «${t + '.zip'}», con el .tex y sus imágenes. Para ver el PDF, súbelo a Overleaf o compílalo con tu LaTeX.` };
   }
 
   async function atiende(ruta, v, metodo) {
@@ -56,7 +56,7 @@ const puente = (() => {
     if (que === 'pizarra') {
       if (metodo === 'DELETE') { await bd('pizarras', 'readwrite', a => { a.delete(id); }); return {}; }
       if (v !== undefined) { await pon(id, JSON.parse(JSON.stringify(v))); return {}; }
-      const p = await lee(id); if (!p) throw Error('Esa pizarra no está en este navegador'); return p;
+      const p = await lee(id); if (!p) throw Error(tr`Esa pizarra no está en este navegador`); return p;
     }
     if (que === 'archivo' && /^[\w-]{1,64}\.\w+$/.test(id) && EXTS.includes(id.split('.')[1])) { await bd('archivos', 'readwrite', a => { a.put(v, id); }); return { url: '/archivos/' + id }; }
     if (que === 'archivo' && EXTS.includes(id)) {

@@ -8,7 +8,7 @@ const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 const PLUMAS = ['auto', '#e5342b', '#0a7cff', '#1f9d4d', '#8a4fd8', '#e07b00'];
 const NOTAS = ['#ffe07a', '#ffc4a8', '#bfe8c5', '#bcdcff', '#e3cdfa'];
 const MARCAS = ['#ffd60a', '#5ee27a', '#5ac8fa', '#ff7ac6', '#ff9f0a', '#c39bff'];
-const TIPOS = { pluma: 'Pluma', boli: 'Bolígrafo', lapiz: 'Lápiz', pincel: 'Pincel' };
+const TIPOS = { pluma: tr`Pluma`, boli: tr`Bolígrafo`, lapiz: tr`Lápiz`, pincel: tr`Pincel` };
 const CURVAS = ['#e5342b', '#0a7cff', '#1f9d4d', '#8a4fd8', '#e07b00', '#00a0a8'];
 
 // ---------------------------------------------------------------- Iconos
@@ -59,7 +59,7 @@ async function pedir(ruta, datos, metodo) {
   if (WEB) return puente(ruta, datos, metodo);
   const r = await fetch(ruta, datos === undefined ? { method: metodo || 'GET' } : { method: 'POST', body: datos instanceof Blob ? datos : JSON.stringify(datos) });
   const j = await r.json();
-  if (!r.ok) throw Error(j.error || 'Error ' + r.status);
+  if (!r.ok) throw Error(j.error ? deMotor(j.error) : 'Error ' + r.status);
   return j;
 }
 
@@ -261,15 +261,15 @@ function textoCaja(c, o, texto, col, x = o.x, y = o.y, w = o.w, h = o.h) {
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';
 }
 const FIGURAS = {
-  rect: ['Rectángulo', (r, w, h) => r.roundRect(0, 0, w, h, Math.min(w, h) * .06)], elipse: ['Elipse', (r, w, h) => r.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, 7)],
-  triangulo: ['Triángulo', (r, w, h) => pol(r, [[w / 2, 0], [w, h], [0, h]])], recto: ['Triángulo rectángulo', (r, w, h) => { pol(r, [[0, 0], [w, h], [0, h]]); const q = Math.min(w, h) * .12; r.moveTo(0, h - q); r.lineTo(q, h - q); r.lineTo(q, h); }],
-  rombo: ['Rombo', (r, w, h) => pol(r, [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]])], trapecio: ['Trapecio', (r, w, h) => pol(r, [[w * .22, 0], [w * .78, 0], [w, h], [0, h]])],
-  hexagono: ['Hexágono', (r, w, h) => pol(r, [[w * .25, 0], [w * .75, 0], [w, h / 2], [w * .75, h], [w * .25, h], [0, h / 2]])],
-  cubo: ['Cubo', (r, w, h, d) => { const k = .28; pol(r, [[0, h * k], [w * (1 - k), h * k], [w * (1 - k), h], [0, h]]); r.moveTo(0, h * k); r.lineTo(w * k, 0); r.lineTo(w, 0); r.lineTo(w, h * (1 - k)); r.lineTo(w * (1 - k), h); r.moveTo(w * (1 - k), h * k); r.lineTo(w, 0); d.moveTo(w * k, 0); d.lineTo(w * k, h * (1 - k)); d.lineTo(w, h * (1 - k)); d.moveTo(w * k, h * (1 - k)); d.lineTo(0, h); }],
-  cilindro: ['Cilindro', (r, w, h, d) => { const e = h * .13; r.ellipse(w / 2, e, w / 2, e, 0, 0, 7); r.moveTo(0, e); r.lineTo(0, h - e); r.ellipse(w / 2, h - e, w / 2, e, 0, Math.PI, 0, true); r.lineTo(w, e); d.ellipse(w / 2, h - e, w / 2, e, 0, Math.PI, 2 * Math.PI); }],
-  cono: ['Cono', (r, w, h, d) => { const e = h * .13; r.moveTo(0, h - e); r.lineTo(w / 2, 0); r.lineTo(w, h - e); r.ellipse(w / 2, h - e, w / 2, e, 0, 0, Math.PI); d.ellipse(w / 2, h - e, w / 2, e, 0, Math.PI, 2 * Math.PI); }],
-  esfera: ['Esfera', (r, w, h, d) => { r.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, 7); r.moveTo(w, h / 2); r.ellipse(w / 2, h / 2, w / 2, h * .14, 0, 0, Math.PI); d.ellipse(w / 2, h / 2, w / 2, h * .14, 0, Math.PI, 2 * Math.PI); }],
-  piramide: ['Pirámide', (r, w, h, d) => { const a = [0, h * .85], b = [w * .7, h], c = [w, h * .68], t = [w * .5, 0], q = [w * .3, h * .55]; pol(r, [a, b, c, t]); r.moveTo(...b); r.lineTo(...t); d.moveTo(...a); d.lineTo(...q); d.lineTo(...c); d.moveTo(...q); d.lineTo(...t); }],
+  rect: [tr`Rectángulo`, (r, w, h) => r.roundRect(0, 0, w, h, Math.min(w, h) * .06)], elipse: [tr`Elipse`, (r, w, h) => r.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, 7)],
+  triangulo: [tr`Triángulo`, (r, w, h) => pol(r, [[w / 2, 0], [w, h], [0, h]])], recto: [tr`Triángulo rectángulo`, (r, w, h) => { pol(r, [[0, 0], [w, h], [0, h]]); const q = Math.min(w, h) * .12; r.moveTo(0, h - q); r.lineTo(q, h - q); r.lineTo(q, h); }],
+  rombo: [tr`Rombo`, (r, w, h) => pol(r, [[w / 2, 0], [w, h / 2], [w / 2, h], [0, h / 2]])], trapecio: [tr`Trapecio`, (r, w, h) => pol(r, [[w * .22, 0], [w * .78, 0], [w, h], [0, h]])],
+  hexagono: [tr`Hexágono`, (r, w, h) => pol(r, [[w * .25, 0], [w * .75, 0], [w, h / 2], [w * .75, h], [w * .25, h], [0, h / 2]])],
+  cubo: [tr`Cubo`, (r, w, h, d) => { const k = .28; pol(r, [[0, h * k], [w * (1 - k), h * k], [w * (1 - k), h], [0, h]]); r.moveTo(0, h * k); r.lineTo(w * k, 0); r.lineTo(w, 0); r.lineTo(w, h * (1 - k)); r.lineTo(w * (1 - k), h); r.moveTo(w * (1 - k), h * k); r.lineTo(w, 0); d.moveTo(w * k, 0); d.lineTo(w * k, h * (1 - k)); d.lineTo(w, h * (1 - k)); d.moveTo(w * k, h * (1 - k)); d.lineTo(0, h); }],
+  cilindro: [tr`Cilindro`, (r, w, h, d) => { const e = h * .13; r.ellipse(w / 2, e, w / 2, e, 0, 0, 7); r.moveTo(0, e); r.lineTo(0, h - e); r.ellipse(w / 2, h - e, w / 2, e, 0, Math.PI, 0, true); r.lineTo(w, e); d.ellipse(w / 2, h - e, w / 2, e, 0, Math.PI, 2 * Math.PI); }],
+  cono: [tr`Cono`, (r, w, h, d) => { const e = h * .13; r.moveTo(0, h - e); r.lineTo(w / 2, 0); r.lineTo(w, h - e); r.ellipse(w / 2, h - e, w / 2, e, 0, 0, Math.PI); d.ellipse(w / 2, h - e, w / 2, e, 0, Math.PI, 2 * Math.PI); }],
+  esfera: [tr`Esfera`, (r, w, h, d) => { r.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, 7); r.moveTo(w, h / 2); r.ellipse(w / 2, h / 2, w / 2, h * .14, 0, 0, Math.PI); d.ellipse(w / 2, h / 2, w / 2, h * .14, 0, Math.PI, 2 * Math.PI); }],
+  piramide: [tr`Pirámide`, (r, w, h, d) => { const a = [0, h * .85], b = [w * .7, h], c = [w, h * .68], t = [w * .5, 0], q = [w * .3, h * .55]; pol(r, [a, b, c, t]); r.moveTo(...b); r.lineTo(...t); d.moveTo(...a); d.lineTo(...q); d.lineTo(...c); d.moveTo(...q); d.lineTo(...t); }],
 };
 function pol(r, v) { v.forEach((p, i) => i ? r.lineTo(...p) : r.moveTo(...p)); r.closePath(); }
 const fotos = new Map();
@@ -309,14 +309,14 @@ const PINTA = {
   tarjeta(c, o) {
     const k = o.gira === undefined ? 1 : Math.abs(1 - 2 * o.gira), dorso = o.gira === undefined ? o.vuelta : (o.gira > .5) === !o.vuelta, w = o.w * Math.max(.02, k);
     c.fillStyle = dorso ? '#ff9f0a' : '#ffffff'; c.strokeStyle = '#0003'; redondo(c, o, 14, o.x + (o.w - w) / 2, w); c.fill(); c.lineWidth = 1.5; c.stroke();
-    if (k > .3) { c.translate(o.x + o.w / 2, 0); c.scale(k, 1); c.translate(-o.x - o.w / 2, 0); textoCaja(c, o, dorso ? o.dorso || 'Dorso' : o.texto || 'Frente', '#1c1c1e'); }
+    if (k > .3) { c.translate(o.x + o.w / 2, 0); c.scale(k, 1); c.translate(-o.x - o.w / 2, 0); textoCaja(c, o, dorso ? o.dorso || tr`Dorso` : o.texto || tr`Frente`, '#1c1c1e'); }
   },
   dado(c, o) {
     c.fillStyle = '#fff'; c.strokeStyle = '#0004'; c.lineWidth = 2; redondo(c, o, o.w * .18); c.fill(); c.stroke(); c.fillStyle = '#1c1c1e';
     const P = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [2, 0], [0, 2], [2, 2]], 5: [[0, 0], [2, 0], [0, 2], [2, 2], [1, 1]], 6: [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2]] };
     for (const [a, b] of P[o.v]) { c.beginPath(); c.arc(o.x + o.w * (.25 + a * .25), o.y + o.h * (.25 + b * .25), o.w * .08, 0, 7); c.fill(); }
   },
-  moneda(c, o) { c.fillStyle = '#e8b33a'; c.strokeStyle = '#a87812'; c.lineWidth = o.w * .05; c.beginPath(); c.ellipse(o.x + o.w / 2, o.y + o.h / 2, o.w * .46, o.h * .46, 0, 0, 7); c.fill(); c.stroke(); textoCaja(c, o, o.v ? 'CARA' : 'CRUZ', '#4a3300', o.x + o.w * .15, o.y, o.w * .7); },
+  moneda(c, o) { c.fillStyle = '#e8b33a'; c.strokeStyle = '#a87812'; c.lineWidth = o.w * .05; c.beginPath(); c.ellipse(o.x + o.w / 2, o.y + o.h / 2, o.w * .46, o.h * .46, 0, 0, 7); c.fill(); c.stroke(); textoCaja(c, o, o.v ? tr`CARA` : tr`CRUZ`, '#4a3300', o.x + o.w * .15, o.y, o.w * .7); },
   ruleta(c, o) {
     const n = o.op.length, R = Math.min(o.w, o.h) / 2 - 8, mx = o.x + o.w / 2, my = o.y + o.h / 2, a = 2 * Math.PI / n;
     o.op.forEach((t, i) => { c.save(); c.translate(mx, my); c.rotate(o.ang + i * a); c.fillStyle = CURVAS[(i + (i === n - 1 && n % 6 === 1 ? 1 : 0)) % 6]; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R, 0, a); c.fill(); c.rotate(a / 2); c.fillStyle = '#fff'; c.font = `600 ${lim(R * .13, 6, 30)}px ${UI}`; c.textBaseline = 'middle'; c.fillText(t.slice(0, 16), R * .28, 0, R * .66); c.restore(); });
@@ -366,7 +366,7 @@ function calcularLuego(ms = 450) { clearTimeout(relojCalc); relojCalc = setTimeo
 async function calcular() {
   if (accion?.tipo === 'tinta') return calcularLuego();
   if (calculando) { pendiente = true; return; }
-  calculando = true; const lento = setTimeout(() => $('#estado').textContent = 'Leyendo…', 500);
+  calculando = true; const lento = setTimeout(() => $('#estado').textContent = tr`Leyendo…`, 500);
   const v = vez;
   try {
     const trazos = doc.objetos.filter(o => o.t === 'trazo' && !o.m && !o.fig && aLaVista([o]).length).map(o => { const p = []; for (let i = 0; i < o.p.length; i += 3) p.push(o.p[i], o.p[i + 1]); return { id: o.id, p }; });
@@ -380,7 +380,7 @@ async function calcular() {
     hoja = r; enlazar(); aprender();
     if (!$('#ficha').hidden && ficha.clave) { const l = r.lineas.find(q => clave(q) === ficha.clave); l ? refrescaFicha(l) : cerrarFicha(); }
   } catch (e) { aviso(e.message); }
-  finally { clearTimeout(lento); calculando = false; if ($('#estado').textContent === 'Leyendo…') $('#estado').textContent = sucio ? 'Guardando…' : 'Guardado'; if (pendiente) { pendiente = false; calcular(); } pintar(); }
+  finally { clearTimeout(lento); calculando = false; if ($('#estado').textContent === tr`Leyendo…`) $('#estado').textContent = sucio ? tr`Guardando…` : tr`Guardado`; if (pendiente) { pendiente = false; calcular(); } pintar(); }
 }
 const clave = l => l.ids.join(',');
 /** Una línea se puede dibujar si trae una expresión; una integral con «=» trae además su resultado. */
@@ -497,7 +497,7 @@ function lugar(l) {
   return { x: x1 + h * .4, y: m + h * .5, h };
 }
 /** Lo que se escribe junto a la línea; la solución de una ecuación va tras una flecha para no pegarse a ella. */
-const rotulo = l => (l.clase === 'ec' ? '→ ' : '') + lindo(l.resultado);
+const rotulo = l => (l.clase === 'ec' ? '→ ' : '') + lindo(deMotor(l.resultado));
 /** Si el panel «Resolver» deja ver el resultado de esa línea. */
 const seResuelve = l => conf.resolver.todo && (l.tipo !== 'resultado' || conf.resolver[l.clase === 'ec' ? 'ecuaciones' : l.calculo ? 'calculo' : 'operaciones']);
 /** Decimal, o fracción y π. Sola, elige la exacta si hay π o el decimal es largo, salvo que la cuenta ya lleve decimales. */
@@ -530,7 +530,7 @@ function pintaMate(c) {
     }
     if (l.tipo === 'resultado' && seResuelve(l)) {
       const k = clave(l) + (l.vivo ? 'vivo' : l.resultado); vivas.add(k); if (!visto.has(k)) visto.set(k, ahora);
-      if (conf.resultados === 'sugerir' && !(doc.aceptadas || []).includes(clave(l))) { chip(c, l, 'Resolver', p, 'resolver'); continue; }
+      if (conf.resultados === 'sugerir' && !(doc.aceptadas || []).includes(clave(l))) { chip(c, l, tr`Resolver`, p, 'resolver'); continue; }
       const f = lim((ahora - visto.get(k)) / 380, 0, 1); if (f < 1) animando = true;
       c.save(); if (f < 1) { c.beginPath(); c.rect(p.x - 5, p.y - p.h * 2, f * (l.resultado.length + 1) * p.h, p.h * 3.4); c.clip(); }
       // Junto a una fracción escrita a mano hay sitio para otra igual de grande.
@@ -543,7 +543,7 @@ function pintaMate(c) {
   for (const k of visto.keys()) if (!vivas.has(k)) visto.delete(k);
   if (animando) pintar();
 }
-const rotuloGrafica = l => l.dim === 3 ? 'Insertar gráfica 3D' : l.clase === 'int' ? 'Insertar área' : 'Insertar gráfica';
+const rotuloGrafica = l => l.dim === 3 ? tr`Insertar gráfica 3D` : l.clase === 'int' ? tr`Insertar área` : tr`Insertar gráfica`;
 function chip(c, l, t, p, hace) {
   const u = 1 / cam.z, h = 32 * u; c.font = `600 ${14 * u}px ${UI}`; const w = c.measureText(t).width + 24 * u, y = p.y - p.h * .5 - h / 2;
   c.fillStyle = conf.oscuro ? '#4d3714' : '#ffe9cc'; c.beginPath(); c.roundRect(p.x, y, w, h, h / 2); c.fill(); c.fillStyle = conf.oscuro ? '#ffb340' : '#b45f00'; c.fillText(t, p.x + 12 * u, y + 21 * u);
@@ -568,8 +568,8 @@ const NUM = /\d+(?:\.\d+)?/g;
 function abrirFicha(l, px, py) {
   ficha = { clave: clave(l), l, n: 0 };
   const f = $('#ficha'); f.hidden = false;
-  f.innerHTML = `<div class="fila"><div class="grande ex"></div><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div><div class="error"></div>
-  <label>Leído como<input type="text" class="leido" spellcheck="false"></label><div class="nums fila"></div><div class="desliza" hidden><label>Desliza para cambiar el número<input type="range"></label></div><div class="acc fila"></div>`;
+  f.innerHTML = `<div class="fila"><div class="grande ex"></div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><div class="error"></div>
+  <label>${tr`Leído como`}<input type="text" class="leido" spellcheck="false"></label><div class="nums fila"></div><div class="desliza" hidden><label>${tr`Desliza para cambiar el número`}<input type="range"></label></div><div class="acc fila"></div>`;
   f.querySelector('.cerrar').onclick = cerrarFicha;
   const inp = f.querySelector('.leido');
   inp.onchange = () => cambiarLinea(ficha.l, inp.value.trim());
@@ -584,16 +584,16 @@ function abrirFicha(l, px, py) {
 function refrescaFicha(l) {
   l = conValor(l);
   const f = $('#ficha'); ficha.l = l;
-  f.querySelector('.grande').textContent = l.resultado && lindo(l.resultado) || (l.tipo === 'variable' ? `${l.nombre} = ${l.valor}` : l.clase === 'reg' ? 'Desigualdad o curva' : l.clase === 'int' ? 'Integral' : l.tipo === 'grafica' ? 'Función' : 'Operación');
-  f.querySelector('.error').textContent = l.mensaje || (l.dudoso ? 'Había signos dudosos. Revisa cómo lo leí.' : '');
+  f.querySelector('.grande').textContent = l.resultado && lindo(deMotor(l.resultado)) || (l.tipo === 'variable' ? `${l.nombre} = ${deMotor(l.valor)}` : l.clase === 'reg' ? tr`Desigualdad o curva` : l.clase === 'int' ? tr`Integral` : l.tipo === 'grafica' ? tr`Función` : tr`Operación`);
+  f.querySelector('.error').textContent = deMotor(l.mensaje) || (l.dudoso ? tr`Había signos dudosos. Revisa cómo lo leí.` : '');
   const i = f.querySelector('.leido'); if (document.activeElement !== i) i.value = l.texto;
   const a = f.querySelector('.acc'); a.innerHTML = '';
   const b = (t, h, k = 'sec') => { const q = document.createElement('button'); q.className = k; q.textContent = t; q.onclick = h; a.append(q); };
-  if (l.resultado || l.valor) b('Copiar', () => navigator.clipboard.writeText(l.resultado || l.valor).then(() => aviso('Copiado'), () => aviso('No se pudo copiar')));
-  if (l.exacto) b(l.exacta ? 'En decimal' : l.exacto.includes('π') ? 'En términos de π' : 'En fracción', () => { doc.formas = { ...doc.formas, [clave(l)]: l.exacta ? 'decimal' : 'exacta' }; guardarLuego(); refrescaFicha(l); pintar(); });
+  if (l.resultado || l.valor) b(tr`Copiar`, () => navigator.clipboard.writeText(deMotor(l.resultado || l.valor)).then(() => aviso(tr`Copiado`), () => aviso(tr`No se pudo copiar`)));
+  if (l.exacto) b(l.exacta ? tr`En decimal` : l.exacto.includes('π') ? tr`En términos de π` : tr`En fracción`, () => { doc.formas = { ...doc.formas, [clave(l)]: l.exacta ? 'decimal' : 'exacta' }; guardarLuego(); refrescaFicha(l); pintar(); });
   if (dibujable(l)) {
     b(rotuloGrafica(l), () => graficar(l), 'pri');
-    const g = doc.objetos.filter(o => o.t === 'grafica' && o.dim === l.dim).pop(); if (g) b('Añadir a la gráfica', () => { unirEn(g, [ecuacion(l, g.ecs.length)]); cerrarFicha(); });
+    const g = doc.objetos.filter(o => o.t === 'grafica' && o.dim === l.dim).pop(); if (g) b(tr`Añadir a la gráfica`, () => { unirEn(g, [ecuacion(l, g.ecs.length)]); cerrarFicha(); });
   }
 }
 /** Pasa una línea a mano a texto con el mismo tamaño y lugar, para poder cambiar sus números. */
@@ -648,7 +648,7 @@ function muestra(e, v, dim, o) {
 }
 muestra.u = new Map();
 const pasoEje = r => { const p = 10 ** Math.floor(Math.log10(r / 6)), k = r / 6 / p; return p * (k > 5 ? 10 : k > 2 ? 5 : k > 1 ? 2 : 1); };
-const cifra = v => typeof v === 'string' ? v : String(+v.toPrecision(6));
+const cifra = v => typeof v === 'string' ? deMotor(v) : String(+v.toPrecision(6));
 /** Texto de una ecuación para leerlo, no para volver a calcularlo. */
 const lindo = t => bonito(t).replace(/([_^])(?:\((-?\d+)\)|(-?\d+)(?![\d.]))/g, (q, s, a, b, i, todo) => s === '_' && todo[i - 1] !== '∫' ? q : [...(a ?? b)].map(k => (s === '^' ? '⁰¹²³⁴⁵⁶⁷⁸⁹⁻' : '₀₁₂₃₄₅₆₇₈₉₋')[k === '-' ? 10 : +k]).join('')).replaceAll('*', '·').replaceAll('<=', '≤').replaceAll('>=', '≥');
 /** Los nombres puestos a mano o, si no, los de la primera ecuación. */
@@ -680,7 +680,7 @@ function pintaGrafica(c, todo) {
     c.lineWidth = 2.2; for (const [a, b, lleno] of m.puntos || []) { c.beginPath(); c.arc(...L([a, b]), 4.5, 0, 7); c.fillStyle = lleno ? e.c : conf.oscuro ? '#262628' : '#ffffff'; c.fill(); c.stroke(); }
     c.globalAlpha = 1;
   });
-  let fila = 0; o.ecs.forEach((e, i) => { if (e.oculta || e.sinTexto) return; const m = ms[i], er = e.error || m?.error, s = lindo(e.texto) + (er ? ' · ' + er : ['int', 'prob'].includes(e.clase) && m?.valor !== undefined ? (e.texto.endsWith('=') ? ' ' : ' = ') + cifra(m.valor) : ''); c.font = `${e.clase === 'prob' ? '600 15' : 13}px ${UI}`; const a = c.measureText(s).width; c.fillStyle = conf.oscuro ? '#262628dd' : '#ffffffdd'; c.fillRect(x + 8, y + h - 26 - fila * 20, a + 8, 19); c.fillStyle = e.c; c.fillText(s, x + 12, y + h - 12 - fila++ * 20); });
+  let fila = 0; o.ecs.forEach((e, i) => { if (e.oculta || e.sinTexto) return; const m = ms[i], er = deMotor(e.error || m?.error), s = lindo(e.texto) + (er ? ' · ' + er : ['int', 'prob'].includes(e.clase) && m?.valor !== undefined ? (e.texto.endsWith('=') ? ' ' : ' = ') + cifra(m.valor) : ''); c.font = `${e.clase === 'prob' ? '600 15' : 13}px ${UI}`; const a = c.measureText(s).width; c.fillStyle = conf.oscuro ? '#262628dd' : '#ffffffdd'; c.fillRect(x + 8, y + h - 26 - fila * 20, a + 8, 19); c.fillStyle = e.c; c.fillText(s, x + 12, y + h - 12 - fila++ * 20); });
   if (encima?.id === o.id) {
     const mx = v.x0 + (encima.x - x) / w * (v.x1 - v.x0); let mejor = null;
     o.ecs.forEach((e, i) => { const m = ms[i]; if (!m?.y?.length || m.inv) return; const q = m.y[Math.round((mx - m.q.x0) / (m.q.x1 - m.q.x0) * (m.y.length - 1))]; if (q == null) return; const d = Math.abs(Y(q) - encima.y); if (d < 22 / cam.z && (!mejor || d < mejor.d)) mejor = { d, q, c: e.c }; });
@@ -715,16 +715,16 @@ function moverPar(q, x, y) {
 }
 function fichaPar(o, n, px, py) {
   const f = $('#ficha'), p = valorPar(o, n); f.hidden = false; ficha = { g: o.id };
-  f.innerHTML = `<div class="fila"><div class="grande ex"></div><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div><label>Valor<input type="number" step="any" data-k="v"></label><div class="fila dos"><label>Desde<input type="number" step="any" data-k="min"></label><label>Hasta<input type="number" step="any" data-k="max"></label></div><div class="error"></div>`;
-  f.querySelector('.grande').textContent = `Deslizador de ${n}`; f.querySelector('.cerrar').onclick = cerrarFicha;
+  f.innerHTML = `<div class="fila"><div class="grande ex"></div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><label>${tr`Valor`}<input type="number" step="any" data-k="v"></label><div class="fila dos"><label>${tr`Desde`}<input type="number" step="any" data-k="min"></label><label>${tr`Hasta`}<input type="number" step="any" data-k="max"></label></div><div class="error"></div>`;
+  f.querySelector('.grande').textContent = tr`Deslizador de ${n}`; f.querySelector('.cerrar').onclick = cerrarFicha;
   for (const e of f.querySelectorAll('input')) {
     e.value = p[e.dataset.k]; e.onkeydown = k => { if (k.key === 'Enter') e.blur(); };
     e.onchange = () => {
       const g = obj(o.id); if (!g) return cerrarFicha(); const q = { ...valorPar(g, n), [e.dataset.k]: e.valueAsNumber }, er = f.querySelector('.error');
-      if (![q.v, q.min, q.max].every(Number.isFinite)) { er.textContent = 'Escribe un número.'; return; }
+      if (![q.v, q.min, q.max].every(Number.isFinite)) { er.textContent = tr`Escribe un número.`; return; }
       // Un valor fuera del intervalo lo ensancha; un intervalo nuevo recoge el valor.
       if (e.dataset.k === 'v') { q.min = Math.min(q.min, q.v); q.max = Math.max(q.max, q.v); }
-      if (q.min >= q.max) { er.textContent = '«Desde» tiene que ser menor que «Hasta».'; return; }
+      if (q.min >= q.max) { er.textContent = tr`«Desde» tiene que ser menor que «Hasta».`; return; }
       q.v = lim(q.v, q.min, q.max); er.textContent = ''; parche(o.id, { par: { ...g.par, [n]: q } }); for (const i of f.querySelectorAll('input')) i.value = q[i.dataset.k];
     };
   }
@@ -744,7 +744,7 @@ function fundir(g, ecs, par) {
 }
 function unirEn(g, ecs) { const n = fundir(g, ecs); poner(doc.objetos.map(o => o.id === g.id ? n : o)); }
 function fusionar(gs) {
-  if (gs.some(g => g.dim !== gs[0].dim)) return aviso('Una gráfica 2D y una 3D no se pueden fusionar');
+  if (gs.some(g => g.dim !== gs[0].dim)) return aviso(tr`Una gráfica 2D y una 3D no se pueden fusionar`);
   let n = gs[0]; for (const g of gs.slice(1)) n = fundir(n, g.ecs, g.par);
   const vs = gs.map(g => g.v); n.v = { x0: Math.min(...vs.map(v => v.x0)), x1: Math.max(...vs.map(v => v.x1)), y0: Math.min(...vs.map(v => v.y0)), y1: Math.max(...vs.map(v => v.y1)) };
   const fuera = new Set(gs.slice(1).map(g => g.id)), punta = e => fuera.has(e.id) ? { ...e, id: n.id } : e;
@@ -774,7 +774,7 @@ function pinta3D(c, o) {
   lin([-1, 1, -1], [1.1, 1, -1], `${ej[0]} ${cifra(v.x1)}`, cifra(v.x0)); lin([1, 1, -1], [1, -1.1, -1], `${ej[1]} ${cifra(v.y1)}`); lin([-1, 1, -1], [-1, 1, 1.15], `${o.ecs[0]?.nombre || 'z'} ${cifra(+z1.toPrecision(3))}`); c.globalAlpha = 1;
   caras.sort((a, b) => a.d - b.d); c.lineWidth = .6;
   for (const f of caras) { c.beginPath(); f.p.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = f.f; c.fill(); c.strokeStyle = '#0003'; c.stroke(); }
-  o.ecs.forEach((e, i) => { if (e.oculta || e.sinTexto) return; c.font = `13px ${UI}`; c.fillStyle = e.c; c.fillText(lindo(e.texto) + (e.error ? ' · ' + e.error : ''), o.x + 12, o.y + 20 + i * 18); });
+  o.ecs.forEach((e, i) => { if (e.oculta || e.sinTexto) return; c.font = `13px ${UI}`; c.fillStyle = e.c; c.fillText(lindo(e.texto) + (e.error ? ' · ' + deMotor(e.error) : ''), o.x + 12, o.y + 20 + i * 18); });
 }
 function vista(o, como, conHito) {
   let v = { ...o.v }; const k = plano(o).h / o.w;
@@ -799,15 +799,15 @@ function vista(o, como, conHito) {
 function escalaVista(v, k, fx = .5, fy = .5) { const a = v.x1 - v.x0, b = v.y1 - v.y0; if (a * k < 1e-6 || a * k > 1e9) return v; const X = v.x0 + a * fx, Y = v.y0 + b * fy; return { x0: X - a * k * fx, x1: X + a * k * (1 - fx), y0: Y - b * k * fy, y1: Y + b * k * (1 - fy) }; }
 function fichaGrafica(o) {
   const f = $('#ficha'); f.hidden = false; ficha = { g: o.id };
-  f.innerHTML = `<div class="fila"><div class="grande ex">Ecuaciones</div><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div><div class="lista" style="display:grid;gap:8px"></div><label>Añadir ecuación<input type="text" class="nueva" placeholder="${o.dim === 3 ? 'z = x*y' : 'y = x^2'}" spellcheck="false"></label>${o.dim === 3 ? '' : '<small class="pista">También: y &gt; x^2 · x^2+y^2=9 · y={2x-1, x&gt;=2; 4x+5, x&lt;2} · ∫_0^2 x^2 dx</small>'}`;
+  f.innerHTML = `<div class="fila"><div class="grande ex">${tr`Ecuaciones`}</div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><div class="lista" style="display:grid;gap:8px"></div><label>${tr`Añadir ecuación`}<input type="text" class="nueva" placeholder="${o.dim === 3 ? 'z = x*y' : 'y = x^2'}" spellcheck="false"></label>${o.dim === 3 ? '' : '<small class="pista">${tr`También: y &gt; x^2 · x^2+y^2=9 · y={2x-1, x&gt;=2; 4x+5, x&lt;2} · ∫_0^2 x^2 dx`}</small>'}`;
   f.querySelector('.cerrar').onclick = cerrarFicha;
   const pinta = () => {
     const g = obj(o.id), l = f.querySelector('.lista'); l.innerHTML = '';
     g.ecs.forEach((e, i) => {
-      const d = document.createElement('div'); d.className = 'fila'; d.innerHTML = `<input type="color" aria-label="Color" style="width:32px;padding:0;border:0;background:none"><span class="ex"></span><button class="sec ver"></button><button class="ic quita" aria-label="Quitar">${ico('bas')}</button>`;
+      const d = document.createElement('div'); d.className = 'fila'; d.innerHTML = `<input type="color" aria-label="${tr`Color`}" style="width:32px;padding:0;border:0;background:none"><span class="ex"></span><button class="sec ver"></button><button class="ic quita" aria-label="${tr`Quitar`}">${ico('bas')}</button>`;
       const pon = p => { parche(o.id, { ecs: obj(o.id).ecs.map((q, j) => j === i ? { ...q, ...p } : q) }); pinta(); };
       d.querySelector('span').textContent = lindo(e.texto); const k = d.querySelector('input'); k.value = e.c; k.onchange = () => pon({ c: k.value });
-      const b = d.querySelector('.ver'); b.textContent = e.oculta ? 'Oculta' : e.sinTexto ? 'Sin rótulo' : 'Visible'; b.title = 'Cambiar entre visible, sin rótulo y oculta'; b.onclick = () => pon(e.oculta ? { oculta: false, sinTexto: false } : e.sinTexto ? { oculta: true } : { sinTexto: true });
+      const b = d.querySelector('.ver'); b.textContent = e.oculta ? tr`Oculta` : e.sinTexto ? tr`Sin rótulo` : tr`Visible`; b.title = tr`Cambiar entre visible, sin rótulo y oculta`; b.onclick = () => pon(e.oculta ? { oculta: false, sinTexto: false } : e.sinTexto ? { oculta: true } : { sinTexto: true });
       d.querySelector('.quita').onclick = () => { const g = obj(o.id), n = { ...g, ecs: g.ecs.filter((_, j) => j !== i) }; parche(o.id, { ecs: n.ecs, h: g.h + (parametros(n).length - parametros(g).length) * FILA }); pinta(); }; l.append(d);
     });
   };
@@ -819,8 +819,8 @@ function alLado(f, o) { const [px, py] = aPant(o.x + o.w, o.y); f.style.left = l
 /** Desde dónde hasta dónde va cada eje, cada cuánto lleva una marca y cómo se llama. */
 function fichaEjes(o) {
   const f = $('#ficha'); f.hidden = false; ficha = { g: o.id };
-  const eje = k => `<div class="fila tres"><label>Eje ${k}: desde<input type="number" step="any" data-k="${k}0"></label><label>Hasta<input type="number" step="any" data-k="${k}1"></label><label>Marcas cada<input type="number" step="any" min="0" placeholder="Auto" data-k="p${k}"></label></div>`;
-  f.innerHTML = `<div class="fila"><div class="grande ex">Ejes y escala</div><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div>${eje('x')}${eje('y')}<div class="fila tres"><label>Nombre del eje x<input type="text" maxlength="30" data-k="nx"></label><label>Nombre del eje y<input type="text" maxlength="30" data-k="ny"></label></div><div class="error" role="alert"></div>`;
+  const eje = k => `<div class="fila tres"><label>${tr`Eje ${k}: desde`}<input type="number" step="any" data-k="${k}0"></label><label>${tr`Hasta`}<input type="number" step="any" data-k="${k}1"></label><label>${tr`Marcas cada`}<input type="number" step="any" min="0" placeholder="${tr`Auto`}" data-k="p${k}"></label></div>`;
+  f.innerHTML = `<div class="fila"><div class="grande ex">${tr`Ejes y escala`}</div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div>${eje('x')}${eje('y')}<div class="fila tres"><label>${tr`Nombre del eje x`}<input type="text" maxlength="30" data-k="nx"></label><label>${tr`Nombre del eje y`}<input type="text" maxlength="30" data-k="ny"></label></div><div class="error" role="alert"></div>`;
   f.querySelector('.cerrar').onclick = () => { cerrarFicha(); menuSel(); }; const es = [...f.querySelectorAll('input')], er = f.querySelector('.error');
   // También al mover o acercar la gráfica con la ficha abierta.
   const pinta = ficha.ejes = () => { const g = obj(o.id); if (!g) return; const n = nombresEjes({ ...g, nx: '', ny: '' }); for (const e of es) { const k = e.dataset.k; if (k[0] === 'n') e.placeholder = n[k === 'nx' ? 0 : 1]; if (e !== document.activeElement) e.value = k in g.v ? +g.v[k].toPrecision(6) : g[k] ?? ''; } };
@@ -829,10 +829,10 @@ function fichaEjes(o) {
     e.onchange = () => {
       const g = obj(o.id), k = e.dataset.k, n = e.valueAsNumber; if (!g) return cerrarFicha(); er.textContent = '';
       if (k[0] === 'n') return parche(g.id, { [k]: e.value.trim() });
-      if (e.validity.badInput) { er.textContent = 'Escribe un número.'; return; }
-      if (k[0] === 'p') { if (n <= 0) { er.textContent = 'Tiene que ser mayor que 0.'; return; } if (n / (g.v[k[1] + 1] - g.v[k[1] + 0]) * (k === 'px' ? g.w : plano(g).h) < 4) er.textContent = 'No caben tantas marcas: se verán automáticas hasta que acerques la gráfica.'; return parche(g.id, { [k]: n || undefined }); }
-      const v = { ...g.v, [k]: n }; if (!Number.isFinite(n)) { er.textContent = 'Escribe un número.'; return; }
-      if (!(v[k[0] + 1] - v[k[0] + 0] > 1e-6)) { er.textContent = '«Desde» tiene que ser menor que «Hasta».'; return; }
+      if (e.validity.badInput) { er.textContent = tr`Escribe un número.`; return; }
+      if (k[0] === 'p') { if (n <= 0) { er.textContent = tr`Tiene que ser mayor que 0.`; return; } if (n / (g.v[k[1] + 1] - g.v[k[1] + 0]) * (k === 'px' ? g.w : plano(g).h) < 4) er.textContent = tr`No caben tantas marcas: se verán automáticas hasta que acerques la gráfica.`; return parche(g.id, { [k]: n || undefined }); }
+      const v = { ...g.v, [k]: n }; if (!Number.isFinite(n)) { er.textContent = tr`Escribe un número.`; return; }
+      if (!(v[k[0] + 1] - v[k[0] + 0] > 1e-6)) { er.textContent = tr`«Desde» tiene que ser menor que «Hasta».`; return; }
       parche(g.id, { v });
     };
     e.onblur = () => { if (!er.textContent) pinta(); };
@@ -843,10 +843,10 @@ function fichaEjes(o) {
 // ---------------------------------------------------------------- Estadística
 /** Lo que se puede pedir de cada distribución, y los datos que necesita. */
 const PIDE = {
-  normal: { '≤': ['P(X ≤ b)', 'b'], '≥': ['P(X ≥ a)', 'a'], entre: ['P(a ≤ X ≤ b)', 'ab'], inversa: ['Hallar b: P(X ≤ b) = …', 'q'] },
+  normal: { '≤': ['P(X ≤ b)', 'b'], '≥': ['P(X ≥ a)', 'a'], entre: ['P(a ≤ X ≤ b)', 'ab'], inversa: [tr`Hallar b: P(X ≤ b) = …`, 'q'] },
   binomial: { '=': ['P(X = k)', 'a'], '≤': ['P(X ≤ b)', 'b'], '<': ['P(X < b)', 'b'], '≥': ['P(X ≥ a)', 'a'], '>': ['P(X > a)', 'a'], entre: ['P(a ≤ X ≤ b)', 'ab'] },
 };
-const DATO = { m: 'Media μ', s: 'Desviación σ', n: 'Ensayos n', p: 'Probabilidad p', a: 'a', b: 'b', q: 'Probabilidad' };
+const DATO = { m: tr`Media μ`, s: tr`Desviación σ`, n: tr`Ensayos n`, p: tr`Probabilidad p`, a: 'a', b: 'b', q: tr`Probabilidad` };
 /** «X ~ N(100, 15²): P(X ≤ 120)», con los números puestos. */
 function textoEstad(d, { m, s, n, p, a, b, q, que }) {
   const x = d === 'normal' ? `X ~ N(${m}, ${/^[\d.,]+$/.test(s) ? s : `(${s})`}²)` : `X ~ B(${n}, ${p})`;
@@ -859,19 +859,19 @@ function fichaEstad(o) {
   let d = e?.expr || 'normal', turno = 0; const v = { m: '0', s: '1', n: '10', p: '0.5', a: '', b: '', q: '', que: '≤', ...e?.vars };
   const pinta = () => {
     if (!PIDE[d][v.que]) v.que = '≤';
-    f.innerHTML = `<div class="fila"><div class="grande ex">Estadística</div><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div><div class="fila dist"></div><div class="fila tres"></div><label>Calcular<select></select></label><div class="fila tres"></div><div class="grande sale" role="status"></div><small class="pista"></small><div class="error" role="alert"></div><div class="acc fila"></div>`;
+    f.innerHTML = `<div class="fila"><div class="grande ex">${tr`Estadística`}</div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><div class="fila dist"></div><div class="fila tres"></div><label>${tr`Calcular`}<select></select></label><div class="fila tres"></div><div class="grande sale" role="status"></div><small class="pista"></small><div class="error" role="alert"></div><div class="acc fila"></div>`;
     f.querySelector('.cerrar').onclick = cerrarFicha;
-    for (const [k, t] of [['normal', 'Normal'], ['binomial', 'Binomial']]) boton(f.querySelector('.dist'), t, () => { d = k; pinta(); }, { pulsado: d === k }).className = 'sec';
+    for (const [k, t] of [['normal', tr`Normal`], ['binomial', tr`Binomial`]]) boton(f.querySelector('.dist'), t, () => { d = k; pinta(); }, { pulsado: d === k }).className = 'sec';
     const s = f.querySelector('select'); for (const [k, [t]] of Object.entries(PIDE[d])) s.add(new Option(t, k, false, k === v.que)); s.onchange = () => { v.que = s.value; pinta(); f.querySelectorAll('.tres')[1].querySelector('input').focus(); };
     [d === 'normal' ? 'ms' : 'np', PIDE[d][v.que][1]].forEach((ks, i) => { for (const k of ks) { const l = document.createElement('label'), q = document.createElement('input'); q.type = 'text'; q.inputMode = 'decimal'; q.value = v[k]; q.oninput = () => { v[k] = q.value.trim(); calcula(); }; q.onkeydown = t => { if (t.key === 'Enter') f.querySelector('.pri').click(); }; l.append(v.que === '=' && k === 'a' ? 'k' : DATO[k], q); f.querySelectorAll('.tres')[i].append(l); } });
-    boton(f.querySelector('.acc'), o ? 'Cambiar la gráfica' : 'Insertar gráfica', pon).className = 'pri'; calcula();
+    boton(f.querySelector('.acc'), o ? tr`Cambiar la gráfica` : tr`Insertar gráfica`, pon).className = 'pri'; calcula();
   };
   const usa = () => Object.fromEntries([...(d === 'normal' ? 'ms' : 'np'), ...PIDE[d][v.que][1], 'que'].map(k => [k, v[k]]));
   const pide = u => pedir('/api/grafica', { clase: 'prob', expr: d, vars: u, grados: conf.grados, monedas: conf.monedas, x0: 0, x1: 1 });
   const calcula = async () => {
     const n = ++turno, u = usa(); let r, m = ''; if (!Object.values(u).includes('')) try { r = await pide(u); } catch (q) { m = q.message; } if (n !== turno || ficha !== mia) return;
     f.querySelector('.sale').textContent = r ? textoEstad(d, u).split(': ')[1] + ' = ' + cifra(r.valor) : ''; f.querySelector('.error').textContent = m; f.querySelector('.pri').disabled = !r;
-    f.querySelector('.pista').textContent = r && d === 'binomial' ? `Media np = ${cifra(r.media)} · Varianza np(1−p) = ${cifra(r.varianza)}` : 'Puedes escribir 0.25 o 1/4.';
+    f.querySelector('.pista').textContent = r && d === 'binomial' ? tr`Media np = ${cifra(r.media)} · Varianza np(1−p) = ${cifra(r.varianza)}` : tr`Puedes escribir 0.25 o 1/4.`;
   };
   const pon = async () => {
     const u = usa(), t = textoEstad(d, u); let r; try { r = await pide(u); } catch (q) { return f.querySelector('.error').textContent = q.message; } if (ficha !== mia) return;
@@ -884,7 +884,7 @@ function fichaEstad(o) {
 }
 
 // ---------------------------------------------------------------- Menú circular
-const RADIAL = [['lapiz', 'lapiz', 'Lápiz'], ['goma', 'goma', 'Goma'], ['rehacer', 'reh', 'Rehacer'], ['color', '', 'Otro color'], ['resolver', 'auto', 'Resolver'], ['sel', 'sel', 'Seleccionar'], ['deshacer', 'des', 'Deshacer'], ['marca', 'marca', 'Resaltador']];
+const RADIAL = [['lapiz', 'lapiz', tr`Lápiz`], ['goma', 'goma', tr`Goma`], ['rehacer', 'reh', tr`Rehacer`], ['color', '', tr`Otro color`], ['resolver', 'auto', tr`Resolver`], ['sel', 'sel', tr`Seleccionar`], ['deshacer', 'des', tr`Deshacer`], ['marca', 'marca', tr`Resaltador`]];
 let relojRadial;
 /** Las opciones de siempre en círculo alrededor de la punta: se tocan, o se desliza hasta una y se suelta. */
 function abrirRadial(x, y) {
@@ -895,7 +895,7 @@ function abrirRadial(x, y) {
     b.innerHTML = (i ? ico(i) : `<i style="background:${tinta(util === 'marca' ? conf.colorMarca : color)}"></i>`) + `<span>${t}</span>`; b.classList.toggle('puesto', util === id || id === 'resolver' && conf.resolver.todo);
     b.style.left = R * Math.cos(a) + 'px'; b.style.top = R * Math.sin(a) + 'px';
   });
-  const c = boton(m, 'Cerrar', () => m.hidden = true, { ico: 'x' }); c.setAttribute('role', 'menuitem');
+  const c = boton(m, tr`Cerrar`, () => m.hidden = true, { ico: 'x' }); c.setAttribute('role', 'menuitem');
 }
 /** Los colores en arco por fuera de «Otro color»: se sigue deslizando y se suelta en uno, o se toca. */
 function abrirColores() {
@@ -932,7 +932,7 @@ lienzo.addEventListener('pointerdown', e => {
   if (e.button === 5 || e.buttons & 32) { hito(); accion = { ...base, tipo: 'goma' }; return borrar(x, y); }
   if (e.button === 2) { const o = encontrar(x, y); if (!o) { accion = { ...base, tipo: 'radial' }; return abrirRadial(e.clientX, e.clientY); } elegir('sel'); sel = new Set(o ? ampliar(o) : []); menuSel(); return pintar(); }
   if (recorte) { accion = { ...base, tipo: 'recorte' }; return; }
-  if (fundiendo) { const a = obj(fundiendo), b = encontrar(x, y, o => o.t === 'grafica' && o.id !== fundiendo); fundiendo = null; accion = { ...base, tipo: 'nada' }; return a && b ? fusionar([a, b]) : aviso('No se fusionó: ahí no hay otra gráfica'); }
+  if (fundiendo) { const a = obj(fundiendo), b = encontrar(x, y, o => o.t === 'grafica' && o.id !== fundiendo); fundiendo = null; accion = { ...base, tipo: 'nada' }; return a && b ? fusionar([a, b]) : aviso(tr`No se fusionó: ahí no hay otra gráfica`); }
   // Los deslizadores responden con cualquier herramienta de escribir o elegir.
   const q = !['goma', 'laser'].includes(util) && parEn(x, y);
   if (q) { cerrarFicha(); if (!q.pista) { accion = { ...base, tipo: 'nada' }; return setTimeout(() => fichaPar(obj(q.id), q.n, e.clientX, e.clientY)); } accion = { ...base, tipo: 'par', q, antes: doc.objetos }; hito(); return moverPar(q, x, y); }
@@ -1164,7 +1164,7 @@ function verTodo() { if (!doc.objetos.length) { cam = { x: -80, y: -110, z: 1 };
 // ---------------------------------------------------------------- Editor de texto
 let editando = null;
 function editar(o, nuevo) {
-  terminarTexto(); const t = document.createElement('textarea'); t.id = 'editor'; t.spellcheck = false; t.setAttribute('aria-label', 'Texto');
+  terminarTexto(); const t = document.createElement('textarea'); t.id = 'editor'; t.spellcheck = false; t.setAttribute('aria-label', tr`Texto`);
   const campo = o.t === 'tarjeta' && o.vuelta ? 'dorso' : 'texto', libre = o.t === 'texto';
   editando = { id: o.id, o, nuevo, campo, t }; t.value = o.t === 'ruleta' ? o.op.join('\n') : o[campo] || ''; t.className = libre ? '' : 'caja'; document.body.append(t);
   let q = o; if (o.t === 'flecha') { const c = caja(o); q = { x: (c[0] + c[2]) / 2 - 80, y: (c[1] + c[3]) / 2 - 16, w: 160, h: 32 }; }
@@ -1191,41 +1191,41 @@ function animar(id, ms, paso, fin) { const t0 = performance.now(); (function f()
 function sorteo(n) { const v = new Uint32Array(1), m = Math.floor(2 ** 32 / n) * n; do crypto.getRandomValues(v); while (v[0] >= m); return v[0] % n; }
 function azar(o) {
   if (azar.ya) return; azar.ya = true; const fin = m => () => { azar.ya = false; aviso(m); };
-  if (o.t === 'dado') { const v = sorteo(6) + 1, r = o.rot || 0; return animar(o.id, 700, k => ({ v: k < 1 ? sorteo(6) + 1 : v, rot: k < 1 ? r + k * 9 : r }), fin('Salió ' + v)); }
-  if (o.t === 'moneda') { const v = sorteo(2); return animar(o.id, 800, k => ({ v: k < 1 ? Math.floor(k * 12) % 2 : v }), fin(v ? 'Cara' : 'Cruz')); }
+  if (o.t === 'dado') { const v = sorteo(6) + 1, r = o.rot || 0; return animar(o.id, 700, k => ({ v: k < 1 ? sorteo(6) + 1 : v, rot: k < 1 ? r + k * 9 : r }), fin(tr`Salió ${v}`)); }
+  if (o.t === 'moneda') { const v = sorteo(2); return animar(o.id, 800, k => ({ v: k < 1 ? Math.floor(k * 12) % 2 : v }), fin(v ? tr`Cara` : tr`Cruz`)); }
   const n = o.op.length, i = sorteo(n), a = 2 * Math.PI / n, a0 = o.ang % (2 * Math.PI), meta = -(i + .5) * a + 2 * Math.PI * 6; animar(o.id, 3200, k => ({ ang: a0 + (meta - a0) * (1 - (1 - k) ** 3) }), fin(o.op[i]));
 }
 function voltear(ids) { hito(); for (const id of ids) { const v = obj(id).vuelta; animar(id, 380, k => k < 1 ? { gira: k } : { gira: undefined, vuelta: !v }); } }
 
 // ---------------------------------------------------------------- Menú de la selección
 function boton(pad, t, h, o = {}) { const b = document.createElement('button'); if (o.ico) { b.className = 'ic'; b.innerHTML = ico(o.ico); b.title = t; b.setAttribute('aria-label', t); } else b.textContent = t; if (o.pulsado !== undefined) b.setAttribute('aria-pressed', o.pulsado); b.onclick = h; pad.append(b); return b; }
-function colores(pad, lista, actual, h) { for (const c of lista) { const b = document.createElement('button'); b.className = 'color'; b.style.background = tinta(c); b.setAttribute('aria-label', 'Color ' + (c === 'auto' ? 'de tinta' : c)); b.setAttribute('aria-pressed', c === actual); b.onclick = () => h(c); pad.append(b); } }
+function colores(pad, lista, actual, h) { for (const c of lista) { const b = document.createElement('button'); b.className = 'color'; b.style.background = tinta(c); b.setAttribute('aria-label', c === 'auto' ? tr`Color de tinta` : tr`Color ${c}`); b.setAttribute('aria-pressed', c === actual); b.onclick = () => h(c); pad.append(b); } }
 function menuSel() {
   const m = $('#contexto'); if (!sel.size || util !== 'sel' || mat || editando || ficha.ejes) { m.hidden = true; return; }
   const os = [...sel].map(obj), o = os[0], uno = os.length === 1; m.innerHTML = ''; m.hidden = false;
   const todos = p => { poner(doc.objetos.map(q => sel.has(q.id) ? { ...q, ...(typeof p === 'function' ? p(q) : p) } : q)); menuSel(); };
-  const gs = os.filter(q => q.t === 'grafica'); if (gs.length > 1) boton(m, 'Fusionar gráficas', () => fusionar(gs)).classList.add('pri');
+  const gs = os.filter(q => q.t === 'grafica'); if (gs.length > 1) boton(m, tr`Fusionar gráficas`, () => fusionar(gs)).classList.add('pri');
   if (os.every(q => ['trazo', 'texto', 'figura', 'flecha'].includes(q.t))) colores(m, os.every(q => q.m) ? MARCAS : PLUMAS, o.c, c => todos({ c }));
   if (os.every(q => q.t === 'nota')) colores(m, NOTAS, o.c, c => todos({ c }));
   if (uno && o.t === 'grafica') {
-    if (o.ecs[0]?.clase === 'prob') boton(m, 'Datos', () => fichaEstad(obj(o.id))).classList.add('pri');
-    boton(m, 'Ecuaciones', () => fichaGrafica(obj(o.id))); if (o.dim === 2) { boton(m, 'Ejes y escala', () => fichaEjes(obj(o.id))); boton(m, 'Igualar ejes', () => vista(obj(o.id), 'igualar')); boton(m, 'Centrar origen', () => vista(obj(o.id), 'origen')); }
-    if (doc.objetos.some(q => q.t === 'grafica' && q.id !== o.id && q.dim === o.dim)) boton(m, 'Fusionar con…', () => { fundiendo = o.id; m.hidden = true; aviso('Toca la otra gráfica'); }).title = 'Pasar las curvas de otra gráfica a esta';
-    boton(m, 'Mejor vista', () => vista(obj(o.id), 'mejor')); boton(m, '−', () => vista(obj(o.id), 'zoom-')).title = 'Alejar la gráfica'; boton(m, '+', () => vista(obj(o.id), 'zoom+')).title = 'Acercar la gráfica';
+    if (o.ecs[0]?.clase === 'prob') boton(m, tr`Datos`, () => fichaEstad(obj(o.id))).classList.add('pri');
+    boton(m, tr`Ecuaciones`, () => fichaGrafica(obj(o.id))); if (o.dim === 2) { boton(m, tr`Ejes y escala`, () => fichaEjes(obj(o.id))); boton(m, tr`Igualar ejes`, () => vista(obj(o.id), 'igualar')); boton(m, tr`Centrar origen`, () => vista(obj(o.id), 'origen')); }
+    if (doc.objetos.some(q => q.t === 'grafica' && q.id !== o.id && q.dim === o.dim)) boton(m, tr`Fusionar con…`, () => { fundiendo = o.id; m.hidden = true; aviso(tr`Toca la otra gráfica`); }).title = tr`Pasar las curvas de otra gráfica a esta`;
+    boton(m, tr`Mejor vista`, () => vista(obj(o.id), 'mejor')); boton(m, '−', () => vista(obj(o.id), 'zoom-')).title = tr`Alejar la gráfica`; boton(m, '+', () => vista(obj(o.id), 'zoom+')).title = tr`Acercar la gráfica`;
   }
-  if (uno && o.t === 'figura') boton(m, 'Relleno', () => todos({ relleno: !o.relleno }), { pulsado: !!o.relleno });
-  if (uno && o.t === 'flecha') boton(m, 'Punta', () => todos({ lisa: !o.lisa }), { pulsado: !o.lisa });
-  if (uno && o.t === 'imagen') boton(m, 'Recortar', () => { if (o.rot) return aviso('Quita el giro antes de recortar'); recorte = o.id; m.hidden = true; aviso('Arrastra sobre la parte que quieres conservar'); });
-  if (uno && o.t === 'pdf') boton(m, 'Abrir', () => verPdf(o));
-  if (uno && o.t === 'nodo') boton(m, 'Añadir rama', () => rama(o));
-  if (uno && ['dado', 'moneda', 'ruleta'].includes(o.t)) boton(m, o.t === 'ruleta' ? 'Girar' : 'Lanzar', () => azar(obj(o.id)));
-  if (os.every(q => q.t === 'tarjeta')) boton(m, 'Voltear', () => voltear([...sel]));
-  if (uno && ['texto', 'nota', 'figura', 'nodo', 'tarjeta', 'ruleta', 'flecha'].includes(o.t)) boton(m, 'Editar', () => editar(obj(o.id)));
-  if (!uno) { const g = o.g && os.every(q => q.g === o.g); boton(m, g ? 'Desagrupar' : 'Agrupar', () => { const id = nid(); todos({ g: g ? undefined : id }); }); }
-  boton(m, 'Al frente', () => { const s = new Set(elegidos()); poner([...doc.objetos.filter(q => !s.has(q)), ...s]); });
-  boton(m, 'Al fondo', () => { const s = new Set(elegidos()); poner([...s, ...doc.objetos.filter(q => !s.has(q))]); });
-  boton(m, 'Plantilla', guardarPlantilla).title = 'Guardar como plantilla'; boton(m, 'Exportar', () => exportar('png', true)).title = 'Exportar la selección a PNG';
-  boton(m, 'Duplicar', () => pegarObjetos(elegidos()), { ico: 'dup' }); boton(m, 'Eliminar', quitarSel, { ico: 'bas' });
+  if (uno && o.t === 'figura') boton(m, tr`Relleno`, () => todos({ relleno: !o.relleno }), { pulsado: !!o.relleno });
+  if (uno && o.t === 'flecha') boton(m, tr`Punta`, () => todos({ lisa: !o.lisa }), { pulsado: !o.lisa });
+  if (uno && o.t === 'imagen') boton(m, tr`Recortar`, () => { if (o.rot) return aviso(tr`Quita el giro antes de recortar`); recorte = o.id; m.hidden = true; aviso(tr`Arrastra sobre la parte que quieres conservar`); });
+  if (uno && o.t === 'pdf') boton(m, tr`Abrir`, () => verPdf(o));
+  if (uno && o.t === 'nodo') boton(m, tr`Añadir rama`, () => rama(o));
+  if (uno && ['dado', 'moneda', 'ruleta'].includes(o.t)) boton(m, o.t === 'ruleta' ? tr`Girar` : tr`Lanzar`, () => azar(obj(o.id)));
+  if (os.every(q => q.t === 'tarjeta')) boton(m, tr`Voltear`, () => voltear([...sel]));
+  if (uno && ['texto', 'nota', 'figura', 'nodo', 'tarjeta', 'ruleta', 'flecha'].includes(o.t)) boton(m, tr`Editar`, () => editar(obj(o.id)));
+  if (!uno) { const g = o.g && os.every(q => q.g === o.g); boton(m, g ? tr`Desagrupar` : tr`Agrupar`, () => { const id = nid(); todos({ g: g ? undefined : id }); }); }
+  boton(m, tr`Al frente`, () => { const s = new Set(elegidos()); poner([...doc.objetos.filter(q => !s.has(q)), ...s]); });
+  boton(m, tr`Al fondo`, () => { const s = new Set(elegidos()); poner([...s, ...doc.objetos.filter(q => !s.has(q))]); });
+  boton(m, tr`Plantilla`, guardarPlantilla).title = tr`Guardar como plantilla`; boton(m, tr`Exportar`, () => exportar('png', true)).title = tr`Exportar la selección a PNG`;
+  boton(m, tr`Duplicar`, () => pegarObjetos(elegidos()), { ico: 'dup' }); boton(m, tr`Eliminar`, quitarSel, { ico: 'bas' });
   const c = cajaSel(), [x, y] = aPant((c[0] + c[2]) / 2, c[1]), [, y2] = aPant(0, c[3]), w = m.offsetWidth, h = m.offsetHeight; m.style.left = lim(x - w / 2, 12, innerWidth - w - 12) + 'px'; m.style.top = (y - h - 48 > 54 ? y - h - 48 : lim(y2 + 18, 54, innerHeight - h - 84)) + 'px';
 }
 function quitarSel() { if (!sel.size) return; poner(doc.objetos.filter(o => !sel.has(o.id) && !sel.has(o.en) && !(o.t === 'flecha' && [o.a.id, o.b.id].some(i => sel.has(i))))); sel.clear(); cerrarFicha(); menuSel(); }
@@ -1238,20 +1238,20 @@ function pegarObjetos(os, en) {
 
 // ---------------------------------------------------------------- Plantillas, archivos y exportación
 async function plantillas() { try { return (await pedir('/api/pizarra/plantillas')).lista || []; } catch { return []; } }
-async function guardarPlantilla() { const os = elegidos(), n = prompt('Nombre de la plantilla'); if (!n) return; try { const l = await plantillas(); await pedir('/api/pizarra/plantillas', { lista: [...l, { nombre: n.slice(0, 60), os }] }); aviso('Plantilla guardada'); } catch (e) { aviso('No se guardó la plantilla: ' + e.message); } }
+async function guardarPlantilla() { const os = elegidos(), n = prompt(tr`Nombre de la plantilla`); if (!n) return; try { const l = await plantillas(); await pedir('/api/pizarra/plantillas', { lista: [...l, { nombre: n.slice(0, 60), os }] }); aviso(tr`Plantilla guardada`); } catch (e) { aviso(tr`No se guardó la plantilla: ` + e.message); } }
 const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'application/pdf': 'pdf' };
 async function subir(fs, en = aMundo(innerWidth / 2, innerHeight / 2)) {
   for (const f of fs) {
-    if (!EXT[f.type]) { aviso('Solo se admiten imágenes y PDF'); continue; }
+    if (!EXT[f.type]) { aviso(tr`Solo se admiten imágenes y PDF`); continue; }
     try {
       const { url } = await pedir('/api/archivo/' + EXT[f.type], f); let o;
       if (f.type === 'application/pdf') { o = { id: nid(), t: 'pdf', url, texto: f.name, x: en[0] - 80, y: en[1] - 50, w: 160, h: 100 }; verPdf(o); }
       else { const i = foto(url); await i.decode(); const k = Math.min(1, 480 / Math.max(i.naturalWidth, i.naturalHeight)), w = i.naturalWidth * k, h = i.naturalHeight * k; o = { id: nid(), t: 'imagen', url, x: en[0] - w / 2, y: en[1] - h / 2, w, h }; }
       anadir(o); elegir('sel'); sel = new Set([o.id]); menuSel(); en = [en[0] + 30, en[1] + 30];
-    } catch (e) { aviso('No se pudo añadir ' + f.name + ': ' + e.message); }
+    } catch (e) { aviso(tr`No se pudo añadir ${f.name}: ${e.message}`); }
   }
 }
-function verPdf(o) { const v = $('#visor'); v.hidden = false; v.innerHTML = `<div class="fila" style="padding:8px 12px"><b class="ex"></b><button class="ic" aria-label="Cerrar PDF">${ico('x')}</button></div><iframe title="PDF"></iframe>`; v.querySelector('b').textContent = o.texto; v.querySelector('iframe').src = o.url; v.querySelector('button').onclick = () => { v.hidden = true; v.innerHTML = ''; }; }
+function verPdf(o) { const v = $('#visor'); v.hidden = false; v.innerHTML = `<div class="fila" style="padding:8px 12px"><b class="ex"></b><button class="ic" aria-label="${tr`Cerrar PDF`}">${ico('x')}</button></div><iframe title="PDF"></iframe>`; v.querySelector('b').textContent = o.texto; v.querySelector('iframe').src = o.url; v.querySelector('button').onclick = () => { v.hidden = true; v.innerHTML = ''; }; }
 function imagenDe(os, max, margen = 40) {
   const l = document.createElement('canvas'), g = l.getContext('2d'), s = sel, zz = zonas, hh = hoja, vv = visto, cr = conf.resolver, ids = new Set(os.map(o => o.id)), pinta = () => visibleTodo(g, [-1 / 0, -1 / 0, 1 / 0, 1 / 0], os, true);
   hoja = { ...hoja, lineas: hoja.lineas.filter(q => sale(conValor(q)) && q.ids.every(i => ids.has(i.split(':')[0]))) }; const ya = hoja.lineas.map(conValor).map(q => [clave(q) + (q.vivo ? 'vivo' : q.resultado), 0]); visto = new Map(ya);
@@ -1266,11 +1266,11 @@ function imagenDe(os, max, margen = 40) {
   return l;
 }
 function exportar(que, soloSel) {
-  const os = soloSel ? elegidos() : doc.objetos; if (!os.length) return aviso('No hay nada que exportar'); const l = imagenDe(os, 8000);
-  if (que === 'png') return l.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (doc.nombre || 'pizarra').replace(/[\\/:*?"<>|]/g, '-') + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); });
+  const os = soloSel ? elegidos() : doc.objetos; if (!os.length) return aviso(tr`No hay nada que exportar`); const l = imagenDe(os, 8000);
+  if (que === 'png') return l.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (doc.nombre || tr`pizarra`).replace(/[\\/:*?"<>|]/g, '-') + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); });
   const d = document.createElement('div'); d.id = 'impresion'; const i = new Image(); d.append(i); d.hidden = false; d.style.display = 'none'; document.body.append(d); i.onload = () => { print(); d.remove(); }; i.src = l.toDataURL('image/png');
 }
-addEventListener('paste', e => { if (editando || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const f = [...e.clipboardData.files]; if (f.length) return subir(f); const t = e.clipboardData.getData('text/plain'); const en = aMundo(innerWidth / 2, innerHeight / 2); if (t.startsWith('lmb:')) { try { pegarObjetos(JSON.parse(t.slice(4)), en); } catch { aviso('No se pudo pegar'); } } else if (t.trim()) anadir(medirTexto({ id: nid(), t: 'texto', x: en[0] - 100, y: en[1], tam: 26, texto: t.trim().slice(0, 5000), c: 'auto' })); });
+addEventListener('paste', e => { if (editando || /INPUT|TEXTAREA/.test(e.target.tagName)) return; const f = [...e.clipboardData.files]; if (f.length) return subir(f); const t = e.clipboardData.getData('text/plain'); const en = aMundo(innerWidth / 2, innerHeight / 2); if (t.startsWith('lmb:')) { try { pegarObjetos(JSON.parse(t.slice(4)), en); } catch { aviso(tr`No se pudo pegar`); } } else if (t.trim()) anadir(medirTexto({ id: nid(), t: 'texto', x: en[0] - 100, y: en[1], tam: 26, texto: t.trim().slice(0, 5000), c: 'auto' })); });
 for (const k of ['copy', 'cut']) addEventListener(k, e => { if (editando || /INPUT|TEXTAREA/.test(e.target.tagName) || !sel.size) return; e.preventDefault(); e.clipboardData.setData('text/plain', 'lmb:' + JSON.stringify(elegidos())); if (k === 'cut') quitarSel(); });
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); subir([...e.dataTransfer.files], punto(e)); });
 
@@ -1281,7 +1281,7 @@ function claro(f) { const o = conf.oscuro; conf.oscuro = false; try { return f()
 /** Espera a que la pizarra abierta esté leída y con sus gráficas e imágenes cargadas. */
 async function lista() {
   clearTimeout(relojCalc); while (calculando) await pausa(50);
-  const h = hoja; await calcular(); if (hoja === h) throw Error(`No se pudo leer «${doc.nombre}»`);
+  const h = hoja; await calcular(); if (hoja === h) throw Error(tr`No se pudo leer «${doc.nombre}»`);
   for (let i = 0; i < 150; i++) { pintar(); await pausa(80); imagenDe(doc.objetos, 200); if (!pidiendo.size && [...fotos.values()].every(f => f.complete)) return; }
 }
 /** Pasa por cada pizarra elegida y al final deja abierta la que estaba, con su historial. */
@@ -1290,13 +1290,13 @@ async function recoger(ids, hacer, paso) {
   try {
     for (const [i, id] of ids.entries()) {
       paso(i);
-      if (id !== doc.id) { if (doc.id === a.doc.id) { if (!await guardar()) throw Error('No se pudo guardar la pizarra abierta'); a.doc = doc; } estrenar({ ...await pedir('/api/pizarra/' + id), id }); }
+      if (id !== doc.id) { if (doc.id === a.doc.id) { if (!await guardar()) throw Error(tr`No se pudo guardar la pizarra abierta`); a.doc = doc; } estrenar({ ...await pedir('/api/pizarra/' + id), id }); }
       for (let p = 0; p < numPaginas(); p++) { irPagina(p); if (!doc.objetos.length) continue; await lista(); r.push(await hacer(r.length)); }
       // Leerla no es cambiarla: las demás pizarras no se vuelven a guardar.
       if (id === a.doc.id) irPagina(p0); else { clearTimeout(relojG); sucio = false; }
     }
   } finally { if (doc.id !== a.doc.id) { clearTimeout(relojG); sucio = false; estrenar(a.doc); ({ atras, adelante, cam } = a); botones(); } else irPagina(p0); pintar(); }
-  if (!r.length) throw Error('Las pizarras elegidas están vacías'); return r;
+  if (!r.length) throw Error(tr`Las pizarras elegidas están vacías`); return r;
 }
 /** Una página con la pizarra entera, sin pérdida: así el trazo queda nítido al ampliar. */
 async function pagina() {
@@ -1347,43 +1347,43 @@ const IAS = { claude: 'Claude', gemini: 'Gemini', chatgpt: 'ChatGPT' };
 if (!IAS[conf.ia]) conf.ia = conf.ia === true ? 'claude' : '';
 async function panelDocumento() {
   if (!await guardar()) return; let l; try { l = await pedir('/api/pizarras'); } catch (e) { return aviso(e.message); }
-  if (!l.length) return aviso('Todavía no hay pizarras guardadas'); l.sort((a, b) => a.id < b.id ? 1 : -1);
-  $('#docu')?.remove(); const d = document.createElement('dialog'); d.id = 'docu'; d.setAttribute('aria-label', 'Guardar en PDF, imagen o LaTeX'); d.setAttribute('closedby', 'none'); let ocupado = false;
-  d.innerHTML = `<div class="fila"><h2 class="ex">Guardar en PDF, imagen o LaTeX</h2><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div><label>Título<input type="text" class="titulo" maxlength="80" placeholder="Temas para el segundo parcial"></label><div class="lista" role="group" aria-label="Pizarras que se incluyen"></div><div class="ia"></div><p class="pista" role="status"></p><div class="fila hacer"></div>`;
+  if (!l.length) return aviso(tr`Todavía no hay pizarras guardadas`); l.sort((a, b) => a.id < b.id ? 1 : -1);
+  $('#docu')?.remove(); const d = document.createElement('dialog'); d.id = 'docu'; d.setAttribute('aria-label', tr`Guardar en PDF, imagen o LaTeX`); d.setAttribute('closedby', 'none'); let ocupado = false;
+  d.innerHTML = `<div class="fila"><h2 class="ex">${tr`Guardar en PDF, imagen o LaTeX`}</h2><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><label>${tr`Título`}<input type="text" class="titulo" maxlength="80" placeholder="${tr`Temas para el segundo parcial`}"></label><div class="lista" role="group" aria-label="${tr`Pizarras que se incluyen`}"></div><div class="ia"></div><p class="pista" role="status"></p><div class="fila hacer"></div>`;
   const $d = s => d.querySelector(s), di = t => $d('.pista').textContent = t;
   for (const q of l) {
     const f = document.createElement('label'), c = document.createElement('input'), m = document.createElement(q.mini?.startsWith('data:image/') ? 'img' : 'i'), s = document.createElement('span'), e = document.createElement('small'); f.className = 'pz'; c.type = 'checkbox'; c.value = q.id; c.checked = q.id === doc.id; if (q.mini && m.tagName === 'IMG') { m.src = q.mini; m.alt = ''; }
-    s.textContent = q.nombre; e.textContent = [q.carpeta, new Date(q.fecha).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' }), q.paginas > 1 && q.paginas + ' páginas'].filter(Boolean).join(' · '); s.append(e); f.append(c, m, s); $d('.lista').append(f);
+    s.textContent = q.nombre; e.textContent = [q.carpeta, new Date(q.fecha).toLocaleString(IDIOMA, { dateStyle: 'medium', timeStyle: 'short' }), q.paginas > 1 && tr`${q.paginas} páginas`].filter(Boolean).join(' · '); s.append(e); f.append(c, m, s); $d('.lista').append(f);
   }
   const cierra = () => { if (!ocupado) d.close(); }; $d('.cerrar').onclick = cierra; d.onkeydown = e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); cierra(); } }; d.oncancel = e => { if (ocupado) e.preventDefault(); };
-  const botonesD = () => { const h = $d('.hacer'); h.innerHTML = ''; for (const [t, que] of [['PDF tal como está escrito', 'pdf'], ['Imágenes', 'imagenes'], ['Documento LaTeX', 'latex']]) boton(h, t, () => crear(que)).className = que === 'latex' ? 'pri' : 'sec'; };
+  const botonesD = () => { const h = $d('.hacer'); h.innerHTML = ''; for (const [t, que] of [[tr`PDF tal como está escrito`, 'pdf'], [tr`Imágenes`, 'imagenes'], [tr`Documento LaTeX`, 'latex']]) boton(h, t, () => crear(que)).className = que === 'latex' ? 'pri' : 'sec'; };
   // Qué IA ordena el LaTeX por temas; cada una con su programa oficial y la cuenta del usuario.
   let elegida = '', conectadas = {};
   async function ia() {
-    const p = $d('.ia'); p.textContent = 'Buscando la IA…'; try { conectadas = await pedir('/api/ia'); } catch { conectadas = {}; }
-    const g = document.createElement('div'), e = document.createElement('div'); g.className = 'fila cual'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'IA que ordena el LaTeX por temas');
+    const p = $d('.ia'); p.textContent = tr`Buscando la IA…`; try { conectadas = await pedir('/api/ia'); } catch { conectadas = {}; }
+    const g = document.createElement('div'), e = document.createElement('div'); g.className = 'fila cual'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', tr`IA que ordena el LaTeX por temas`);
     const pinta = () => {
-      g.innerHTML = ''; e.innerHTML = ''; for (const [k, n] of [['', 'Sin IA'], ...Object.entries(IAS)]) boton(g, n, () => { conf.ia = k; guardaConf(); pinta(); }, { pulsado: conf.ia === k });
-      const n = IAS[conf.ia], r = conectadas[conf.ia]; elegida = r?.sesion ? conf.ia : ''; if (!n) return e.append('El LaTeX sale pizarra por pizarra, sin enviar nada fuera de este equipo.');
-      if (elegida) return e.append(`Conectado. ${n} recibe las pizarras elegidas, junta los temas y gasta de tu plan.`);
-      e.append(r?.hay ? `Entra una vez en tu cuenta de ${n}. ` : `Falta el programa oficial de ${n}${conf.ia === 'gemini' ? ' (Antigravity, de Google)' : conf.ia === 'chatgpt' ? ' (Codex, de OpenAI)' : ' (Claude Code, de Anthropic)'}. Se instala y luego entras en tu cuenta. `);
-      boton(e, `${r?.hay ? 'Conectar' : 'Instalar y conectar'} con ${n}`, () => conecta(conf.ia)).className = 'sec';
+      g.innerHTML = ''; e.innerHTML = ''; for (const [k, n] of [['', tr`Sin IA`], ...Object.entries(IAS)]) boton(g, n, () => { conf.ia = k; guardaConf(); pinta(); }, { pulsado: conf.ia === k });
+      const n = IAS[conf.ia], r = conectadas[conf.ia]; elegida = r?.sesion ? conf.ia : ''; if (!n) return e.append(tr`El LaTeX sale pizarra por pizarra, sin enviar nada fuera de este equipo.`);
+      if (elegida) return e.append(tr`Conectado. ${n} recibe las pizarras elegidas, junta los temas y gasta de tu plan.`);
+      e.append(r?.hay ? tr`Entra una vez en tu cuenta de ${n}. ` : tr`Falta el programa oficial de ${n}${conf.ia === 'gemini' ? tr` (Antigravity, de Google)` : conf.ia === 'chatgpt' ? tr` (Codex, de OpenAI)` : tr` (Claude Code, de Anthropic)`}. Se instala y luego entras en tu cuenta. `);
+      boton(e, r?.hay ? tr`Conectar con ${n}` : tr`Instalar y conectar con ${n}`, () => conecta(conf.ia)).className = 'sec';
     };
     const conecta = async k => {
-      try { await pedir('/api/ia', { ia: k }); e.textContent = 'Sigue los pasos en la ventana que se abrió…'; for (let i = 0; i < 120 && d.open && conf.ia === k; i++) { await pausa(5000); conectadas = await pedir('/api/ia'); if (conectadas[k]?.sesion) break; } if (d.open && conf.ia === k) pinta(); } catch (x) { di(x.message); }
+      try { await pedir('/api/ia', { ia: k }); e.textContent = tr`Sigue los pasos en la ventana que se abrió…`; for (let i = 0; i < 120 && d.open && conf.ia === k; i++) { await pausa(5000); conectadas = await pedir('/api/ia'); if (conectadas[k]?.sesion) break; } if (d.open && conf.ia === k) pinta(); } catch (x) { di(x.message); }
     };
-    pinta(); p.replaceChildren('Ordenar el LaTeX por temas con:', g, e);
+    pinta(); p.replaceChildren(tr`Ordenar el LaTeX por temas con:`, g, e);
   }
   async function crear(que) {
     const latex = que === 'latex';
-    const ids = [...d.querySelectorAll('.lista input:checked')].map(c => c.value).sort(); if (!ids.length) return di('Marca al menos una pizarra.');
+    const ids = [...d.querySelectorAll('.lista input:checked')].map(c => c.value).sort(); if (!ids.length) return di(tr`Marca al menos una pizarra.`);
     const titulo = $d('.titulo').value.trim() || (ids.length === 1 ? l.find(q => q.id === ids[0]).nombre : 'Pizarras ' + fechaHora().slice(0, 10)), conIa = latex ? elegida : ''; ocupado = true; d.inert = true;
     try {
-      const paso = i => di(`Preparando la pizarra ${i + 1} de ${ids.length}…`), datos = latex ? { titulo, ia: conIa, pizarras: await recoger(ids, paraLatex, paso) } : que === 'pdf' ? { titulo, pdf: await aUrl(hacerPdf(await recoger(ids, pagina, paso))) } : { titulo, imagenes: await recoger(ids, () => claro(() => imagenDe(doc.objetos, 3000)).toDataURL('image/png'), paso) };
+      const paso = i => di(tr`Preparando la pizarra ${i + 1} de ${ids.length}…`), datos = latex ? { titulo, ia: conIa, pizarras: await recoger(ids, paraLatex, paso) } : que === 'pdf' ? { titulo, pdf: await aUrl(hacerPdf(await recoger(ids, pagina, paso))) } : { titulo, imagenes: await recoger(ids, () => claro(() => imagenDe(doc.objetos, 3000)).toDataURL('image/png'), paso) };
       // Desde aquí ya se puede seguir escribiendo mientras se termina.
-      ocupado = false; d.inert = false; $d('.hacer').innerHTML = ''; di(conIa ? IAS[conIa] + ' está ordenando el documento. Puede tardar unos minutos; puedes cerrar esto y seguir escribiendo.' : latex ? 'Creando el documento…' : 'Guardando…');
-      const r = await pedir('/api/documento', datos), h = $d('.hacer'); di(r.mensaje || `Guardado en documentos/${r.carpeta}. ${r.aviso || ''}`); if (r.mensaje) return;
-      const abre = que => pedir('/api/documento/abrir', { carpeta: r.carpeta, que }).catch(e => di(e.message)); boton(h, 'Abrir carpeta', () => abre('carpeta')).className = 'sec'; if (r.pdf) boton(h, 'Abrir PDF', () => abre('pdf')).className = 'pri';
+      ocupado = false; d.inert = false; $d('.hacer').innerHTML = ''; di(conIa ? tr`${IAS[conIa]} está ordenando el documento. Puede tardar unos minutos; puedes cerrar esto y seguir escribiendo.` : latex ? tr`Creando el documento…` : tr`Guardando…`);
+      const r = await pedir('/api/documento', datos), h = $d('.hacer'); di(r.mensaje || tr`Guardado en documentos/${r.carpeta}. ` + (r.aviso || '').split(/(?<=IA\.) /).map(deMotor).join(' ')); if (r.mensaje) return;
+      const abre = que => pedir('/api/documento/abrir', { carpeta: r.carpeta, que }).catch(e => di(e.message)); boton(h, tr`Abrir carpeta`, () => abre('carpeta')).className = 'sec'; if (r.pdf) boton(h, tr`Abrir PDF`, () => abre('pdf')).className = 'pri';
     } catch (e) { di(e.message); botonesD(); } finally { ocupado = false; d.inert = false; }
     if (!d.open && d.isConnected) d.showModal();
   }
@@ -1392,18 +1392,18 @@ async function panelDocumento() {
 
 // ---------------------------------------------------------------- Pizarras guardadas
 let relojG, sucio = false;
-function guardarLuego() { sucio = true; $('#estado').textContent = 'Guardando…'; clearTimeout(relojG); relojG = setTimeout(guardar, 900); }
+function guardarLuego() { sucio = true; $('#estado').textContent = tr`Guardando…`; clearTimeout(relojG); relojG = setTimeout(guardar, 900); }
 function datos(mini = true) { if (mini) hacerMini(); return { ...doc, fecha: Date.now(), mini: miniDe(0) }; }
 async function guardar() {
   clearTimeout(relojG); if (!sucio) return true; sucio = false;
-  try { await pedir('/api/pizarra/' + doc.id, datos()); if (!sucio) $('#estado').textContent = 'Guardado'; globalThis.alGuardar?.(); const m = $('#paginas [aria-current] i'); if (m) m.style.backgroundImage = miniDe(doc.pagina || 0) && `url(${miniDe(doc.pagina || 0)})`; $('#aviso').dataset.g && ($('#aviso').hidden = true, delete $('#aviso').dataset.g); return true; }
-  catch { sucio = true; $('#estado').textContent = 'Sin guardar'; aviso(WEB ? 'El navegador no deja guardar. No cierres esta pestaña: conserva tus cambios.' : 'No se puede guardar. Abre otra vez Local Math Board; esta ventana conserva tus cambios.', true); $('#aviso').dataset.g = 1; relojG = setTimeout(guardar, 5000); return false; }
+  try { await pedir('/api/pizarra/' + doc.id, datos()); if (!sucio) $('#estado').textContent = tr`Guardado`; globalThis.alGuardar?.(); const m = $('#paginas [aria-current] i'); if (m) m.style.backgroundImage = miniDe(doc.pagina || 0) && `url(${miniDe(doc.pagina || 0)})`; $('#aviso').dataset.g && ($('#aviso').hidden = true, delete $('#aviso').dataset.g); return true; }
+  catch { sucio = true; $('#estado').textContent = tr`Sin guardar`; aviso(WEB ? tr`El navegador no deja guardar. No cierres esta pestaña: conserva tus cambios.` : tr`No se puede guardar. Abre otra vez Local Math Board; esta ventana conserva tus cambios.`, true); $('#aviso').dataset.g = 1; relojG = setTimeout(guardar, 5000); return false; }
 }
 // El aviso de cierre de Edge solo admite 64 kB; si hay más sin guardar, se guarda y se pide confirmar el cierre.
 addEventListener('beforeunload', e => { if (sucio && JSON.stringify(datos(false)).length > 6e4) { guardar(); e.preventDefault(); } });
 addEventListener('pagehide', () => { if (sucio) WEB ? puente.rescate(doc.id, datos(false)) : navigator.sendBeacon('/api/pizarra/' + doc.id, JSON.stringify(datos(false))); });
 function estrenar(d) { doc = { correcciones: {}, objetos: [], carpeta: '', ...d }; if (doc.paginas) doc.pagina = lim(doc.pagina | 0, 0, doc.paginas.length - 1); doc.objetos = anclar(doc.objetos); vez++; atras = []; adelante = []; sel.clear(); hoja = { lineas: [], altura: 40 }; visto.clear(); cerrarFicha(); menuSel(); $('#nombre').value = doc.nombre; localStorage.ultima = doc.id; document.title = doc.nombre + ' · Local Math Board'; botones(); $('#estado').textContent = ''; tira(); verTodo(); calcularLuego(0); }
-async function abrirPizarra(id) { if (!await guardar()) return; try { estrenar({ ...await pedir('/api/pizarra/' + id), id }); $('#lateral').hidden = true; } catch (e) { aviso('No se pudo abrir: ' + e.message); } }
+async function abrirPizarra(id) { if (!await guardar()) return; try { estrenar({ ...await pedir('/api/pizarra/' + id), id }); $('#lateral').hidden = true; } catch (e) { aviso(tr`No se pudo abrir: ` + e.message); } }
 /** «2026-12-23-h14m55s33», el nombre de una pizarra hasta que se le ponga otro. */
 const fechaHora = (d = new Date(), n = v => String(v).padStart(2, '0')) => `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}-h${n(d.getHours())}m${n(d.getMinutes())}s${n(d.getSeconds())}`;
 async function nueva(carpeta = '', lado) { if (!await guardar()) return; estrenar({ id: nid(), nombre: fechaHora(), carpeta }); if (lado === 'local') globalThis.alNuevaLocal?.(doc.id); $('#lateral').hidden = true; }
@@ -1411,7 +1411,7 @@ async function nueva(carpeta = '', lado) { if (!await guardar()) return; estrena
 async function carpetasGuardadas() { try { return (await pedir('/api/pizarra/carpetas')).lista || []; } catch { return []; } }
 async function aCarpeta(ids, c) {
   for (const id of ids) {
-    if (id === doc.id) { doc.carpeta = c; sucio = true; if (!await guardar()) throw Error('no se pudo guardar la pizarra abierta'); }
+    if (id === doc.id) { doc.carpeta = c; sucio = true; if (!await guardar()) throw Error(tr`no se pudo guardar la pizarra abierta`); }
     else await pedir('/api/pizarra/' + id, { ...await pedir('/api/pizarra/' + id), carpeta: c });
   }
 }
@@ -1425,47 +1425,47 @@ async function lateral(donde = doc.carpeta || '', lado) {
     cs = cs.filter(c => l.some(q => q.carpeta === c) || !otras.some(q => q.carpeta === c));
   }
   lateral.otra = () => lateral(donde, lado);
-  cs = [...new Set([...cs, ...l.map(q => q.carpeta).filter(Boolean)])].sort((a, b) => a.localeCompare(b, 'es', { numeric: true })); if (!cs.includes(donde)) donde = '';
-  p.hidden = false; p.innerHTML = `<div class="fila"><h2>Mis pizarras</h2><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div><button class="pri nueva"></button><button class="sec docu">Guardar en PDF, imagen o LaTeX</button><input type="text" placeholder="Buscar en todas" aria-label="Buscar pizarras"><div class="lista"></div><button class="sec quitar">${WEB ? 'Eliminar esta pizarra' : 'Mover esta pizarra a la papelera'}</button>`;
+  cs = [...new Set([...cs, ...l.map(q => q.carpeta).filter(Boolean)])].sort((a, b) => a.localeCompare(b, IDIOMA, { numeric: true })); if (!cs.includes(donde)) donde = '';
+  p.hidden = false; p.innerHTML = `<div class="fila"><h2>${tr`Mis pizarras`}</h2><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><button class="pri nueva"></button><button class="sec docu">${tr`Guardar en PDF, imagen o LaTeX`}</button><input type="text" placeholder="${tr`Buscar en todas`}" aria-label="${tr`Buscar pizarras`}"><div class="lista"></div><button class="sec quitar">${WEB ? tr`Eliminar esta pizarra` : tr`Mover esta pizarra a la papelera`}</button>`;
   p.querySelector('.cerrar').onclick = () => p.hidden = true; p.querySelector('.docu').onclick = panelDocumento;
-  const n = p.querySelector('.nueva'); n.textContent = donde ? 'Nueva pizarra en esta carpeta' : 'Nueva pizarra'; n.onclick = () => nueva(donde, lado);
-  const hacer = async (f, ver = donde) => { try { await f(); } catch (e) { aviso('No se pudo completar: ' + e.message); } lateral(ver, lado); };
+  const n = p.querySelector('.nueva'); n.textContent = donde ? tr`Nueva pizarra en esta carpeta` : tr`Nueva pizarra`; n.onclick = () => nueva(donde, lado);
+  const hacer = async (f, ver = donde) => { try { await f(); } catch (e) { aviso(tr`No se pudo completar: ` + e.message); } lateral(ver, lado); };
   /** Pide un nombre libre; '' si se cancela o ya existe. */
-  const pideNombre = (t, v = '') => { const c = (prompt(t, v) || '').trim().slice(0, 40); if (!c || c === v) return ''; if (cs.some(x => x !== v && x.toLowerCase() === c.toLowerCase())) { aviso('Ya hay una carpeta con ese nombre'); return ''; } return c; };
-  const guardaCs = async lista => { await pedir('/api/pizarra/carpetas', { lista }); globalThis.alGuardar?.(); }, cuantas = k => k === 1 ? '1 pizarra' : `${k} pizarras`;
+  const pideNombre = (t, v = '') => { const c = (prompt(t, v) || '').trim().slice(0, 40); if (!c || c === v) return ''; if (cs.some(x => x !== v && x.toLowerCase() === c.toLowerCase())) { aviso(tr`Ya hay una carpeta con ese nombre`); return ''; } return c; };
+  const guardaCs = async lista => { await pedir('/api/pizarra/carpetas', { lista }); globalThis.alGuardar?.(); }, cuantas = k => k === 1 ? tr`1 pizarra` : tr`${k} pizarras`;
   const fila = (d, q, conCarpeta) => {
     const f = document.createElement('div'), b = document.createElement('button'), m = document.createElement(q.mini?.startsWith('data:image/') ? 'img' : 'i'), s = document.createElement('span'), e = document.createElement('small'); f.className = 'fz'; b.className = 'pz' + (q.id === doc.id ? ' activa' : ''); if (m.tagName === 'IMG') { m.src = q.mini; m.alt = ''; }
-    s.textContent = q.nombre; e.textContent = [conCarpeta && ladoDe && (ladoDe(q.id) === 'nube' ? 'En la nube' : 'Local'), conCarpeta && q.carpeta, new Date(q.fecha).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' }), q.paginas > 1 && q.paginas + ' páginas'].filter(Boolean).join(' · '); s.append(e); b.append(m, s); b.onclick = () => abrirPizarra(q.id); f.append(b);
-    boton(f, `Mover «${q.nombre}» a una carpeta`, () => {
-      const ya = f.querySelector('select'); if (ya) return ya.remove(); const k = document.createElement('select'), op = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; k.append(o); }; k.setAttribute('aria-label', 'Carpeta de ' + q.nombre);
-      op('', 'Sin carpeta'); for (const c of cs) op('=' + c, c); op('+', 'Nueva carpeta…'); k.value = q.carpeta ? '=' + q.carpeta : ''; f.append(k); k.focus();
-      k.onchange = () => { let c = k.value.slice(1); if (k.value === '+' && !(c = pideNombre('Nombre de la carpeta'))) return k.remove(); hacer(async () => { if (k.value === '+') await guardaCs([...cs, c]); await aCarpeta([q.id], c); }); };
-    }, { ico: 'carp' }); if (ladoDe?.(q.id) === 'local' && ladoDe.dentro) boton(f, `Pasar «${q.nombre}» a la nube`, () => hacer(() => pasarANube([q.id])), { ico: 'nube' }); d.append(f);
+    s.textContent = q.nombre; e.textContent = [conCarpeta && ladoDe && (ladoDe(q.id) === 'nube' ? tr`En la nube` : tr`Local`), conCarpeta && q.carpeta, new Date(q.fecha).toLocaleString(IDIOMA, { dateStyle: 'medium', timeStyle: 'short' }), q.paginas > 1 && tr`${q.paginas} páginas`].filter(Boolean).join(' · '); s.append(e); b.append(m, s); b.onclick = () => abrirPizarra(q.id); f.append(b);
+    boton(f, tr`Mover «${q.nombre}» a una carpeta`, () => {
+      const ya = f.querySelector('select'); if (ya) return ya.remove(); const k = document.createElement('select'), op = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; k.append(o); }; k.setAttribute('aria-label', tr`Carpeta de ${q.nombre}`);
+      op('', tr`Sin carpeta`); for (const c of cs) op('=' + c, c); op('+', tr`Nueva carpeta…`); k.value = q.carpeta ? '=' + q.carpeta : ''; f.append(k); k.focus();
+      k.onchange = () => { let c = k.value.slice(1); if (k.value === '+' && !(c = pideNombre(tr`Nombre de la carpeta`))) return k.remove(); hacer(async () => { if (k.value === '+') await guardaCs([...cs, c]); await aCarpeta([q.id], c); }); };
+    }, { ico: 'carp' }); if (ladoDe?.(q.id) === 'local' && ladoDe.dentro) boton(f, tr`Pasar «${q.nombre}» a la nube`, () => hacer(() => pasarANube([q.id])), { ico: 'nube' }); d.append(f);
   };
   const pinta = busca => {
     const d = p.querySelector('.lista'); d.innerHTML = ''; const titulo = t => { const f = document.createElement('div'), h = document.createElement('h3'); f.className = 'fila'; h.className = 'ex'; h.textContent = t; f.append(h); d.append(f); return f; };
-    if (busca) { const v = todas.filter(q => (q.nombre || '').toLowerCase().includes(busca.toLowerCase())); for (const q of v) fila(d, q, true); if (!v.length) d.textContent = 'Ninguna pizarra con ese nombre.'; return; }
+    if (busca) { const v = todas.filter(q => (q.nombre || '').toLowerCase().includes(busca.toLowerCase())); for (const q of v) fila(d, q, true); if (!v.length) d.textContent = tr`Ninguna pizarra con ese nombre.`; return; }
     const aqui = l.filter(q => (q.carpeta || '') === donde);
     if (ladoDe) {
-      const g = document.createElement('div'); g.className = 'lados'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Dónde están las pizarras'); d.append(g);
-      for (const [v, t] of [['local', 'Local'], ['nube', 'En la nube']]) boton(g, `${t} (${todas.filter(q => ladoDe(q.id) === v).length})`, () => lateral('', v), { pulsado: v === lado });
-      const e = document.createElement('p'); e.className = 'pista'; e.textContent = lado === 'nube' ? 'Se sincronizan en todos tus equipos. Aquí queda una copia para trabajar sin internet.' : `Solo están en este ${WEB ? 'navegador' : 'equipo'}.${ladoDe.dentro ? '' : ' Entra con Google para poder pasarlas a la nube.'}`; d.append(e);
-      if (lado === 'local' && ladoDe.dentro && l.length) boton(d, 'Fusionar con la nube', () => { if (confirm(`¿Pasar a la nube ${l.length === 1 ? 'tu pizarra local' : `tus ${l.length} pizarras locales`}? Se juntan con las que ya tienes allí y no se borra ninguna.`)) hacer(() => pasarANube(l.map(q => q.id))); }).className = 'sec';
+      const g = document.createElement('div'); g.className = 'lados'; g.setAttribute('role', 'group'); g.setAttribute('aria-label', tr`Dónde están las pizarras`); d.append(g);
+      for (const [v, t] of [['local', tr`Local`], ['nube', tr`En la nube`]]) boton(g, `${t} (${todas.filter(q => ladoDe(q.id) === v).length})`, () => lateral('', v), { pulsado: v === lado });
+      const e = document.createElement('p'); e.className = 'pista'; e.textContent = lado === 'nube' ? tr`Se sincronizan en todos tus equipos. Aquí queda una copia para trabajar sin internet.` : (WEB ? tr`Solo están en este navegador.` : tr`Solo están en este equipo.`) + (ladoDe.dentro ? '' : tr` Entra con Google para poder pasarlas a la nube.`); d.append(e);
+      if (lado === 'local' && ladoDe.dentro && l.length) boton(d, tr`Fusionar con la nube`, () => { if (confirm(l.length === 1 ? tr`¿Pasar a la nube tu pizarra local? Se juntan con las que ya tienes allí y no se borra ninguna.` : tr`¿Pasar a la nube tus ${l.length} pizarras locales? Se juntan con las que ya tienes allí y no se borra ninguna.`)) hacer(() => pasarANube(l.map(q => q.id))); }).className = 'sec';
     }
     if (donde) {
-      const f = document.createElement('div'), t = document.createElement('b'); f.className = 'fila'; d.append(f); boton(f, 'Volver a todas las carpetas', () => lateral('', lado), { ico: 'izq' }); t.className = 'ex'; t.textContent = donde; f.append(t);
-      boton(f, 'Cambiar el nombre de la carpeta', () => { const c = pideNombre('Nombre de la carpeta', donde); if (c) hacer(async () => { await guardaCs([...cs, c]); await aCarpeta(aqui.map(q => q.id), c); await guardaCs([...cs.filter(x => x !== donde), c]); }, c); }, { ico: 'lapiz' });
-      boton(f, 'Quitar la carpeta', () => { if (!aqui.length || confirm(`¿Quitar la carpeta «${donde}»? No se borra nada: lo que hay dentro (${cuantas(aqui.length)}) queda en «Sin carpeta».`)) hacer(async () => { await aCarpeta(aqui.map(q => q.id), ''); await guardaCs(cs.filter(x => x !== donde)); }, ''); }, { ico: 'bas' });
+      const f = document.createElement('div'), t = document.createElement('b'); f.className = 'fila'; d.append(f); boton(f, tr`Volver a todas las carpetas`, () => lateral('', lado), { ico: 'izq' }); t.className = 'ex'; t.textContent = donde; f.append(t);
+      boton(f, tr`Cambiar el nombre de la carpeta`, () => { const c = pideNombre(tr`Nombre de la carpeta`, donde); if (c) hacer(async () => { await guardaCs([...cs, c]); await aCarpeta(aqui.map(q => q.id), c); await guardaCs([...cs.filter(x => x !== donde), c]); }, c); }, { ico: 'lapiz' });
+      boton(f, tr`Quitar la carpeta`, () => { if (!aqui.length || confirm(tr`¿Quitar la carpeta «${donde}»? No se borra nada: lo que hay dentro (${cuantas(aqui.length)}) queda en «Sin carpeta».`)) hacer(async () => { await aCarpeta(aqui.map(q => q.id), ''); await guardaCs(cs.filter(x => x !== donde)); }, ''); }, { ico: 'bas' });
     } else {
-      boton(titulo('Carpetas'), 'Nueva carpeta', () => { const c = pideNombre('Nombre de la carpeta'); if (c) hacer(() => guardaCs([...cs, c]), c); }).className = 'sec';
+      boton(titulo(tr`Carpetas`), tr`Nueva carpeta`, () => { const c = pideNombre(tr`Nombre de la carpeta`); if (c) hacer(() => guardaCs([...cs, c]), c); }).className = 'sec';
       for (const c of cs) { const b = document.createElement('button'), i = document.createElement('i'), s = document.createElement('span'), e = document.createElement('small'); b.className = 'pz carp'; i.innerHTML = ico('carp'); s.textContent = c; e.textContent = cuantas(l.filter(q => q.carpeta === c).length); s.append(e); b.append(i, s); b.onclick = () => lateral(c, lado); d.append(b); }
-      if (cs.length) titulo('Sin carpeta');
+      if (cs.length) titulo(tr`Sin carpeta`);
     }
     for (const q of aqui) fila(d, q);
-    if (!aqui.length) { const v = document.createElement('p'); v.className = 'pista'; v.textContent = donde ? 'Esta carpeta está vacía.' : cs.length ? 'Todas tus pizarras están en carpetas.' : lado === 'nube' ? 'Todavía no hay pizarras en la nube.' : lado ? 'No hay pizarras locales.' : 'Todavía no hay pizarras guardadas.'; d.append(v); }
+    if (!aqui.length) { const v = document.createElement('p'); v.className = 'pista'; v.textContent = donde ? tr`Esta carpeta está vacía.` : cs.length ? tr`Todas tus pizarras están en carpetas.` : lado === 'nube' ? tr`Todavía no hay pizarras en la nube.` : lado ? tr`No hay pizarras locales.` : tr`Todavía no hay pizarras guardadas.`; d.append(v); }
   };
   globalThis.panelCuenta?.(p); pinta(''); p.querySelector('input').oninput = e => pinta(e.target.value.trim());
-  p.querySelector('.quitar').onclick = async () => { if (!confirm(`¿${WEB ? 'Eliminar' : 'Mover'} «${doc.nombre}»${WEB ? '' : ' a la papelera'}${numPaginas() > 1 ? `, con sus ${numPaginas()} páginas` : ''}? ${WEB ? 'No se puede recuperar.' : 'Quedará en la carpeta notas/papelera.'}${ladoDe?.(doc.id) === 'nube' ? ' También se quitará de la nube y de tus otros equipos.' : ''}`)) return; try { sucio = true; if (!await guardar()) return; await pedir('/api/pizarra/' + doc.id, undefined, 'DELETE'); globalThis.alBorrar?.(doc.id); sucio = false; const r = [...l, ...todas].find(q => q.id !== doc.id); r ? await abrirPizarra(r.id) : await nueva(); } catch (e) { aviso('No se pudo mover: ' + e.message); } };
+  p.querySelector('.quitar').onclick = async () => { const con = numPaginas() > 1 ? tr`, con sus ${numPaginas()} páginas` : ''; if (!confirm((WEB ? tr`¿Eliminar «${doc.nombre}»${con}? No se puede recuperar.` : tr`¿Mover «${doc.nombre}» a la papelera${con}? Quedará en la carpeta notas/papelera.`) + (ladoDe?.(doc.id) === 'nube' ? tr` También se quitará de la nube y de tus otros equipos.` : ''))) return; try { sucio = true; if (!await guardar()) return; await pedir('/api/pizarra/' + doc.id, undefined, 'DELETE'); globalThis.alBorrar?.(doc.id); sucio = false; const r = [...l, ...todas].find(q => q.id !== doc.id); r ? await abrirPizarra(r.id) : await nueva(); } catch (e) { aviso(tr`No se pudo mover: ` + e.message); } };
 }
 
 // ---------------------------------------------------------------- Páginas
@@ -1492,10 +1492,10 @@ function irPagina(i) { if (i < 0 || i >= numPaginas() || i === (doc.pagina || 0)
 function nuevaPagina(copia) { dejarPagina(); const s = doc.paginas[doc.pagina]; doc.paginas.splice(doc.pagina + 1, 0, copia ? { ...s, correcciones: { ...s.correcciones } } : {}); tomarPagina(doc.pagina + 1); guardarLuego(); }
 function moverPagina(d) { const i = doc.pagina || 0, j = i + d; if (j < 0 || j >= numPaginas()) return; dejarPagina(); const [s] = doc.paginas.splice(i, 1); doc.paginas.splice(j, 0, s); tomarPagina(j); guardarLuego(); }
 async function quitarPagina() {
-  if (numPaginas() < 2) return; const s = doc.paginas[doc.pagina], id = nid(), nombre = `${doc.nombre} · página ${doc.pagina + 1}`;
+  if (numPaginas() < 2) return; const s = doc.paginas[doc.pagina], id = nid(), nombre = tr`${doc.nombre} · página ${doc.pagina + 1}`;
   if (doc.objetos.length) {
-    if (!confirm(`¿Eliminar la página ${doc.pagina + 1}? Quedará una copia en la carpeta notas/papelera.`)) return;
-    try { hacerMini(); await pedir('/api/pizarra/' + id, { id, nombre, carpeta: '', objetos: doc.objetos, correcciones: doc.correcciones, aceptadas: doc.aceptadas, formas: doc.formas, fecha: Date.now(), mini: s.mini }); await pedir('/api/pizarra/' + id, undefined, 'DELETE'); } catch (e) { return aviso('No se pudo eliminar la página: ' + e.message); }
+    if (!confirm(tr`¿Eliminar la página ${doc.pagina + 1}? Quedará una copia en la carpeta notas/papelera.`)) return;
+    try { hacerMini(); await pedir('/api/pizarra/' + id, { id, nombre, carpeta: '', objetos: doc.objetos, correcciones: doc.correcciones, aceptadas: doc.aceptadas, formas: doc.formas, fecha: Date.now(), mini: s.mini }); await pedir('/api/pizarra/' + id, undefined, 'DELETE'); } catch (e) { return aviso(tr`No se pudo eliminar la página: ` + e.message); }
   }
   const i = doc.pagina; if (doc.paginas?.[i] !== s || doc.paginas.length < 2) return; doc.paginas.splice(i, 1); tomarPagina(Math.min(i, doc.paginas.length - 1)); guardarLuego();
 }
@@ -1505,42 +1505,45 @@ function tira() {
   const n = numPaginas(), a = doc.pagina || 0, p = $('#paginas'); $('#b-pag').textContent = `${a + 1} / ${n}`; $('#b-pag').setAttribute('aria-expanded', !!conf.paginas); $('#b-ant').disabled = !a; $('#b-sig').disabled = a === n - 1;
   p.hidden = !conf.paginas; if (p.hidden) return; const y = p.scrollTop; p.innerHTML = '';
   for (let i = 0; i < n; i++) {
-    const b = document.createElement('button'), m = document.createElement('i'); b.className = 'pag'; m.style.backgroundImage = /^data:image\/[\w+;=,/]+$/.test(miniDe(i)) ? `url(${miniDe(i)})` : ''; b.setAttribute('aria-label', `Página ${i + 1}`); if (i === a) b.setAttribute('aria-current', 'page'); b.append(m, i + 1); b.onclick = () => pasar(() => irPagina(i)); p.append(b);
-    if (i === a) { const f = document.createElement('div'); f.className = 'fila'; p.append(f); boton(f, 'Subir la página', () => moverPagina(-1), { ico: 'sub' }).disabled = !i; boton(f, 'Bajar la página', () => moverPagina(1), { ico: 'baj' }).disabled = i === n - 1; boton(f, 'Duplicar la página', () => nuevaPagina(true), { ico: 'dup' }); boton(f, 'Eliminar la página', quitarPagina, { ico: 'bas' }).disabled = n < 2; }
+    const b = document.createElement('button'), m = document.createElement('i'); b.className = 'pag'; m.style.backgroundImage = /^data:image\/[\w+;=,/]+$/.test(miniDe(i)) ? `url(${miniDe(i)})` : ''; b.setAttribute('aria-label', tr`Página ${i + 1}`); if (i === a) b.setAttribute('aria-current', 'page'); b.append(m, i + 1); b.onclick = () => pasar(() => irPagina(i)); p.append(b);
+    if (i === a) { const f = document.createElement('div'); f.className = 'fila'; p.append(f); boton(f, tr`Subir la página`, () => moverPagina(-1), { ico: 'sub' }).disabled = !i; boton(f, tr`Bajar la página`, () => moverPagina(1), { ico: 'baj' }).disabled = i === n - 1; boton(f, tr`Duplicar la página`, () => nuevaPagina(true), { ico: 'dup' }); boton(f, tr`Eliminar la página`, quitarPagina, { ico: 'bas' }).disabled = n < 2; }
   }
-  boton(p, 'Añadir página', () => nuevaPagina()).className = 'sec'; p.scrollTop = y; p.querySelector('[aria-current]').scrollIntoView({ block: 'nearest' });
+  boton(p, tr`Añadir página`, () => nuevaPagina()).className = 'sec'; p.scrollTop = y; p.querySelector('[aria-current]').scrollIntoView({ block: 'nearest' });
 }
 
 // ---------------------------------------------------------------- Ajustes
 function tema() { document.documentElement.classList.toggle('oscuro', conf.oscuro); pintar(); }
 function panelAjustes() {
-  const p = $('#ajustes'); p.hidden = false; p.innerHTML = `<div class="fila"><h2>Ajustes</h2><button class="ic cerrar" aria-label="Cerrar">${ico('x')}</button></div>
-  <label>Resultados<select data-k="resultados"><option value="insertar">Escribirlos solos</option><option value="sugerir">Sugerirlos con un botón</option></select></label>
-  <label>Forma de los resultados<select data-k="forma"><option value="auto">Automática</option><option value="exacta">Fracción y π</option><option value="decimal">Decimal</option></select></label>
-  <label>Ángulos<select data-k="grados"><option value="false">Radianes</option><option value="true">Grados</option></select></label>
-  <label>Letra de los resultados<select data-k="miLetra"><option value="true">La mía</option><option value="false">Letra manuscrita</option></select></label>
-  <label>Tema<select data-k="oscuro"><option value="true">Oscuro</option><option value="false">Claro</option></select></label>
-  <label>Barra de herramientas<select data-k="arriba"><option value="false">Flotante</option><option value="true">Arriba, junto al nombre</option></select></label>
-  <label>Papel<select data-k="fondo"><option value="puntos">Puntos</option><option value="cuadros">Cuadrícula</option><option value="renglones">Renglones</option><option value="liso">Liso</option></select></label>
-  <h3>Trazos</h3><label>Tipo de trazo<select data-k="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-  ${[['lapiz', 'Tres grosores para escribir'], ['marca', 'Tres grosores del resaltador']].map(([k, t]) => `<label>${t}<span class="tres" data-g="${k}">${['Pequeño', 'Mediano', 'Grande'].map(n => `<input type="number" min="0.5" max="120" step="0.5" aria-label="${n}" title="${n}">`).join('')}</span></label>`).join('')}
-  <h3>Atajos</h3><details class="atajos"><summary>Combinaciones de teclas</summary><div></div></details>
-  <button class="sec olvidar">Olvidar mi letra</button><h3>Monedas</h3><div class="mon"></div><button class="sec tasas">Actualizar tipos de cambio</button><h3>Exportar</h3><div class="fila"><button class="sec docu">PDF o LaTeX</button><button class="sec png" title="Solo la página abierta">Imagen PNG</button><button class="sec pdf" title="Solo la página abierta">Imprimir</button></div>`;
+  const p = $('#ajustes'); p.hidden = false; p.innerHTML = `<div class="fila"><h2>${tr`Ajustes`}</h2><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div>
+  <label>${tr`Idioma`}<select class="idioma">${Object.entries(IDIOMAS).map(([k, t]) => `<option value="${k}" lang="${k}">${t}</option>`).join('')}</select></label>
+  <label>${tr`Resultados`}<select data-k="resultados"><option value="insertar">${tr`Escribirlos solos`}</option><option value="sugerir">${tr`Sugerirlos con un botón`}</option></select></label>
+  <label>${tr`Forma de los resultados`}<select data-k="forma"><option value="auto">${tr`Automática`}</option><option value="exacta">${tr`Fracción y π`}</option><option value="decimal">${tr`Decimal`}</option></select></label>
+  <label>${tr`Ángulos`}<select data-k="grados"><option value="false">${tr`Radianes`}</option><option value="true">${tr`Grados`}</option></select></label>
+  <label>${tr`Letra de los resultados`}<select data-k="miLetra"><option value="true">${tr`La mía`}</option><option value="false">${tr`Letra manuscrita`}</option></select></label>
+  <label>${tr`Tema`}<select data-k="oscuro"><option value="true">${tr`Oscuro`}</option><option value="false">${tr`Claro`}</option></select></label>
+  <label>${tr`Barra de herramientas`}<select data-k="arriba"><option value="false">${tr`Flotante`}</option><option value="true">${tr`Arriba, junto al nombre`}</option></select></label>
+  <label>${tr`Papel`}<select data-k="fondo"><option value="puntos">${tr`Puntos`}</option><option value="cuadros">${tr`Cuadrícula`}</option><option value="renglones">${tr`Renglones`}</option><option value="liso">${tr`Liso`}</option></select></label>
+  <h3>${tr`Trazos`}</h3><label>${tr`Tipo de trazo`}<select data-k="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+  ${[['lapiz', tr`Tres grosores para escribir`], ['marca', tr`Tres grosores del resaltador`]].map(([k, t]) => `<label>${t}<span class="tres" data-g="${k}">${[tr`Pequeño`, tr`Mediano`, tr`Grande`].map(n => `<input type="number" min="0.5" max="120" step="0.5" aria-label="${n}" title="${n}">`).join('')}</span></label>`).join('')}
+  <h3>${tr`Atajos`}</h3><details class="atajos"><summary>${tr`Combinaciones de teclas`}</summary><div></div></details>
+  <button class="sec olvidar">${tr`Olvidar mi letra`}</button><h3>${tr`Monedas`}</h3><div class="mon"></div><button class="sec tasas">${tr`Actualizar tipos de cambio`}</button><h3>${tr`Exportar`}</h3><div class="fila"><button class="sec docu">${tr`PDF o LaTeX`}</button><button class="sec png" title="${tr`Solo la página abierta`}">${tr`Imagen PNG`}</button><button class="sec pdf" title="${tr`Solo la página abierta`}">${tr`Imprimir`}</button></div>`;
   p.querySelector('.cerrar').onclick = () => p.hidden = true; listaAtajos(p.querySelector('.atajos div'));
-  for (const s of p.querySelectorAll('select')) { s.value = String(conf[s.dataset.k]); s.onchange = () => { conf[s.dataset.k] = s.value === 'true' ? true : s.value === 'false' ? false : s.value; guardaConf(); tema(); paleta(); if (!$('#opciones').hidden) opciones(); calcularLuego(0); }; }
+  for (const s of p.querySelectorAll('select[data-k]')) { s.value = String(conf[s.dataset.k]); s.onchange = () => { conf[s.dataset.k] = s.value === 'true' ? true : s.value === 'false' ? false : s.value; guardaConf(); tema(); paleta(); if (!$('#opciones').hidden) opciones(); calcularLuego(0); }; }
+  // Los textos se ponen al cargar la página: cambiar de idioma la abre otra vez, sin el idioma que trajera el enlace.
+  const i = p.querySelector('.idioma'); i.value = IDIOMA; i.onchange = async () => { if (!await guardar()) return i.value = IDIOMA; conf.idioma = i.value; guardaConf(); location.href = location.pathname; };
   for (const d of p.querySelectorAll('.tres')) {
     const k = d.dataset.g, is = [...d.children], pon = () => is.forEach((q, i) => q.value = conf.grosores[k][i]); pon();
     // Siempre quedan ordenados de menor a mayor.
     is.forEach(q => q.onchange = () => { const v = is.map((q, i) => Number.isFinite(q.valueAsNumber) ? lim(q.valueAsNumber, .5, 120) : conf.grosores[k][i]).sort((a, b) => a - b); conf.grosores = { ...conf.grosores, [k]: v }; guardaConf(); pon(); if (!$('#opciones').hidden) opciones(); });
   }
-  p.querySelector('.olvidar').onclick = () => { glifos = {}; aprender.v.clear(); delete localStorage.glifos; aviso('Letra olvidada'); pintar(); };
-  const m = p.querySelector('.mon'), t = () => m.textContent = conf.fechaMonedas ? `Tipos del ${conf.fechaMonedas}. Ejemplo: 20 USD en EUR =` : 'Necesita internet una vez. Solo se piden los tipos; no se envía nada de tus notas.'; t();
-  p.querySelector('.tasas').onclick = async () => { try { const r = await fetch('https://open.er-api.com/v6/latest/USD', { referrerPolicy: 'no-referrer' }), j = await r.json(); if (j.result !== 'success') throw 0; conf.monedas = j.rates; conf.fechaMonedas = new Date(j.time_last_update_unix * 1e3).toLocaleDateString('es'); guardaConf(); t(); calcularLuego(0); } catch { aviso('No se pudieron descargar los tipos de cambio'); } };
+  p.querySelector('.olvidar').onclick = () => { glifos = {}; aprender.v.clear(); delete localStorage.glifos; aviso(tr`Letra olvidada`); pintar(); };
+  const m = p.querySelector('.mon'), t = () => m.textContent = conf.fechaMonedas ? tr`Tipos del ${conf.fechaMonedas}. Ejemplo: 20 USD en EUR =` : tr`Necesita internet una vez. Solo se piden los tipos; no se envía nada de tus notas.`; t();
+  p.querySelector('.tasas').onclick = async () => { try { const r = await fetch('https://open.er-api.com/v6/latest/USD', { referrerPolicy: 'no-referrer' }), j = await r.json(); if (j.result !== 'success') throw 0; conf.monedas = j.rates; conf.fechaMonedas = new Date(j.time_last_update_unix * 1e3).toLocaleDateString(IDIOMA); guardaConf(); t(); calcularLuego(0); } catch { aviso(tr`No se pudieron descargar los tipos de cambio`); } };
   p.querySelector('.docu').onclick = panelDocumento; p.querySelector('.png').onclick = () => exportar('png'); p.querySelector('.pdf').onclick = () => exportar('pdf');
 }
 
 // ---------------------------------------------------------------- Paleta
-const UTILES = [['resolver', 'auto', 'Resolver'], 0, ['sel', 'sel', 'Seleccionar'], ['mano', 'mano', 'Mover la vista'], 0, ['lapiz', 'lapiz', 'Lápiz'], ['marca', 'marca', 'Resaltador'], ['goma', 'goma', 'Goma'], ['laser', 'laser', 'Puntero láser'], 0, ['texto', 'texto', 'Texto y operaciones'], ['nota', 'nota', 'Nota adhesiva'], ['figura', 'fig', 'Figuras'], ['flecha', 'flecha', 'Flecha'], ['foto', 'foto', 'Imagen o PDF'], ['estad', 'estad', 'Estadística'], ['mas', 'mas', 'Más herramientas']];
+const UTILES = [['resolver', 'auto', tr`Resolver`], 0, ['sel', 'sel', tr`Seleccionar`], ['mano', 'mano', tr`Mover la vista`], 0, ['lapiz', 'lapiz', tr`Lápiz`], ['marca', 'marca', tr`Resaltador`], ['goma', 'goma', tr`Goma`], ['laser', 'laser', tr`Puntero láser`], 0, ['texto', 'texto', tr`Texto y operaciones`], ['nota', 'nota', tr`Nota adhesiva`], ['figura', 'fig', tr`Figuras`], ['flecha', 'flecha', tr`Flecha`], ['foto', 'foto', tr`Imagen o PDF`], ['estad', 'estad', tr`Estadística`], ['mas', 'mas', tr`Más herramientas`]];
 /** Pone la barra en la cabecera (`conf.arriba`) o flotando en `conf.barra`, y sus opciones al lado. `x` e `y` van de 0 a 1 en el hueco libre, para que valgan con cualquier tamaño de ventana. */
 function colocarBarra() {
   const p = $('#paleta'), o = $('#opciones'), c = $('header'), arriba = !!conf.arriba, { x, y, v } = arriba ? { x: .5, y: 0, v: false } : { ...BARRA, ...conf.barra };
@@ -1556,7 +1559,7 @@ const BARRA = { x: .5, y: 1, v: false };
 /** Lo que puede recorrer la barra: debajo de la cabecera y sin taparse con el PDF. */
 function huecoBarra() { const p = $('#paleta'); return { ancho: Math.max(0, innerWidth - $('#visor').offsetWidth - p.offsetWidth - 24), alto: Math.max(0, innerHeight - p.offsetHeight - 70) }; }
 function agarre() {
-  const p = $('#paleta'), b = document.createElement('button'), t = 'Mover la barra (doble clic: volver a su sitio)'; b.className = 'asa'; b.innerHTML = ico('asa'); b.title = t; b.setAttribute('aria-label', t);
+  const p = $('#paleta'), b = document.createElement('button'), t = tr`Mover la barra (doble clic: volver a su sitio)`; b.className = 'asa'; b.innerHTML = ico('asa'); b.title = t; b.setAttribute('aria-label', t);
   b.onpointerdown = e => {
     if (e.button) return; b.setPointerCapture(e.pointerId); const r = p.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top;
     b.onpointermove = m => {
@@ -1574,11 +1577,11 @@ function agarre() {
   };
   return b;
 }
-function paleta() { for (const [b, id, t] of [['#b-deshacer', 'deshacer', 'Deshacer'], ['#b-rehacer', 'rehacer', 'Rehacer'], ['#b-menos', 'alejar', 'Alejar'], ['#b-mas', 'acercar', 'Acercar'], ['#b-zoom', 'todo', 'Ver todo']]) $(b).title = conAtajo(t, id); const p = $('#paleta'); p.innerHTML = ''; if (!conf.arriba) p.append(agarre()); for (const u of UTILES) { if (!u) { p.append(document.createElement('hr')); continue; } const b = document.createElement('button'); const no = u[0] === 'resolver' && !conf.resolver.todo, t = (n => ACCIONES[u[0]] ? conAtajo(n, u[0]) : n)(no ? 'Resolver, desactivado' : u[2]); b.innerHTML = ico(no ? 'autoNo' : u[1]); b.title = t; b.dataset.u = u[0]; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', util === u[0]); b.onclick = () => u[0] === 'foto' ? $('#archivo').click() : u[0] === 'mas' ? mas() : u[0] === 'estad' ? fichaEstad() : u[0] === 'resolver' ? ($('#opciones').hidden || $('#opciones').dataset.mas !== 'resolver' ? panelResolver() : $('#opciones').hidden = true) : util === u[0] && !$('#opciones').hidden ? $('#opciones').hidden = true : (elegir(u[0]), opciones()); p.append(b); } colocarBarra(); }
+function paleta() { for (const [b, id, t] of [['#b-deshacer', 'deshacer', tr`Deshacer`], ['#b-rehacer', 'rehacer', tr`Rehacer`], ['#b-menos', 'alejar', tr`Alejar`], ['#b-mas', 'acercar', tr`Acercar`], ['#b-zoom', 'todo', tr`Ver todo`]]) $(b).title = conAtajo(t, id); const p = $('#paleta'); p.innerHTML = ''; if (!conf.arriba) p.append(agarre()); for (const u of UTILES) { if (!u) { p.append(document.createElement('hr')); continue; } const b = document.createElement('button'); const no = u[0] === 'resolver' && !conf.resolver.todo, t = (n => ACCIONES[u[0]] ? conAtajo(n, u[0]) : n)(no ? tr`Resolver, desactivado` : u[2]); b.innerHTML = ico(no ? 'autoNo' : u[1]); b.title = t; b.dataset.u = u[0]; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', util === u[0]); b.onclick = () => u[0] === 'foto' ? $('#archivo').click() : u[0] === 'mas' ? mas() : u[0] === 'estad' ? fichaEstad() : u[0] === 'resolver' ? ($('#opciones').hidden || $('#opciones').dataset.mas !== 'resolver' ? panelResolver() : $('#opciones').hidden = true) : util === u[0] && !$('#opciones').hidden ? $('#opciones').hidden = true : (elegir(u[0]), opciones()); p.append(b); } colocarBarra(); }
 /** Qué se resuelve solo y qué no: para explicar un ejercicio sin que la respuesta estorbe. */
 function panelResolver() {
   const o = $('#opciones'), v = conf.resolver; o.innerHTML = ''; o.hidden = false; o.dataset.mas = 'resolver';
-  for (const [k, t] of [['todo', 'Resolver'], ['operaciones', 'Operaciones'], ['ecuaciones', 'Ecuaciones'], ['calculo', 'Integrales y derivadas'], ['graficas', 'Insertar gráfica']]) {
+  for (const [k, t] of [['todo', tr`Resolver`], ['operaciones', tr`Operaciones`], ['ecuaciones', tr`Ecuaciones`], ['calculo', tr`Integrales y derivadas`], ['graficas', tr`Insertar gráfica`]]) {
     const b = boton(o, (v[k] ? '✓ ' : '') + t, () => { conf.resolver = { ...v, [k]: !v[k] }; guardaConf(); cerrarFicha(); paleta(); panelResolver(); pintar(); }, { pulsado: v[k] && v.todo });
     b.disabled = k !== 'todo' && !v.todo; if (k === 'todo') o.append(document.createElement('hr'));
   }
@@ -1597,8 +1600,8 @@ function opciones() {
   if (util === 'marca') colores(o, MARCAS, conf.colorMarca, c => { conf.colorMarca = c; guardaConf(); opciones(); }); else colores(o, PLUMAS, color, c => { color = c; opciones(); });
   if (util === 'lapiz' || util === 'marca') {
     const k = util, raya = () => o.append(document.createElement('hr')), elige = i => { conf.cual = { ...conf.cual, [k]: i }; guardaConf(); opciones(); }; raya();
-    conf.grosores[k].forEach((g, i) => { const b = boton(o, `${['Pequeño', 'Mediano', 'Grande'][i]} (${g})`, () => elige(i), { ico: 'g' + i, pulsado: conf.cual[k] === i }); b.classList.add('grosor'); });
-    const l = document.createElement('label'); l.className = 'libre'; l.title = 'Tu propio grosor'; if (conf.cual[k] === 3) l.classList.add('puesto'); l.innerHTML = `${ico('libre')}<input type="number" min="0.5" max="120" step="0.5" aria-label="Tu propio grosor">`;
+    conf.grosores[k].forEach((g, i) => { const b = boton(o, `${[tr`Pequeño`, tr`Mediano`, tr`Grande`][i]} (${g})`, () => elige(i), { ico: 'g' + i, pulsado: conf.cual[k] === i }); b.classList.add('grosor'); });
+    const l = document.createElement('label'); l.className = 'libre'; l.title = tr`Tu propio grosor`; if (conf.cual[k] === 3) l.classList.add('puesto'); l.innerHTML = `${ico('libre')}<input type="number" min="0.5" max="120" step="0.5" aria-label="${tr`Tu propio grosor`}">`;
     const n = l.querySelector('input'); const usar = () => { if (conf.cual[k] !== 3) { conf.cual = { ...conf.cual, [k]: 3 }; guardaConf(); for (const b of o.querySelectorAll('.grosor')) b.setAttribute('aria-pressed', false); l.classList.add('puesto'); } };
     n.value = conf.libre[k]; n.onfocus = usar; n.oninput = () => { usar(); if (n.valueAsNumber > 0) { conf.libre = { ...conf.libre, [k]: lim(n.valueAsNumber, .5, 120) }; guardaConf(); } }; n.onblur = () => n.value = conf.libre[k]; o.append(l);
     if (k === 'lapiz') { raya(); for (const [t, nom] of Object.entries(TIPOS)) boton(o, nom, () => { conf.tipo = t; guardaConf(); opciones(); }, { ico: 'x', pulsado: conf.tipo === t }).replaceChildren(muestraTrazo(t)); }
@@ -1608,31 +1611,31 @@ function opciones() {
 async function mas() {
   const o = $('#opciones'); if (!o.hidden && o.dataset.mas === '1') { o.hidden = true; delete o.dataset.mas; return; } o.innerHTML = ''; o.hidden = false; o.dataset.mas = 1; const [x, y] = aMundo(innerWidth / 2, innerHeight / 2);
   const pon = (q, ed) => { const n = { id: nid(), x: x - q.w / 2, y: y - q.h / 2, ...q }; anadir(n); o.hidden = true; elegir('sel'); sel = new Set([n.id]); menuSel(); if (ed) setTimeout(() => editar(n)); };
-  boton(o, 'Plano cartesiano', () => pon({ t: 'grafica', dim: 2, w: 420, h: 340, v: { x0: -10, x1: 10, y0: -8.1, y1: 8.1 }, a: -.7, b: .55, ecs: [] }) || fichaEjes(obj([...sel][0]))); boton(o, 'Mapa mental', () => pon({ t: 'nodo', w: 190, h: 64, texto: '', c: '#ff9f0a' }, 1));
-  boton(o, 'Tarjeta de dos caras', () => pon({ t: 'tarjeta', w: 220, h: 140, texto: '', dorso: '' }, 1)); boton(o, 'Dado', () => pon({ t: 'dado', w: 90, h: 90, v: 5 })); boton(o, 'Moneda', () => pon({ t: 'moneda', w: 100, h: 100, v: 1 }));
-  boton(o, 'Ruleta', () => pon({ t: 'ruleta', w: 300, h: 300, ang: 0, op: ['Uno', 'Dos', 'Tres', 'Cuatro'] })); boton(o, 'Temporizador', () => { o.hidden = true; const m = +(prompt('¿Cuántos minutos?', '5') || '').replace(',', '.'); if (m > 0) contar(m * 60); });
-  for (const [i, p] of (await plantillas()).entries()) { const b = boton(o, p.nombre, e => { if (e.shiftKey) { if (confirm(`¿Borrar la plantilla «${p.nombre}»?`)) plantillas().then(l => pedir('/api/pizarra/plantillas', { lista: l.filter((_, j) => j !== i) })).then(() => o.hidden = true, q => aviso(q.message)); } else { o.hidden = true; pegarObjetos(p.os, [x, y]); } }); b.classList.add('sec'); b.title = 'Plantilla. Mayús+clic para borrarla'; }
+  boton(o, tr`Plano cartesiano`, () => pon({ t: 'grafica', dim: 2, w: 420, h: 340, v: { x0: -10, x1: 10, y0: -8.1, y1: 8.1 }, a: -.7, b: .55, ecs: [] }) || fichaEjes(obj([...sel][0]))); boton(o, tr`Mapa mental`, () => pon({ t: 'nodo', w: 190, h: 64, texto: '', c: '#ff9f0a' }, 1));
+  boton(o, tr`Tarjeta de dos caras`, () => pon({ t: 'tarjeta', w: 220, h: 140, texto: '', dorso: '' }, 1)); boton(o, tr`Dado`, () => pon({ t: 'dado', w: 90, h: 90, v: 5 })); boton(o, tr`Moneda`, () => pon({ t: 'moneda', w: 100, h: 100, v: 1 }));
+  boton(o, tr`Ruleta`, () => pon({ t: 'ruleta', w: 300, h: 300, ang: 0, op: [tr`Uno`, tr`Dos`, tr`Tres`, tr`Cuatro`] })); boton(o, tr`Temporizador`, () => { o.hidden = true; const m = +(prompt(tr`¿Cuántos minutos?`, '5') || '').replace(',', '.'); if (m > 0) contar(m * 60); });
+  for (const [i, p] of (await plantillas()).entries()) { const b = boton(o, p.nombre, e => { if (e.shiftKey) { if (confirm(tr`¿Borrar la plantilla «${p.nombre}»?`)) plantillas().then(l => pedir('/api/pizarra/plantillas', { lista: l.filter((_, j) => j !== i) })).then(() => o.hidden = true, q => aviso(q.message)); } else { o.hidden = true; pegarObjetos(p.os, [x, y]); } }); b.classList.add('sec'); b.title = tr`Plantilla. Mayús+clic para borrarla`; }
 }
-function contar(s) { const r = $('#reloj'), fin = Date.now() + s * 1e3; r.hidden = false; clearInterval(contar.t); const f = () => { const q = Math.max(0, Math.ceil((fin - Date.now()) / 1e3)); r.innerHTML = ''; r.append(`${q / 60 | 0}:${String(q % 60).padStart(2, '0')}`); boton(r, 'Quitar', () => { clearInterval(contar.t); r.hidden = true; }, { ico: 'x' }); if (!q) { clearInterval(contar.t); aviso('Se acabó el tiempo'); } }; f(); contar.t = setInterval(f, 500); }
+function contar(s) { const r = $('#reloj'), fin = Date.now() + s * 1e3; r.hidden = false; clearInterval(contar.t); const f = () => { const q = Math.max(0, Math.ceil((fin - Date.now()) / 1e3)); r.innerHTML = ''; r.append(`${q / 60 | 0}:${String(q % 60).padStart(2, '0')}`); boton(r, tr`Quitar`, () => { clearInterval(contar.t); r.hidden = true; }, { ico: 'x' }); if (!q) { clearInterval(contar.t); aviso(tr`Se acabó el tiempo`); } }; f(); contar.t = setInterval(f, 500); }
 
 // ---------------------------------------------------------------- Atajos
 const grosorAtajo = i => { const k = util === 'marca' ? 'marca' : 'lapiz'; if (util !== k) elegir(k); conf.cual = { ...conf.cual, [k]: i }; guardaConf(); opciones(); };
 /** Cada acción con su nombre y su atajo de fábrica; `conf.atajos` guarda solo los cambiados ('' = sin atajo). */
 const ACCIONES = {
-  lapiz: ['Lápiz', 'P', () => elegir('lapiz')], marca: ['Resaltador', 'M', () => elegir('marca')], goma: ['Goma', 'E', () => elegir('goma')], laser: ['Puntero láser', 'L', () => elegir('laser')],
-  sel: ['Seleccionar', 'V', () => elegir('sel')], mano: ['Mover la vista', 'H', () => elegir('mano')], texto: ['Texto', 'T', () => elegir('texto')], nota: ['Nota adhesiva', 'N', () => elegir('nota')], figura: ['Figuras', 'F', () => elegir('figura')], flecha: ['Flecha', 'A', () => elegir('flecha')],
-  deshacer: ['Deshacer', 'Ctrl+Z', () => deshacer(atras, adelante)], rehacer: ['Rehacer', 'Ctrl+Y', () => deshacer(adelante, atras)],
-  fino: ['Trazo pequeño', '1', () => grosorAtajo(0)], medio: ['Trazo mediano', '2', () => grosorAtajo(1)], grueso: ['Trazo grande', '3', () => grosorAtajo(2)],
-  color: ['Color siguiente', 'C', () => { const m = util === 'marca', l = m ? MARCAS : PLUMAS, s = l[(l.indexOf(m ? conf.colorMarca : color) + 1) % l.length]; ponColor(s); }],
-  resolver: ['Activar o apagar Resolver', 'R', () => { conf.resolver = { ...conf.resolver, todo: !conf.resolver.todo }; guardaConf(); cerrarFicha(); paleta(); pintar(); aviso(conf.resolver.todo ? 'Resolver activado' : 'Resolver apagado'); }],
-  acercar: ['Acercar', 'Ctrl++', () => zoom(1.25)], alejar: ['Alejar', 'Ctrl+-', () => zoom(.8)], todo: ['Ver todo', 'Ctrl+0', () => verTodo()],
-  duplicar: ['Duplicar la selección', 'Ctrl+D', () => sel.size && pegarObjetos(elegidos())], elegirTodo: ['Seleccionar todo', 'Ctrl+A', () => { elegir('sel'); sel = new Set(doc.objetos.map(o => o.id)); menuSel(); pintar(); }],
-  guardar: ['Guardar ahora', 'Ctrl+S', () => guardar()], documento: ['Guardar en PDF, imagen o LaTeX', 'Shift+D', () => panelDocumento()], nueva: ['Pizarra nueva', 'Shift+N', () => nueva(doc.carpeta)],
-  pagAnt: ['Página anterior', 'PageUp', () => pasar(() => irPagina((doc.pagina || 0) - 1))], pagSig: ['Página siguiente', 'PageDown', () => pasar(() => irPagina((doc.pagina || 0) + 1))], pagNueva: ['Página nueva', 'Ctrl+Enter', () => pasar(() => nuevaPagina())],
+  lapiz: [tr`Lápiz`, 'P', () => elegir('lapiz')], marca: [tr`Resaltador`, 'M', () => elegir('marca')], goma: [tr`Goma`, 'E', () => elegir('goma')], laser: [tr`Puntero láser`, 'L', () => elegir('laser')],
+  sel: [tr`Seleccionar`, 'V', () => elegir('sel')], mano: [tr`Mover la vista`, 'H', () => elegir('mano')], texto: [tr`Texto`, 'T', () => elegir('texto')], nota: [tr`Nota adhesiva`, 'N', () => elegir('nota')], figura: [tr`Figuras`, 'F', () => elegir('figura')], flecha: [tr`Flecha`, 'A', () => elegir('flecha')],
+  deshacer: [tr`Deshacer`, 'Ctrl+Z', () => deshacer(atras, adelante)], rehacer: [tr`Rehacer`, 'Ctrl+Y', () => deshacer(adelante, atras)],
+  fino: [tr`Trazo pequeño`, '1', () => grosorAtajo(0)], medio: [tr`Trazo mediano`, '2', () => grosorAtajo(1)], grueso: [tr`Trazo grande`, '3', () => grosorAtajo(2)],
+  color: [tr`Color siguiente`, 'C', () => { const m = util === 'marca', l = m ? MARCAS : PLUMAS, s = l[(l.indexOf(m ? conf.colorMarca : color) + 1) % l.length]; ponColor(s); }],
+  resolver: [tr`Activar o apagar Resolver`, 'R', () => { conf.resolver = { ...conf.resolver, todo: !conf.resolver.todo }; guardaConf(); cerrarFicha(); paleta(); pintar(); aviso(conf.resolver.todo ? tr`Resolver activado` : tr`Resolver apagado`); }],
+  acercar: [tr`Acercar`, 'Ctrl++', () => zoom(1.25)], alejar: [tr`Alejar`, 'Ctrl+-', () => zoom(.8)], todo: [tr`Ver todo`, 'Ctrl+0', () => verTodo()],
+  duplicar: [tr`Duplicar la selección`, 'Ctrl+D', () => sel.size && pegarObjetos(elegidos())], elegirTodo: [tr`Seleccionar todo`, 'Ctrl+A', () => { elegir('sel'); sel = new Set(doc.objetos.map(o => o.id)); menuSel(); pintar(); }],
+  guardar: [tr`Guardar ahora`, 'Ctrl+S', () => guardar()], documento: [tr`Guardar en PDF, imagen o LaTeX`, 'Shift+D', () => panelDocumento()], nueva: [tr`Pizarra nueva`, 'Shift+N', () => nueva(doc.carpeta)],
+  pagAnt: [tr`Página anterior`, 'PageUp', () => pasar(() => irPagina((doc.pagina || 0) - 1))], pagSig: [tr`Página siguiente`, 'PageDown', () => pasar(() => irPagina((doc.pagina || 0) + 1))], pagNueva: [tr`Página nueva`, 'Ctrl+Enter', () => pasar(() => nuevaPagina())],
 };
 const atajoDe = id => conf.atajos?.[id] ?? ACCIONES[id][1];
-/** El atajo como se lee en un teclado en español. */
-const verTecla = k => k.replace('PageUp', 'RePág').replace('PageDown', 'AvPág').replace('Enter', 'Intro');
+/** El atajo como se lee en el teclado de cada idioma. */
+const verTecla = k => k.replace('PageUp', tr`RePág`).replace('PageDown', tr`AvPág`).replace('Enter', tr`Intro`).replace('Ctrl', IDIOMA === 'de' ? 'Strg' : 'Ctrl');
 const conAtajo = (t, id) => atajoDe(id) ? `${t} (${verTecla(atajoDe(id))})` : t;
 /** La combinación pulsada, como «Ctrl+Shift+Z», o '' si solo hay teclas de control. */
 function combinacion(e) {
@@ -1649,16 +1652,16 @@ function listaAtajos(l) {
   for (const [id, [n]] of Object.entries(ACCIONES)) {
     const f = document.createElement('div'), s = document.createElement('span'); f.className = 'fila'; s.className = 'ex'; s.textContent = n; f.append(s); l.append(f);
     const pon = k => { conf.atajos = { ...conf.atajos, [id]: k }; if (k === ACCIONES[id][1]) delete conf.atajos[id]; guardaConf(); paleta(); };
-    const b = boton(f, verTecla(atajoDe(id)) || 'Sin atajo', () => { b.textContent = 'Pulsa las teclas…'; b.dataset.espera = 1; }); b.className = 'sec tecla'; b.setAttribute('aria-label', `Atajo de ${n}: ${atajoDe(id) || 'ninguno'}`); b.title = 'Clic y pulsa la combinación. Supr lo quita; Esc cancela.';
-    const deja = () => { delete b.dataset.espera; b.textContent = verTecla(atajoDe(id)) || 'Sin atajo'; b.setAttribute('aria-label', `Atajo de ${n}: ${atajoDe(id) || 'ninguno'}`); }; b.onblur = deja;
+    const b = boton(f, verTecla(atajoDe(id)) || tr`Sin atajo`, () => { b.textContent = tr`Pulsa las teclas…`; b.dataset.espera = 1; }); b.className = 'sec tecla'; b.setAttribute('aria-label', tr`Atajo de ${n}: ${atajoDe(id) || tr`ninguno`}`); b.title = tr`Clic y pulsa la combinación. Supr lo quita; Esc cancela.`;
+    const deja = () => { delete b.dataset.espera; b.textContent = verTecla(atajoDe(id)) || tr`Sin atajo`; b.setAttribute('aria-label', tr`Atajo de ${n}: ${atajoDe(id) || tr`ninguno`}`); }; b.onblur = deja;
     b.onkeydown = e => {
       if (!b.dataset.espera) return; e.preventDefault(); e.stopPropagation(); const k = combinacion(e); if (!k) return;
       if (k === 'Escape') return deja(); if (k === 'Delete' || k === 'Backspace') { pon(''); return deja(); }
-      const otra = accionDe(k); if (OCUPADAS.includes(k)) return aviso(`${k === ' ' ? 'Espacio' : k} ya tiene un uso fijo; prueba otra combinación`); if (otra && otra !== id) return aviso(`${k} ya es el atajo de «${ACCIONES[otra][0]}»`);
+      const otra = accionDe(k); if (OCUPADAS.includes(k)) return aviso(tr`${k === ' ' ? tr`Espacio` : k} ya tiene un uso fijo; prueba otra combinación`); if (otra && otra !== id) return aviso(tr`${k} ya es el atajo de «${ACCIONES[otra][0]}»`);
       pon(k); deja();
     };
   }
-  boton(l, 'Volver a los atajos de fábrica', () => { delete conf.atajos; guardaConf(); paleta(); listaAtajos(l); }).className = 'sec';
+  boton(l, tr`Volver a los atajos de fábrica`, () => { delete conf.atajos; guardaConf(); paleta(); listaAtajos(l); }).className = 'sec';
 }
 
 // ---------------------------------------------------------------- Teclado y arranque
@@ -1675,7 +1678,7 @@ addEventListener('keyup', e => { if (e.key === ' ') { espacio = false; lienzo.st
 addEventListener('resize', () => { medir(); menuSel(); colocarBarra(); });
 { const r = new ResizeObserver(colocarBarra); for (const i of ['header', '#paleta', '#opciones', '#visor', '#paginas']) r.observe($(i)); }
 $('#b-menu').innerHTML = ico('menu'); $('#b-deshacer').innerHTML = ico('des'); $('#b-rehacer').innerHTML = ico('reh'); $('#b-ajustes').innerHTML = ico('aju');
-if (WEB) { const a = document.createElement('a'); a.id = 'b-bajar'; a.href = DESCARGA; a.title = 'Descargar el programa para Windows (114 MB)'; a.innerHTML = ico('bajar') + 'Descargar'; $('#b-ajustes').after(a); }
+if (WEB) { const a = document.createElement('a'); a.id = 'b-bajar'; a.href = DESCARGA; a.title = tr`Descargar el programa para Windows (114 MB)`; a.innerHTML = ico('bajar') + tr`Descargar`; $('#b-ajustes').after(a); }
 $('#b-menu').onclick = () => $('#lateral').hidden ? lateral() : $('#lateral').hidden = true; $('#b-ajustes').onclick = () => $('#ajustes').hidden ? panelAjustes() : $('#ajustes').hidden = true;
 $('#b-deshacer').onclick = () => deshacer(atras, adelante); $('#b-rehacer').onclick = () => deshacer(adelante, atras);
 $('#b-ant').innerHTML = ico('izq'); $('#b-sig').innerHTML = ico('der'); $('#b-pagn').innerHTML = ico('pagM');
@@ -1686,6 +1689,6 @@ $('#archivo').onchange = e => { subir([...e.target.files]); e.target.value = '';
 setInterval(() => pedir('/api/vivo').catch(() => { }), 30000);
 (async () => {
   tema(); medir(); paleta(); botones(); if (WEB) await puente.listo;
-  try { const s = await pedir('/api/vivo'); if (s.lector) aviso('No puedo leer la letra: ' + s.lector, true); } catch (e) { aviso(e.message, true); }
+  try { const s = await pedir('/api/vivo'); if (s.lector) aviso(tr`No puedo leer la letra: ` + deMotor(s.lector), true); } catch (e) { aviso(e.message, true); }
   try { if (!localStorage.ultima) throw 0; estrenar({ ...await pedir('/api/pizarra/' + localStorage.ultima), id: localStorage.ultima }); } catch { estrenar({ id: nid(), nombre: fechaHora() }); }
 })();

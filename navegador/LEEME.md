@@ -2,7 +2,7 @@
 
 Es la misma pizarra dentro del navegador. El cálculo (Rust) y el lector de letra funcionan en el equipo de cada persona.
 
-- `node navegador/probar.js`: la abre solo en este equipo.
+- `node navegador/probar.js`: la abre solo en este equipo. Con `SALIDA` se construye y se abre en otra carpeta, sin tocar `publicar/`.
 - `npm install` y `npm run construir`, en esta carpeta: la preparan en `publicar/`.
 
 El repositorio no lleva el modelo (`modelo/*.onnx`) ni la letra real de las pruebas (`pruebas/*.json`): sin esos archivos no se construye la web y fallan las pruebas que los leen.

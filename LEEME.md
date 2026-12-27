@@ -91,6 +91,14 @@ La segunda orden mide el lector con letra sintética (`node pruebas/genera.js > 
 `PIZARRA_PUERTO=7118` arranca una copia de prueba sin tocar la que está en uso.
 Después de compilar, copia `target/release/local-math-board.exe` como `Local Math Board.exe`.
 
+## Idioma
+
+La pizarra está en español. En **Ajustes → Idioma** se cambia a inglés, ruso, alemán o francés, y ahí mismo se vuelve al español.
+
+Para fijar el idioma con un enlace, sin cambiar lo elegido en Ajustes, añade `?lang=en` (o `ru`, `de`, `fr`, `es`) a la dirección.
+
+El documento LaTeX y las páginas de privacidad y permiso salen siempre en español. Los textos están en `web/idioma.js`; `node pruebas/idiomas.js` avisa si falta alguno.
+
 ## En el navegador
 
 https://mardan1404.github.io/local-math-board/ es la misma pizarra, sin instalar nada. Desde ahí se descarga también el programa de Windows.
