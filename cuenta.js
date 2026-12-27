@@ -9,16 +9,16 @@ if (NUBE) (() => {
     const q = new URLSearchParams({ provider: 'google', redirect_to: location.href.split(/[?#]/)[0], code_challenge: b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v))), code_challenge_method: 's256' }); location.href = `${NUBE.url}/auth/v1/authorize?${q}`;
   }
   async function ficha(tipo, cuerpo) {
-    let r; try { r = await fetch(`${NUBE.url}/auth/v1/token?grant_type=${tipo}`, { method: 'POST', headers: { apikey: NUBE.clave, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }); } catch { throw new Sin('Sin conexión'); }
-    if (r.status >= 500 || r.status === 429) throw new Sin('La cuenta no responde'); if (!r.ok) { delete localStorage.sesion; throw Error('Vuelve a iniciar sesión'); }
+    let r; try { r = await fetch(`${NUBE.url}/auth/v1/token?grant_type=${tipo}`, { method: 'POST', headers: { apikey: NUBE.clave, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) }); } catch { throw new Sin(tr`Sin conexión`); }
+    if (r.status >= 500 || r.status === 429) throw new Sin(tr`La cuenta no responde`); if (!r.ok) { delete localStorage.sesion; throw Error(tr`Vuelve a iniciar sesión`); }
     const j = await r.json(); localStorage.sesion = JSON.stringify({ token: j.access_token, renueva: j.refresh_token, caduca: Date.now() + j.expires_in * 1000, id: j.user.id, correo: j.user.email }); return leeS();
   }
   async function api(ruta, o = {}, otra) {
-    let s = leeS(); if (!s) throw Error('Vuelve a iniciar sesión'); if (otra || Date.now() > s.caduca - 6e4) s = await ficha('refresh_token', { refresh_token: s.renueva });
-    let r; try { r = await fetch(NUBE.url + ruta, { ...o, headers: { apikey: NUBE.clave, Authorization: 'Bearer ' + s.token, ...o.headers } }); } catch { throw new Sin('Sin conexión'); }
-    if (r.status === 401 && !otra) return api(ruta, o, true); if (r.status >= 500 || r.status === 429) throw new Sin('La cuenta no responde'); return r;
+    let s = leeS(); if (!s) throw Error(tr`Vuelve a iniciar sesión`); if (otra || Date.now() > s.caduca - 6e4) s = await ficha('refresh_token', { refresh_token: s.renueva });
+    let r; try { r = await fetch(NUBE.url + ruta, { ...o, headers: { apikey: NUBE.clave, Authorization: 'Bearer ' + s.token, ...o.headers } }); } catch { throw new Sin(tr`Sin conexión`); }
+    if (r.status === 401 && !otra) return api(ruta, o, true); if (r.status >= 500 || r.status === 429) throw new Sin(tr`La cuenta no responde`); return r;
   }
-  const tabla = async (q, metodo, cuerpo) => { const r = await api('/rest/v1/pizarras?' + q, { method: metodo || 'GET', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: cuerpo && JSON.stringify(cuerpo) }); if (r.status === 409) return []; if (!r.ok) throw Error('La cuenta rechazó el cambio (' + r.status + ')'); return r.json(); };
+  const tabla = async (q, metodo, cuerpo) => { const r = await api('/rest/v1/pizarras?' + q, { method: metodo || 'GET', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: cuerpo && JSON.stringify(cuerpo) }); if (r.status === 409) return []; if (!r.ok) throw Error(tr`La cuenta rechazó el cambio (${r.status})`); return r.json(); };
 
   // ---- Qué se sincronizó la última vez: guardado junto a las pizarras, para que se pierdan o se conserven a la vez
   const leeN = async () => { try { return await pedir('/api/pizarra/nube'); } catch { return {}; } }, ponN = n => pedir('/api/pizarra/nube', n), LISTAS = ['carpetas', 'plantillas'];
@@ -28,7 +28,7 @@ if (NUBE) (() => {
   async function subirArchivos(d, n) {
     for (const f of refs(d)) {
       if (n.archivos.includes(f)) continue; const q = await fetch('/archivos/' + f).catch(() => null); if (!q?.ok) continue;
-      const r = await api(enNube(f), { method: 'POST', body: await q.blob() }); if (!r.ok && !/duplicate|exists/i.test(await r.text())) throw Error('No se pudo subir una imagen o PDF'); n.archivos.push(f);
+      const r = await api(enNube(f), { method: 'POST', body: await q.blob() }); if (!r.ok && !/duplicate|exists/i.test(await r.text())) throw Error(tr`No se pudo subir una imagen o PDF`); n.archivos.push(f);
     }
   }
   async function bajarArchivos(d, n) {
@@ -60,15 +60,15 @@ if (NUBE) (() => {
   async function choque(id, R, n) {
     const r = await traer(id); if (!r) return; await bajarArchivos(r.datos, n);
     if (LISTAS.includes(id)) { const d = await pedir('/api/pizarra/' + id), v = [...(r.datos.lista || []), ...(d.lista || [])]; await pedir('/api/pizarra/' + id, { lista: [...new Map(v.map(x => [JSON.stringify(x), x])).values()] }); }
-    else { const c = nid(); await pedir('/api/pizarra/' + c, { ...r.datos, id: c, nombre: `${r.datos.nombre} (de otro equipo)` }); aviso(`«${r.datos.nombre}» se cambió también en otro equipo. Guardé esa versión aparte, como «(de otro equipo)».`, true); }
+    else { const c = nid(); await pedir('/api/pizarra/' + c, { ...r.datos, id: c, nombre: tr`${r.datos.nombre} (de otro equipo)` }); aviso(tr`«${r.datos.nombre}» se cambió también en otro equipo. Guardé esa versión aparte, como «(de otro equipo)».`, true); }
     await subir(id, R.version, n);
   }
   async function vuelta() {
     const s = leeS(); if (!s) return;
-    const ap = await api('/rest/v1/rpc/aprobado', { method: 'POST' }); if (!ap.ok) throw Error('La cuenta no respondió bien (' + ap.status + ')');
+    const ap = await api('/rest/v1/rpc/aprobado', { method: 'POST' }); if (!ap.ok) throw Error(tr`La cuenta no respondió bien (${ap.status})`);
     if (!await ap.json()) {
       const p = await api('/rest/v1/rpc/pedir_permiso', { method: 'POST' }), e = p.ok && await p.json();
-      if (e !== 'si') throw Error(e === 'espera' ? 'Pedimos permiso a quien administra la pizarra. Cuando lo apruebe, podrás guardar en la nube' : e === 'no' ? 'Quien administra la pizarra no dio permiso a este correo' : 'Tu correo todavía no está aprobado: pídeselo a quien administra la pizarra');
+      if (e !== 'si') throw Error(e === 'espera' ? tr`Pedimos permiso a quien administra la pizarra. Cuando lo apruebe, podrás guardar en la nube` : e === 'no' ? tr`Quien administra la pizarra no dio permiso a este correo` : tr`Tu correo todavía no está aprobado: pídeselo a quien administra la pizarra`);
     }
     let n = await leeN(); const antes = JSON.stringify(n);
     const L = await locales(), R = new Map((await tabla('select=id,version,marca,borrada&limit=10000')).map(r => [r.id, r]));
@@ -99,8 +99,8 @@ if (NUBE) (() => {
   async function sincronizar() {
     clearTimeout(reloj); if (!leeS()) return false; await listo;
     // Una sola pestaña a la vez.
-    try { await navigator.locks.request(G, vuelta); di(lado(await leeN(), doc.id) === 'nube' ? 'En la nube' : 'Guardado', 'La nube está al día.'); return true; }
-    catch (e) { e instanceof Sin ? di('Sin conexión', 'Guardado en este equipo. Se subirá a tu cuenta cuando vuelva la conexión.') : (console.warn(e), di('Sin subir', e.message + '. Tus pizarras siguen guardadas en este equipo.')); return false; }
+    try { await navigator.locks.request(G, vuelta); di(lado(await leeN(), doc.id) === 'nube' ? tr`En la nube` : tr`Guardado`, tr`La nube está al día.`); return true; }
+    catch (e) { e instanceof Sin ? di(tr`Sin conexión`, tr`Guardado en este equipo. Se subirá a tu cuenta cuando vuelva la conexión.`) : (console.warn(e), di(tr`Sin subir`, tr`${e.message}. Tus pizarras siguen guardadas en este equipo.`)); return false; }
     finally { clearTimeout(reloj); if (leeS()) reloj = setTimeout(() => document.hidden || sincronizar(), 6e4); }
   }
   globalThis.alGuardar = () => { if (leeS()) { clearTimeout(reloj); reloj = setTimeout(sincronizar, 3000); } };
@@ -114,22 +114,22 @@ if (NUBE) (() => {
 
   // ---- Panel
   async function salir() {
-    if (!WEB) { if (confirm('¿Salir de la cuenta? Tus pizarras siguen en este equipo, pero dejarán de sincronizarse.')) { await navigator.locks.request(G, async () => { delete localStorage.sesion; const n = await leeN(); if (n.usuario) await ponN({ ...n, fuera: true }); }); texto = $('#estado').textContent = ''; lateral.otra(); } return; }
+    if (!WEB) { if (confirm(tr`¿Salir de la cuenta? Tus pizarras siguen en este equipo, pero dejarán de sincronizarse.`)) { await navigator.locks.request(G, async () => { delete localStorage.sesion; const n = await leeN(); if (n.usuario) await ponN({ ...n, fuera: true }); }); texto = $('#estado').textContent = ''; lateral.otra(); } return; }
     if (!await guardar()) return; const bien = await sincronizar(), n = await leeN(), quedan = (await pedir('/api/pizarras')).map(p => p.id).filter(id => n.usuario && lado(n, id) === 'local');
-    if (!confirm(bien ? '¿Salir? Tus pizarras de la nube siguen en tu cuenta y se quitan de este navegador.' + (quedan.length ? ' Las locales se quedan aquí.' : '') : 'Hay cambios que todavía no se subieron a tu cuenta. Si sales ahora, SE PIERDEN. ¿Salir de todos modos?')) return;
+    if (!confirm(bien ? tr`¿Salir? Tus pizarras de la nube siguen en tu cuenta y se quitan de este navegador.` + (quedan.length ? tr` Las locales se quedan aquí.` : '') : tr`Hay cambios que todavía no se subieron a tu cuenta. Si sales ahora, SE PIERDEN. ¿Salir de todos modos?`)) return;
     await navigator.locks.request(G, async () => { delete localStorage.sesion; delete localStorage.ultima; await puente.vaciar(quedan); }); sucio = false; location.reload();
   }
   function pinta() {
     const s = leeS(); panel.innerHTML = ''; const t = document.createElement('p'); t.className = 'pista'; t.setAttribute('role', 'status');
-    if (s) { t.textContent = `${s.correo}. ${texto || 'Sincronizando…'}`; panel.append(t); const f = document.createElement('div'); f.className = 'fila'; panel.append(f); boton(f, 'Sincronizar', () => { texto = 'Sincronizando…'; pinta(); sincronizar(); }).className = 'sec'; boton(f, 'Salir de la cuenta', salir).className = 'sec'; }
-    else { t.textContent = texto || 'Entra para tener tus pizarras en cualquier computadora. Las que ya hay aquí siguen siendo locales hasta que las fusiones. La primera vez, quien administra la pizarra recibe tu correo para darte permiso.'; panel.append(t); boton(panel, 'Entrar con Google', () => entrar().catch(e => aviso(e.message))).className = 'sec'; }
-    if (WEB) for (const [h, t] of [[DESCARGA, 'Descargar la versión para Windows'], ['privacidad.html', 'Privacidad']]) { const a = document.createElement('a'); a.href = h; a.textContent = t; a.rel = 'noopener'; panel.append(a); }
+    if (s) { t.textContent = `${s.correo}. ${texto || tr`Sincronizando…`}`; panel.append(t); const f = document.createElement('div'); f.className = 'fila'; panel.append(f); boton(f, tr`Sincronizar`, () => { texto = tr`Sincronizando…`; pinta(); sincronizar(); }).className = 'sec'; boton(f, tr`Salir de la cuenta`, salir).className = 'sec'; }
+    else { t.textContent = texto || tr`Entra para tener tus pizarras en cualquier computadora. Las que ya hay aquí siguen siendo locales hasta que las fusiones. La primera vez, quien administra la pizarra recibe tu correo para darte permiso.`; panel.append(t); boton(panel, tr`Entrar con Google`, () => entrar().catch(e => aviso(e.message))).className = 'sec'; }
+    if (WEB) for (const [h, t] of [[DESCARGA, tr`Descargar la versión para Windows`], ['privacidad.html', tr`Privacidad`]]) { const a = document.createElement('a'); a.href = h; a.textContent = t; a.rel = 'noopener'; panel.append(a); }
   }
-  globalThis.panelCuenta = p => { panel = document.createElement('section'); panel.className = 'cuenta'; panel.setAttribute('aria-label', 'Cuenta'); p.querySelector('.docu').after(panel); pinta(); };
+  globalThis.panelCuenta = p => { panel = document.createElement('section'); panel.className = 'cuenta'; panel.setAttribute('aria-label', tr`Cuenta`); p.querySelector('.docu').after(panel); pinta(); };
   listo = (async () => {
     if (WEB) await puente.listo; const q = new URLSearchParams(location.search), c = q.get('code'); if (!c && !q.has('error')) return; history.replaceState(null, '', location.pathname);
-    if (!c) return aviso('No se inició la sesión: ' + (q.get('error_description') || q.get('error'))); const v = localStorage.verificador; delete localStorage.verificador; if (!v) return;
-    try { await ficha('pkce', { auth_code: c, code_verifier: v }); aviso('Sesión iniciada'); sincronizar(); } catch (e) { aviso('No se inició la sesión: ' + e.message, true); }
+    if (!c) return aviso(tr`No se inició la sesión: ` + (q.get('error_description') || q.get('error'))); const v = localStorage.verificador; delete localStorage.verificador; if (!v) return;
+    try { await ficha('pkce', { auth_code: c, code_verifier: v }); aviso(tr`Sesión iniciada`); sincronizar(); } catch (e) { aviso(tr`No se inició la sesión: ` + e.message, true); }
   })();
   sincronizar();
 })();
