@@ -224,31 +224,31 @@ mod pruebas {
     #[test]
     #[ignore = "necesita el modelo descargado"]
     fn banco_integrales() {
-        medir_hoja("pruebas/integrales.json");
+        medir_hoja("pruebas/integrales.json", 85);
     }
 
     /// Lo mismo con barras de valor absoluto, en integrales y en funciones.
     #[test]
     #[ignore = "necesita el modelo descargado"]
     fn banco_absolutos() {
-        medir_hoja("pruebas/absolutos.json");
+        medir_hoja("pruebas/absolutos.json", 85);
     }
 
     /// Derivadas, ecuaciones e integrales hasta el infinito.
     #[test]
     #[ignore = "necesita el modelo descargado"]
     fn banco_calculo() {
-        medir_hoja("pruebas/calculo.json");
+        medir_hoja("pruebas/calculo.json", 85);
     }
 
     /// Fracciones con letras y con «=» al final: detrás el modelo se inventaba otra. `node pruebas/genera.js fracciones`
     #[test]
     #[ignore = "necesita el modelo descargado"]
     fn banco_fracciones() {
-        medir_hoja("pruebas/fracciones.json");
+        medir_hoja("pruebas/fracciones.json", 100);
     }
 
-    fn medir_hoja(archivo: &str) {
+    fn medir_hoja(archivo: &str, minimo: usize) {
         let app = Nucleo::new(Lector::abrir("modelo".as_ref()).map_err(|e| e.to_string()));
         let casos: Vec<Value> = serde_json::from_slice(&std::fs::read(archivo).unwrap()).unwrap();
         let mut bien = 0;
@@ -262,6 +262,6 @@ mod pruebas {
             }
         }
         println!("{archivo}: {bien} de {}", casos.len());
-        assert!(bien * 100 >= casos.len() * 85);
+        assert!(bien * 100 >= casos.len() * minimo);
     }
 }

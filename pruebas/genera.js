@@ -43,10 +43,12 @@ const fila = (ps, x, y, h, e) => ps.flatMap(t => {
   }
   x = ancho(s) + h * .42; return s;
 });
+/** Redondea las esquinas, como una pluma de verdad: así es como el lector se inventaba cosas tras el «=». */
+const suave = p => { for (let k = 0; k < 2; k++) p = p.map((q, i) => i && i < p.length - 1 ? [0, 1].map(e => (p[i - 1][e] + 2 * q[e] + p[i + 1][e]) / 4) : q); return p; };
 const FRACCIONES = [['((x+1)/(2pi))-((x)/(2pi))=', [['x+1', '2p'], '-', ['x', '2p'], '='], 12], ['((x)/(2))+((x)/(3))=', [['x', '2'], '+', ['x', '3'], '='], 3], ['((x+1)/(2))=5', [['x+1', '2'], '=', '5'], 3], ['((x)/(2))=((5)/(4))', [['x', '2'], '=', ['5', '4']], 3]];
 module.exports = { linea, integral };
 if (require.main === module && process.argv[2] === 'fracciones') {
-  console.log(JSON.stringify(FRACCIONES.flatMap(([t, f, n]) => Array.from({ length: n }, (_, i) => ({ t, p: fila(f, 30, 0, 42, i % 3 && n < 12 ? i % 3 : 0).map(s => s.flat()) })))));
+  console.log(JSON.stringify(FRACCIONES.flatMap(([t, f, n]) => Array.from({ length: n }, (_, i) => ({ t, p: fila(f, 30, 0, 42, i % 3 && n < 12 ? i % 3 : 0).map(s => suave(s).flat()) })))));
 } else if (require.main === module) {
   const lista = process.argv[2] === 'nuevos' ? NUEVOS : T;
   const v = [0, 1, 2].flatMap(e => lista.map(t => ({ t, e, p: linea(t, 0, 0, 56, e) })));
