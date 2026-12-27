@@ -66,7 +66,10 @@ if (NUBE) (() => {
   async function vuelta() {
     const s = leeS(); if (!s) return;
     const ap = await api('/rest/v1/rpc/aprobado', { method: 'POST' }); if (!ap.ok) throw Error('La cuenta no respondió bien (' + ap.status + ')');
-    if (!await ap.json()) throw Error('Tu correo todavía no está aprobado: pídeselo a quien administra la pizarra');
+    if (!await ap.json()) {
+      const p = await api('/rest/v1/rpc/pedir_permiso', { method: 'POST' }), e = p.ok && await p.json();
+      if (e !== 'si') throw Error(e === 'espera' ? 'Pedimos permiso a quien administra la pizarra. Cuando lo apruebe, podrás guardar en la nube' : e === 'no' ? 'Quien administra la pizarra no dio permiso a este correo' : 'Tu correo todavía no está aprobado: pídeselo a quien administra la pizarra');
+    }
     let n = await leeN(); const antes = JSON.stringify(n);
     const L = await locales(), R = new Map((await tabla('select=id,version,marca,borrada&limit=10000')).map(r => [r.id, r]));
     // Al entrar, lo que ya había aquí se queda como local: solo sube si la persona lo fusiona.
@@ -119,7 +122,7 @@ if (NUBE) (() => {
   function pinta() {
     const s = leeS(); panel.innerHTML = ''; const t = document.createElement('p'); t.className = 'pista'; t.setAttribute('role', 'status');
     if (s) { t.textContent = `${s.correo}. ${texto || 'Sincronizando…'}`; panel.append(t); const f = document.createElement('div'); f.className = 'fila'; panel.append(f); boton(f, 'Sincronizar', () => { texto = 'Sincronizando…'; pinta(); sincronizar(); }).className = 'sec'; boton(f, 'Salir de la cuenta', salir).className = 'sec'; }
-    else { t.textContent = texto || 'Entra para tener tus pizarras en cualquier computadora. Las que ya hay aquí siguen siendo locales hasta que las fusiones.'; panel.append(t); boton(panel, 'Entrar con Google', () => entrar().catch(e => aviso(e.message))).className = 'sec'; }
+    else { t.textContent = texto || 'Entra para tener tus pizarras en cualquier computadora. Las que ya hay aquí siguen siendo locales hasta que las fusiones. La primera vez, quien administra la pizarra recibe tu correo para darte permiso.'; panel.append(t); boton(panel, 'Entrar con Google', () => entrar().catch(e => aviso(e.message))).className = 'sec'; }
     if (WEB) for (const [h, t] of [[DESCARGA, 'Descargar la versión para Windows'], ['privacidad.html', 'Privacidad']]) { const a = document.createElement('a'); a.href = h; a.textContent = t; a.rel = 'noopener'; panel.append(a); }
   }
   globalThis.panelCuenta = p => { panel = document.createElement('section'); panel.className = 'cuenta'; panel.setAttribute('aria-label', 'Cuenta'); p.querySelector('.docu').after(panel); pinta(); };

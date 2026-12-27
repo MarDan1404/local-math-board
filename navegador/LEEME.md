@@ -22,5 +22,6 @@ El repositorio no lleva el modelo (`modelo/*.onnx`) ni la letra real de las prue
 4. En Supabase → Authentication → Providers, apagar Email, encender Google y poner ese cliente. El secreto se escribe allí, nunca en estos archivos.
 5. En Supabase → Authentication → URL Configuration, permitir la dirección de la web y `http://127.0.0.1:7117/`.
 6. Poner en `web/nube.js` la dirección del proyecto y la clave **pública**, y volver a construir la web y el programa.
+7. Para que quien entra pida permiso solo: crear una cuenta en Resend con el correo que va a recibir los avisos, y en ella una clave con permiso «Sending access». En Supabase → Integrations → Vault, guardar los secretos `resend_clave` y `correo_admin`. Después, pegar `permisos.sql` en SQL Editor y ejecutarlo. El mensaje lleva un enlace para aprobar o rechazar.
 
 Con `NUBE = null` no hay cuentas y no sale nada de este equipo.

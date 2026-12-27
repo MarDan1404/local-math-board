@@ -14,5 +14,5 @@ const M = ['modelo/tokenizer.json', 'modelo/encoder_model.onnx', 'modelo/decoder
 for (const f of M) fs.copyFileSync(path.join(R, f), path.join(S, f)); for (const f of O) fs.copyFileSync(aqui('node_modules/onnxruntime-web/dist/' + f), path.join(S, 'ort', f));
 fs.copyFileSync(path.join(R, 'modelo/README.md'), path.join(S, 'modelo/README.md'));
 let s = fs.readFileSync(aqui('sw.js'), 'utf8'); const mod = huella([...M, ...O.map(f => 'ort/' + f)].map(f => fs.readFileSync(path.join(S, f))));
-s = cambia(s, '__ARCHIVOS__', JSON.stringify([...Object.keys(F), 'modelo/tokenizer.json', 'ort/ort.webgpu.min.js'])); s = cambia(s, '__MODELO__', mod); s = cambia(s, '__VERSION__', huella([...Object.values(F), s])); pon('sw.js', s); pon('.nojekyll', ''); fs.copyFileSync(aqui('privacidad.html'), path.join(S, 'privacidad.html'));
+s = cambia(s, '__ARCHIVOS__', JSON.stringify([...Object.keys(F), 'modelo/tokenizer.json', 'ort/ort.webgpu.min.js'])); s = cambia(s, '__MODELO__', mod); s = cambia(s, '__VERSION__', huella([...Object.values(F), s])); pon('sw.js', s); pon('.nojekyll', ''); for (const f of ['privacidad.html', 'permiso.html']) fs.copyFileSync(aqui(f), path.join(S, f));
 console.log('Lista en publicar/:', Math.round(fs.readdirSync(S, { recursive: true }).map(f => fs.statSync(path.join(S, f))).filter(x => x.isFile()).reduce((a, x) => a + x.size, 0) / 1e6), 'MB');

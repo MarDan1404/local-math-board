@@ -35,7 +35,7 @@ TUS PIZARRAS
 Se guardan en tu equipo, en la carpeta "notas" que se crea junto al programa.
 Si quieres tenerlas también en otras computadoras, entra con Google en "Mis pizarras".
 Las que ya tenías siguen en "Local" hasta que pulses "Fusionar con la nube".
-Para guardar en la nube, quien administra la pizarra tiene que aprobar antes tu correo.
+Para guardar en la nube, quien administra la pizarra recibe tu correo y lo aprueba.
 Versión web: https://mardan1404.github.io/local-math-board/
 Para pasar a una versión nueva, conserva esa carpeta.
 

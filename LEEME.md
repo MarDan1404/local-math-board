@@ -93,7 +93,7 @@ En **Mis pizarras**, entra con Google. El panel queda con dos lados:
 - **Local**: solo en este equipo. Lo que ya tenías antes de entrar se queda aquí.
 - **En la nube**: se sincroniza en todos tus equipos, con una copia aquí para trabajar sin internet.
 
-Para guardar en la nube, tu correo tiene que estar aprobado por quien administra la pizarra.
+Para guardar en la nube, quien administra la pizarra tiene que aprobar tu correo. Al entrar por primera vez le llega un mensaje para que lo haga.
 
 **Fusionar con la nube** pasa todas las locales; el botón de la nube junto a una pizarra pasa solo esa.
 
