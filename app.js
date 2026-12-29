@@ -399,6 +399,9 @@ async function calcular() {
   finally { clearTimeout(lento); calculando = false; if ($('#estado').textContent === tr`Leyendo…`) $('#estado').textContent = sucio ? tr`Guardando…` : tr`Guardado`; if (pendiente) { pendiente = false; calcular(); } pintar(); }
 }
 const clave = l => l.ids.join(',');
+/** Lo que se omite: unos trazos, o un texto tal como está. Si cambian, se vuelven a leer y a marcar. */
+const omision = l => l.letra ? clave(l) : clave(l) + ' ' + l.texto;
+const marcada = l => (l.tipo === 'error' || l.dudoso) && !doc.omitidas?.includes(omision(l));
 /** Una línea se puede dibujar si trae una expresión; una integral con «=» trae además su resultado. */
 const dibujable = l => l.expr !== undefined;
 const DATOS = ['clase', 'expr', 'ejes', 'par', 'vars', 'funs', 'nombre'];
@@ -540,7 +543,7 @@ function pintaMate(c) {
     if (editando && l.ids[0].startsWith(editando.id + ':')) continue;
     const p = lugar(l); if (!p) continue;
     const [x0, , x1, y1] = l.caja;
-    if (l.tipo === 'error' || l.dudoso) {
+    if (marcada(l)) {
       c.strokeStyle = l.tipo === 'error' ? '#ff453a' : '#3b9dff'; c.lineWidth = 3; c.lineCap = 'round'; c.setLineDash([.1, 8]); c.beginPath(); c.moveTo(x0, y1 + 9); c.lineTo(x1, y1 + 9); c.stroke(); c.setLineDash([]);
       zonas.push({ l, c: [x0, y1, x1, y1 + 20], ver: 1 });
     }
@@ -618,6 +621,7 @@ function refrescaFicha(l) {
   const b = (t, h, k = 'sec') => { const q = document.createElement('button'); q.className = k; q.textContent = t; q.onclick = h; a.append(q); };
   if (l.resultado || l.valor) b(tr`Copiar`, () => navigator.clipboard.writeText(deMotor(l.resultado || l.valor)).then(() => aviso(tr`Copiado`), () => aviso(tr`No se pudo copiar`)));
   if (l.exacto) b(l.exacta ? tr`En decimal` : l.exacto.includes('π') ? tr`En términos de π` : tr`En fracción`, () => { doc.formas = { ...doc.formas, [clave(l)]: l.exacta ? 'decimal' : 'exacta' }; guardarLuego(); refrescaFicha(l); pintar(); });
+  if (marcada(l)) b(tr`Omitir`, () => { doc.omitidas = [...(doc.omitidas || []), omision(l)]; guardarLuego(); cerrarFicha(); pintar(); });
   if (l.apilada && doc.apilado) { const q = doc.apilado === 'vector'; b(q ? tr`Es una combinatoria` : tr`Es un vector`, () => { cerrarFicha(); apilar(q ? 'combinatoria' : 'vector'); }); a.lastChild.title = tr`Cambia toda la pizarra`; }
   if (dibujable(l)) {
     b(rotuloGrafica(l), () => graficar(l), 'pri');
@@ -637,7 +641,7 @@ function escribirLinea(k, texto) {
 }
 function cambiarLinea(l, texto) {
   if (!texto || texto === l.texto) return;
-  if (l.letra) { doc.correcciones[clave(l)] = texto; cambio(); calcularLuego(0); } else { hito(); escribirLinea(l.ids[0], texto); calcularLuego(0); }
+  if (l.letra) { doc.correcciones[clave(l)] = texto; doc.omitidas = doc.omitidas?.filter(k => k !== clave(l)); cambio(); calcularLuego(0); } else { hito(); escribirLinea(l.ids[0], texto); calcularLuego(0); }
 }
 function desliza(i) {
   const f = $('#ficha'), d = f.querySelector('.desliza'), r = d.querySelector('input'), v0 = f.querySelectorAll('.nums button')[i].textContent, v = +v0;
@@ -1550,9 +1554,9 @@ async function lateral(donde = doc.carpeta || '', lado) {
 }
 
 // ---------------------------------------------------------------- Páginas
-// La página abierta vive en `doc` (objetos, correcciones, aceptadas, formas) y las demás en `doc.paginas`, donde el hueco
+// La página abierta vive en `doc` (objetos, correcciones, aceptadas, formas, omitidas) y las demás en `doc.paginas`, donde el hueco
 // de la abierta solo guarda su miniatura. Una pizarra de una sola página no lleva esa lista, como antes.
-const DE_PAGINA = ['objetos', 'correcciones', 'aceptadas', 'formas'];
+const DE_PAGINA = ['objetos', 'correcciones', 'aceptadas', 'formas', 'omitidas'];
 /** Vista e historial de cada página ya visitada, para volver a ella tal como se dejó. */
 const vistas = new WeakMap();
 /** Cambia al pasar de página o de pizarra: una lectura pedida antes ya no vale. */
@@ -1564,7 +1568,7 @@ function dejarPagina() {
   doc.paginas ||= [{}]; doc.pagina ||= 0; hacerMini(); const s = doc.paginas[doc.pagina]; for (const k of DE_PAGINA) s[k] = doc[k]; vistas.set(s, { atras, adelante, cam, hoja, visto });
 }
 function tomarPagina(i) {
-  const s = doc.paginas[i], v = vistas.get(s); doc.pagina = i; doc.objetos = anclar(s.objetos || []); doc.correcciones = s.correcciones || {}; doc.aceptadas = s.aceptadas; doc.formas = s.formas; for (const k of DE_PAGINA) delete s[k];
+  const s = doc.paginas[i], v = vistas.get(s); doc.pagina = i; doc.objetos = anclar(s.objetos || []); doc.correcciones = s.correcciones || {}; doc.aceptadas = s.aceptadas; doc.formas = s.formas; doc.omitidas = s.omitidas; for (const k of DE_PAGINA) delete s[k];
   ({ atras, adelante, hoja, visto } = v || { atras: [], adelante: [], hoja: { lineas: [], altura: 40 }, visto: new Map() }); if (v) cam = v.cam; else verTodo();
   vez++; sel.clear(); recorte = fundiendo = null; laser = []; cerrarFicha(); menuSel(); botones(); tira(); pintar(); calcularLuego(0);
 }
@@ -1576,7 +1580,7 @@ async function quitarPagina() {
   if (numPaginas() < 2) return; const s = doc.paginas[doc.pagina], id = nid(), nombre = tr`${doc.nombre} · página ${doc.pagina + 1}`;
   if (doc.objetos.length) {
     if (!confirm(tr`¿Eliminar la página ${doc.pagina + 1}? Quedará una copia en la carpeta notas/papelera.`)) return;
-    try { hacerMini(); await pedir('/api/pizarra/' + id, { id, nombre, carpeta: '', objetos: doc.objetos, correcciones: doc.correcciones, aceptadas: doc.aceptadas, formas: doc.formas, fecha: Date.now(), mini: s.mini }); await pedir('/api/pizarra/' + id, undefined, 'DELETE'); } catch (e) { return aviso(tr`No se pudo eliminar la página: ` + e.message); }
+    try { hacerMini(); await pedir('/api/pizarra/' + id, { id, nombre, carpeta: '', objetos: doc.objetos, correcciones: doc.correcciones, aceptadas: doc.aceptadas, formas: doc.formas, omitidas: doc.omitidas, fecha: Date.now(), mini: s.mini }); await pedir('/api/pizarra/' + id, undefined, 'DELETE'); } catch (e) { return aviso(tr`No se pudo eliminar la página: ` + e.message); }
   }
   const i = doc.pagina; if (doc.paginas?.[i] !== s || doc.paginas.length < 2) return; doc.paginas.splice(i, 1); tomarPagina(Math.min(i, doc.paginas.length - 1)); guardarLuego();
 }
