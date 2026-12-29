@@ -89,6 +89,7 @@ const TEXTOS = {
   "Integral": ["Integral", "Интеграл", "Integral", "Intégrale"],
   "Función": ["Function", "Функция", "Funktion", "Fonction"],
   "Había signos dudosos. Revisa cómo lo leí.": ["Some symbols were unclear. Check how I read it.", "Некоторые знаки неразборчивы. Проверьте, как я это прочитал.", "Einige Zeichen waren unklar. Prüfe, wie ich es gelesen habe.", "Certains signes étaient douteux. Vérifiez ma lecture."],
+  "Omitir": ["Ignore", "Игнорировать", "Ignorieren", "Ignorer"],
   "Copiar": ["Copy", "Копировать", "Kopieren", "Copier"],
   "Copiado": ["Copied", "Скопировано", "Kopiert", "Copié"],
   "No se pudo copiar": ["Couldn’t copy", "Не удалось скопировать", "Kopieren nicht möglich", "Impossible de copier"],
