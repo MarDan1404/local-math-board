@@ -74,7 +74,12 @@ pub fn altura_tipica(cajas: &[Caja]) -> f32 {
 
 /// Si `e` es exponente de `o`: pequeño, arriba y a la derecha, pegado a su base.
 fn exponente(e: &Caja, o: &Caja, h: f32) -> bool {
-    e.al() < 1.1 * o.al().max(h) && e.al() > 0.2 * h && e.y1 > o.y0 - 0.3 * h && e.cy() < o.y0 && e.x0 > (o.x0 + o.x1) / 2.0 && e.x0 - o.x1 < 0.8 * h
+    exponente_a(e, o, h, 0.35 * h)
+}
+
+/// `hueco`: cuánto aire puede haber entre los dos.
+fn exponente_a(e: &Caja, o: &Caja, h: f32, hueco: f32) -> bool {
+    e.al() < 1.1 * o.al().max(h) && e.al() > 0.2 * h && e.y1 > o.y0 - hueco && e.cy() < o.y0 && e.x0 > (o.x0 + o.x1) / 2.0 && e.x0 - o.x1 < 0.8 * h
 }
 
 pub fn agrupar(trazos: &[Trazo]) -> Vec<Grupo> {
@@ -87,7 +92,7 @@ pub fn agrupar(trazos: &[Trazo]) -> Vec<Grupo> {
         let (a, b) = (&cajas[i], &cajas[j]);
         let d = (a.cy() - b.cy()).abs();
         let vacio = || !(0..n).any(|k| k != i && k != j && cajas[k].solape_x(&a.con(b)) > 0.0 && (cajas[k].cy() - a.cy()) * (cajas[k].cy() - b.cy()) < 0.0);
-        i != j && plano(a) && plano(b) && a.solape_x(b) > 0.6 * a.an().max(b.an()) && (d < 0.6 * h || d < 0.9 * a.an().max(b.an()) && vacio())
+        i != j && plano(a) && plano(b) && a.solape_x(b) > 0.35 * a.an().max(b.an()) && (d < 0.6 * h || d < 0.9 * a.an().max(b.an()) && vacio())
     };
     // Rayas largas que no son ni signo menos ni parte de un igual.
     let rayas: Vec<usize> = (0..n)
@@ -330,6 +335,8 @@ fn llaves(trazos: &[Trazo], cajas: &[Caja], h: f32, rayas: &[usize]) -> Vec<(Vec
 pub struct Parentesis {
     pub dentro: Vec<Trazo>,
     pub resto: Vec<Trazo>,
+    /// Lo que sigue, si el paréntesis abre la línea y no lleva exponente.
+    pub detras: Option<Vec<Trazo>>,
 }
 
 /// Cambia cada pareja de barras de valor absoluto por corchetes limpios, que el modelo sí distingue.
@@ -563,8 +570,8 @@ pub fn parentesis(trazos: &[Trazo]) -> Option<Parentesis> {
 /// Las dos filas de «n sobre k».
 type Filas = [Vec<Trazo>; 2];
 
-/// «n sobre k»: un paréntesis con dos filas y sin raya entre ellas, o varios pegados. Devuelve las filas y el resto, con una «a» en su sitio.
-pub fn combinatoria(trazos: &[Trazo]) -> Option<(Vec<Filas>, Vec<Trazo>)> {
+/// «n sobre k»: un paréntesis con dos filas y sin raya entre ellas, o varios pegados. Devuelve las filas y lo demás.
+pub fn combinatoria(trazos: &[Trazo]) -> Option<(Vec<Filas>, Parentesis)> {
     let filas = |dentro: &[Trazo]| {
         let cajas: Vec<Caja> = dentro.iter().map(Caja::de).collect();
         let v = en_filas(&cajas, altura_tipica(&cajas), &(0..dentro.len()).collect::<Vec<_>>());
@@ -598,7 +605,81 @@ pub fn combinatoria(trazos: &[Trazo]) -> Option<(Vec<Filas>, Vec<Trazo>)> {
         filas.push(v);
         fin = otro;
     }
-    Some((filas, partir_en(trazos, &cajas, altos[k], altos[fin], Some(h))?.resto))
+    Some((filas, partir_en(trazos, &cajas, altos[k], altos[fin], Some(h))?))
+}
+
+/// Si empieza por un punto de multiplicar, lo que va detrás.
+pub fn sin_punto(trazos: &[Trazo]) -> Option<Vec<Trazo>> {
+    let i = (0..trazos.len()).min_by(|&a, &b| Caja::de(&trazos[a]).x0.total_cmp(&Caja::de(&trazos[b]).x0))?;
+    let resto = [&trazos[..i], &trazos[i + 1..]].concat();
+    let (p, cajas) = (Caja::de(&trazos[i]), resto.iter().map(Caja::de).collect::<Vec<_>>());
+    let b = cajas.iter().filter(|c| c.al() > 0.3 * altura_tipica(&cajas)).min_by(|a, b| a.x0.total_cmp(&b.x0))?;
+    (p.an().max(p.al()) < 0.25 * b.al() && p.x1 < b.x0 && p.cy() > b.y0 && p.cy() < b.y1 + 0.3 * b.al()).then_some(resto)
+}
+
+/// Junta a su base los exponentes escritos muy arriba, que el modelo toma por un numerador.
+pub fn acercar_exponentes(trazos: &[Trazo]) -> Vec<Trazo> {
+    let mut t = trazos.to_vec();
+    let cajas: Vec<Caja> = t.iter().map(Caja::de).collect();
+    let h = altura_tipica(&cajas);
+    for i in 0..t.len() {
+        let base = (0..t.len()).filter(|&j| j != i && cajas[j].al() > 0.6 * h && cajas[i].y1 < cajas[j].y0 + 0.15 * h && exponente_a(&cajas[i], &cajas[j], h, 0.6 * h)).max_by(|&a, &b| cajas[a].x1.total_cmp(&cajas[b].x1));
+        if let Some(b) = base.map(|j| cajas[j]) {
+            let (dx, dy) = ((b.x1 + 0.05 * h - cajas[i].x0).max(0.0), b.y0 + 0.3 * b.al() - cajas[i].y1);
+            t[i].iter_mut().for_each(|p| *p = [p[0] + dx, p[1] + dy]);
+        }
+    }
+    t
+}
+
+/// Un 0 de un solo trazo: una vuelta entera que acaba donde empezó.
+pub fn es_cero(t: &Trazo) -> bool {
+    let c = Caja::de(t);
+    let v: Vec<[f32; 2]> = t.windows(2).map(|p| [p[1][0] - p[0][0], p[1][1] - p[0][1]]).filter(|d| *d != [0.0, 0.0]).collect();
+    let giro: f32 = v.windows(2).map(|p| (p[0][0] * p[1][1] - p[0][1] * p[1][0]).atan2(p[0][0] * p[1][0] + p[0][1] * p[1][1])).sum();
+    let (a, b) = (t[0], t[t.len() - 1]);
+    c.al() > 8.0 && c.an() > 0.3 * c.al() && c.an() < 1.3 * c.al() && (0.75..1.2).contains(&(giro.abs() / std::f32::consts::TAU)) && (a[0] - b[0]).hypot(a[1] - b[1]) < 0.45 * c.al()
+}
+
+/// Un 1 de un solo trazo: un palo, con o sin el rabito que sube hasta su punta.
+pub fn es_uno(t: &Trazo) -> bool {
+    let c = Caja::de(t);
+    let al = c.al();
+    let k = (0..t.len()).min_by(|&a, &b| t[a][1].total_cmp(&t[b][1])).unwrap_or(0);
+    let b = (k..t.len()).max_by(|&a, &b| t[a][1].total_cmp(&t[b][1])).unwrap_or(k);
+    let (ini, alto, fin) = (t[0], t[k], t[b]);
+    // Al levantar el lápiz queda a veces un ganchito.
+    let gancho = t[b..].iter().all(|p| (p[0] - fin[0]).hypot(p[1] - fin[1]) < 0.22 * al);
+    let baja = |v: &[[f32; 2]], s: f32| v.windows(2).all(|p| s * (p[1][1] - p[0][1]) > -0.06 * al);
+    let recto = |v: &[[f32; 2]]| v.iter().all(|p| (p[0] - alto[0] - (fin[0] - alto[0]) * (p[1] - alto[1]) / (fin[1] - alto[1]).max(1.0)).abs() < 0.15 * al);
+    let (sube, lado) = (ini[1] - alto[1], alto[0] - ini[0]);
+    // El 7 empieza de lado; el 1, subiendo.
+    let rabito = lado < 0.12 * al || sube > 0.5 * lado && sube < 0.85 * al;
+    al > 8.0 && c.an() < 0.65 * al && gancho && fin[1] - alto[1] > 0.95 * al && rabito && lado > -0.12 * al && baja(&t[..=k], -1.0) && baja(&t[k..=b], 1.0) && recto(&t[k..=b])
+}
+
+/// Los puntos sueltos entre dos signos, de izquierda a derecha, y si cada uno multiplica.
+///
+/// El decimal va pegado a sus cifras y en el renglón; el de multiplicar, separado o a media altura.
+pub fn puntos(trazos: &[Trazo]) -> Vec<bool> {
+    let cajas: Vec<Caja> = trazos.iter().map(Caja::de).collect();
+    let h = altura_tipica(&cajas);
+    let mut v: Vec<&Caja> = cajas.iter().filter(|p| p.an().max(p.al()) < 0.2 * h).collect();
+    v.sort_by(|a, b| a.x0.total_cmp(&b.x0));
+    v.into_iter().filter_map(|p| {
+        let grandes = || cajas.iter().filter(|c| c.al() > 0.4 * h && p.cy() > c.y0 && p.cy() < c.y1 + 0.3 * h);
+        // Con algo encima o debajo es el de «!», «i» o «÷».
+        if cajas.iter().any(|c| !std::ptr::eq(c, p) && c.solape_x(p) > 0.0 && (c.cy() - p.cy()).abs() < 1.5 * h) {
+            return None;
+        }
+        let a = grandes().filter(|c| c.x1 <= p.x0).max_by(|a, b| a.x1.total_cmp(&b.x1))?;
+        let b = grandes().filter(|c| c.x0 >= p.x1).min_by(|a, b| a.x0.total_cmp(&b.x0))?;
+        // Entre sus vecinos: unos paréntesis altos agrandan la letra típica.
+        let h = a.al().min(b.al());
+        let sube = (a.y1.min(b.y1) - p.cy()) / h;
+        let hueco = (p.x0 - a.x1).min(b.x0 - p.x1) / h;
+        Some(sube > 0.1 && sube + 0.5 * hueco > 0.3)
+    }).collect()
 }
 
 /// Cuántos «!» hay: un palo con un punto justo debajo.
@@ -637,10 +718,11 @@ fn partir_en(trazos: &[Trazo], cajas: &[Caja], i: usize, j: usize, h: Option<f32
         resto.extend(mover(&elevado, fin + 0.1 * h - e.x0, y - 0.15 * h - e.y1));
         fin += 0.1 * h + e.an();
     }
+    let detras = (antes.is_empty() && elevado.is_empty()).then(|| sigue.iter().map(|&k| trazos[k].clone()).collect());
     if !sigue.is_empty() {
         resto.extend(mover(&sigue, fin + 0.25 * h - juntar(cajas, &sigue).x0, 0.0));
     }
-    Some(Parentesis { dentro: dentro.iter().map(|&k| trazos[k].clone()).collect(), resto })
+    Some(Parentesis { dentro: dentro.iter().map(|&k| trazos[k].clone()).collect(), resto, detras })
 }
 
 /// Separa en filas por la altura de los signos grandes; los pequeños van con su vecino.
@@ -715,7 +797,7 @@ fn iguales(cajas: &[Caja]) -> Vec<Caja> {
     c.iter().enumerate().flat_map(|(i, a)| {
         c[i + 1..].iter().filter(|b| {
             let an = a.an().max(b.an());
-            a.solape_x(b) > 0.6 * an && a.an().min(b.an()) > 0.5 * an && (a.cy() - b.cy()).abs() < an
+            a.solape_x(b) > 0.35 * an && a.an().min(b.an()) > 0.5 * an && (a.cy() - b.cy()).abs() < an
         }).map(|b| a.con(b))
     }).collect()
 }
@@ -816,6 +898,39 @@ mod pruebas {
         let mut t = palabra(0.0, 0.0, 3);
         t.extend([caja(120.0, 0.0, 44.0, 1.0), caja(118.0, 30.0, 44.0, 1.0)]);
         assert_eq!(agrupar(&t).len(), 1);
+    }
+
+    #[test]
+    fn uno_con_rabito() {
+        assert!(es_uno(&vec![[0.0, 11.0], [4.0, 4.0], [6.0, 0.0], [7.0, 10.0], [7.0, 22.0]]));
+        assert!(es_uno(&vec![[6.0, 0.0], [3.0, 11.0], [0.0, 22.0]]));
+        // 7, 2 y n
+        assert!(!es_uno(&vec![[0.0, 1.0], [12.0, 0.0], [8.0, 11.0], [5.0, 22.0]]));
+        assert!(!es_uno(&vec![[0.0, 6.0], [5.0, 0.0], [10.0, 5.0], [0.0, 22.0], [13.0, 21.0]]));
+        assert!(!es_uno(&vec![[0.0, 0.0], [0.0, 22.0], [1.0, 6.0], [8.0, 1.0], [12.0, 22.0]]));
+    }
+
+    #[test]
+    fn cero_de_una_vuelta() {
+        let vuelta = |hasta: f32| -> Trazo { (0..=20).map(|n| n as f32 / 20.0 * hasta).map(|g| [8.0 * g.cos(), 11.0 * g.sin()]).collect() };
+        assert!(es_cero(&vuelta(6.2)));
+        // Una «c» no se cierra.
+        assert!(!es_cero(&vuelta(4.2)));
+    }
+
+    #[test]
+    fn iguales_descolocados() {
+        // Un «=» de verdad: 16 y 20 de ancho, corridos 8.
+        assert!(tiene_igual(&[caja(599.0, 10.0, 16.0, 1.0), caja(607.0, -2.0, 20.0, 1.0)]));
+    }
+
+    #[test]
+    fn punto_que_multiplica() {
+        // «4·5», con las medidas de una letra real, y «4.5».
+        assert_eq!(puntos(&[caja(0.0, 0.0, 18.0, 49.0), caja(32.0, 32.0, 1.0, 1.0), caja(46.0, 6.0, 20.0, 32.0)]), [true]);
+        assert_eq!(puntos(&[caja(0.0, 0.0, 24.0, 40.0), caja(28.0, 38.0, 2.0, 2.0), caja(34.0, 0.0, 24.0, 40.0)]), [false]);
+        // El de «3!» no está entre dos signos.
+        assert!(puntos(&[caja(0.0, 0.0, 24.0, 40.0), caja(34.0, 0.0, 2.0, 28.0), caja(34.0, 38.0, 2.0, 2.0), caja(50.0, 0.0, 24.0, 40.0)]).is_empty());
     }
 
     #[test]

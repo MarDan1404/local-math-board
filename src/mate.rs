@@ -408,6 +408,21 @@ pub fn cifras(s: &str) -> String {
     })
 }
 
+/// Pone «*» donde el punto multiplica. `producto`: lo que se ve en el papel, de izquierda a derecha.
+pub fn repasar_puntos(s: &str, producto: &[bool]) -> String {
+    let c: Vec<char> = s.chars().collect();
+    let decimales = c.iter().filter(|x| **x == '.').count();
+    let todos = c.iter().filter(|x| ".*".contains(**x)).count();
+    let mut n = 0;
+    c.iter().enumerate().map(|(i, &x)| {
+        let visto = if producto.iter().all(|p| *p) { !producto.is_empty() } else { (producto.len() == decimales || producto.len() == todos) && producto.get(n) == Some(&true) };
+        n += (x == '.' || x == '*' && producto.len() == todos) as usize;
+        // Tras un paréntesis o una letra tampoco puede ser un decimal.
+        let tras = i > 0 && (c[i - 1] == ')' || c[i - 1].is_alphabetic());
+        if x == '.' && i > 0 && c.get(i + 1).is_some_and(|d| d.is_alphanumeric() || *d == '(') && (visto || tras) { '*' } else { x }
+    }).collect()
+}
+
 /// Cambia lo de dentro del primer paréntesis escrito por una lectura hecha aparte, si se parecen.
 pub fn repasar_parentesis(f: &str, dentro: &str) -> String {
     let c: Vec<char> = f.chars().collect();

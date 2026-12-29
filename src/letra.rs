@@ -212,7 +212,10 @@ impl Lector {
     /// El modelo falla en sitios distintos según el grosor y el encuadre, así que cuando
     /// duda se compara la lectura con otras y con lo que se ve en el papel.
     pub fn leer_trazos(&self, trazos: &[Trazo]) -> Result<String, Box<dyn Error>> {
-        let s = self.leer(trazos)?.0;
+        let s = mate::repasar_puntos(&self.leer(trazos)?.0, &tinta::puntos(trazos));
+        if let Some(t) = self.repasar_ncr(trazos, &s)? {
+            return Ok(t);
+        }
         if let Some(resto) = tinta::division_anotada(trazos) {
             // El número se lee mejor en su línea que suelto.
             let n = s.strip_suffix(')').and_then(|t| t.rsplit_once('(')).map_or("", |p| p.1.trim_start_matches(['-', '÷', '/', '*', '+']));
@@ -226,6 +229,19 @@ impl Lector {
             }
         }
         Ok(s)
+    }
+
+    /// En «5C3=» el modelo duda con las cifras: se lee cada número por su lado.
+    fn repasar_ncr(&self, trazos: &[Trazo], s: &str) -> Result<Option<String>, Box<dyn Error>> {
+        let Some((n, k)) = s.strip_suffix('=').and_then(|s| s.split_once(['C', 'c'])) else { return Ok(None) };
+        let (n, k) = (mate::cifras(n), mate::cifras(k.trim_start_matches('_').trim_matches(['(', ')'])));
+        let signos = tinta::signos(trazos, &(0..trazos.len()).collect::<Vec<_>>());
+        if [&n, &k].iter().any(|t| t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit())) || signos.len() != n.len() + k.len() + 2 {
+            return Ok(None);
+        }
+        let lee = |v: &[Vec<usize>]| self.numero_suelto(&v.iter().flatten().map(|&i| trazos[i].clone()).collect::<Vec<_>>());
+        let (a, b) = (lee(&signos[..n.len()])?, lee(&signos[n.len() + 1..signos.len() - 1])?);
+        Ok([&a, &b].iter().all(|t| !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())).then(|| format!("{a}C{b}=")))
     }
 
     /// Lee aparte lo de dentro de un paréntesis alto, que el modelo confunde si toca a sus vecinos.
@@ -243,17 +259,30 @@ impl Lector {
 
     /// «n sobre k» entre paréntesis: cada número se lee por su lado, porque el modelo ve una fracción.
     fn por_combinatoria(&self, trazos: &[Trazo]) -> Result<Option<String>, Box<dyn Error>> {
-        let (mut resto, mut pares) = (trazos.to_vec(), vec![]);
+        let (mut resto, mut detras, mut pares) = (trazos.to_vec(), None, vec![]);
         while let Some((v, r)) = tinta::combinatoria(&resto) {
             let mut t = String::new();
             for [n, k] in v {
                 t += &format!("C({},{})", self.numero_suelto(&n)?, self.numero_suelto(&k)?);
             }
             pares.push(t);
-            resto = r;
+            detras = r.detras;
+            resto = r.resto;
         }
         if pares.is_empty() {
             return Ok(None);
+        }
+        // Lo que multiplica se lee mejor suelto que tras la «a», que con un número detrás parece un logaritmo.
+        if let Some(t) = detras.filter(|_| pares.len() == 1) {
+            if t.len() == 2 && tinta::tiene_igual(&t) {
+                return Ok(Some(pares.remove(0) + "="));
+            }
+            if let Some(t) = tinta::sin_punto(&t) {
+                // Entre números, una «z» suelta es un 2.
+                let s = self.leer(&tinta::acercar_exponentes(&t))?.0;
+                let s = if s.contains(['x', 'y']) { s } else { s.replace('z', "2") };
+                return Ok(Some(format!("{}*{s}", pares[0])));
+            }
         }
         // shortcut: con otra «a» en la línea no se sabe cuál es cuál, como en `por_piezas`.
         let leido = self.leer(&resto)?.0;
@@ -267,25 +296,51 @@ impl Lector {
 
     /// Una fila de una combinatoria. Si salen más o menos signos que en el papel, se mira de otra manera.
     fn numero_suelto(&self, t: &[Trazo]) -> Result<String, Box<dyn Error>> {
-        let n = tinta::signos(t, &(0..t.len()).collect::<Vec<_>>()).len();
-        let mut primera = None;
-        for e in ENCUADRES {
-            // Aquí no hay divisiones: «/» es un 1 inclinado.
-            let s = mate::cifras(&self.suelto_en(t, e)?).replace('/', "1");
-            if s.chars().count() == n && s.chars().all(|c| c.is_alphanumeric() || "+-".contains(c)) {
-                return Ok(s);
+        let signos = tinta::signos(t, &(0..t.len()).collect::<Vec<_>>());
+        // El modelo toma «11» por «1n» o por ππ: el 1 y el 0 se conocen por su forma y se lee solo lo demás.
+        let formas: Vec<Option<&str>> = signos.iter().map(|s| match &s[..] {
+            [i] if tinta::es_uno(&t[*i]) => Some("1"),
+            [i] if tinta::es_cero(&t[*i]) => Some("0"),
+            _ => None,
+        }).collect();
+        if formas.iter().any(Option::is_some) {
+            let mut o = String::new();
+            for v in (0..signos.len()).collect::<Vec<_>>().chunk_by(|&a, &b| formas[a] == formas[b]) {
+                if let Some(s) = formas[v[0]] {
+                    o += &s.repeat(v.len());
+                } else {
+                    let resto: Vec<Trazo> = v.iter().flat_map(|&i| &signos[i]).map(|&i| t[i].clone()).collect();
+                    o += &self.numero_entero(&resto, v.len())?;
+                }
             }
-            primera.get_or_insert(s);
+            return Ok(o);
         }
-        Ok(primera.unwrap_or_default())
+        self.numero_entero(t, signos.len())
+    }
+
+    fn numero_entero(&self, t: &[Trazo], n: usize) -> Result<String, Box<dyn Error>> {
+        let mut mejor = (String::new(), 0.0);
+        for (radio, margen, ancho) in ENCUADRES {
+            let (latex, seguridad) = self.leer_imagen(&dibujar(&tinta::con_prefijo(t), radio, margen, ancho))?;
+            let leido = mate::latex_a_texto(&latex);
+            // Aquí no hay divisiones: «/» es un 1 inclinado.
+            let s = mate::cifras(leido.split_once('=').map_or("", |p| p.1)).replace('/', "1");
+            let cuadra = s.chars().count() == n && s.chars().all(|c| c.is_alphanumeric() || "+-".contains(c));
+            // Lo que no cuadra con el papel solo vale si no hay otra cosa.
+            let puntos = if cuadra { 1.0 + seguridad } else { seguridad * 0.5 };
+            if puntos > mejor.1 {
+                mejor = (s, puntos);
+            }
+            if mejor.1 > 1.85 {
+                break;
+            }
+        }
+        Ok(mejor.0)
     }
 
     /// Una letra suelta se lee mejor como «x=3».
     fn suelto(&self, t: &[Trazo]) -> Result<String, Box<dyn Error>> {
-        self.suelto_en(t, ENCUADRES[0])
-    }
-
-    fn suelto_en(&self, t: &[Trazo], (radio, margen, ancho): (f32, f32, f32)) -> Result<String, Box<dyn Error>> {
+        let (radio, margen, ancho) = ENCUADRES[0];
         let s = mate::latex_a_texto(&self.leer_imagen(&dibujar(&tinta::con_prefijo(t), radio, margen, ancho))?.0);
         Ok(s.split_once('=').map_or(String::new(), |p| p.1.to_string()))
     }

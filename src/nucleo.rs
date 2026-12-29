@@ -277,6 +277,14 @@ mod pruebas {
         medir_hoja("pruebas/combinatoria.json", 85);
     }
 
+    /// Cuentas escritas a mano de verdad, y otras compuestas con sus mismos trazos.
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_propio() {
+        medir_hoja("pruebas/propio_real.json", 100);
+        medir_hoja("pruebas/propio.json", 75);
+    }
+
     fn medir_hoja(archivo: &str, minimo: usize) {
         let app = Nucleo::new(Lector::abrir("modelo".as_ref()).map_err(|e| e.to_string()));
         let casos: Vec<Value> = serde_json::from_slice(&std::fs::read(archivo).unwrap()).unwrap();
