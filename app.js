@@ -23,6 +23,17 @@ const T = {
   g0: 'M5 12h14', g1: 'M5 12h14', g2: 'M6 12h12',
   auto: 'M4 10h11M4 16h11M19 3v6M16 6h6', autoNo: 'M5 9h14M5 15h14M5 20L19 4',
   estad: 'M3 20h18M3 17c5 0 5-12 9-12s4 12 9 12M12 5v15',
+  // Más operaciones, «···», «Resolver» y el menú de lo elegido.
+  plano: 'M3 12h18M12 3v18M5 19C7 8 10 8 12 12s5 4 7-7', mapa: 'M9 9.500h6v5H9zM3 3h5v4H3zM16 3h5v4h-5zM16 17h5v4h-5zM8 7l1.500 2.500M16 7l-1.500 2.500M14.500 14.500L16 17', dos: 'M3 8h13v11H3zM8 8V5h13v11h-5M6 12h7M6 15h4',
+  dado: 'M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01', moneda: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 6.500v11M14.500 9h-3.500a1.500 1.500 0 000 3h2a1.500 1.500 0 010 3H9.500', ruleta: 'M12 5a8 8 0 100 16 8 8 0 000-16zM12 5v16M4 13h16M6.300 7.300l11.400 11.400M17.700 7.300L6.300 18.700M10 1.500h4l-2 3z',
+  crono: 'M12 6a7.500 7.500 0 100 15 7.500 7.500 0 000-15zM12 9.500v4l2.500 2M9.500 3h5M12 3v3', comb: 'M7 3C3 8 3 16 7 21M17 3c4 5 4 13 0 18M10 10V5.500M10 7.500c.5-2.500 4-2.500 4 0V10M10.500 13.500v6.500M14 15.500l-3.500 2.500 3.500 2', fact: 'M4 19v-9M4 13c1-4 8-4 8 1v5M18 4v10M18 18.500v.01',
+  ecu: 'M3 8l7 8M10 8l-7 8M14 10h7M14 14h7', inte: 'M17 5c-1.500-2.500-4.500-2-4.500 2v10c0 4-3 4.500-4.500 2', ejes: 'M3 9h18v6H3zM7 9v3M11 9v3M15 9v3M19 9v3',
+  igualar: 'M5 8l2.500-2V18M15.500 8L18 6V18M12 9.500v.01M12 14.500v.01', centro: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 3v5M12 16v5M3 12h5M16 12h5', fundir: 'M9 6a6 6 0 100 12A6 6 0 009 6zM15 6a6 6 0 100 12 6 6 0 000-12z',
+  encaja: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', relleno: 'M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11zM6.500 14h11M8 18h8', corta: 'M7 2v15h15M2 7h15v15',
+  abre: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', rama: 'M3 12h7M14 6h-4v12h4M14 4h7v4h-7zM14 16h7v4h-7z', gira: 'M20 12a8 8 0 11-2.500-5.800M20 3v4h-4',
+  voltea: 'M12 3v18M9 6L3 18h6zM15 6l6 12h-6z', junta: 'M4 4h10v10H4zM10 10h10v10H10z', separa: 'M3 3h7v7H3zM14 14h7v7h-7z',
+  frente: 'M4 4h16M12 20V8M7 13l5-5 5 5', fondo: 'M4 20h16M12 4v12M7 11l5 5 5-5', marcap: 'M6 3h12v18l-6-5-6 5z',
+  exporta: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',
   graf: 'M4 3v17h17M7 15c3 0 4-9 7-9s3 6 6 6', mano: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
   nube: 'M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.2A4.5 4.5 0 0 0 7 18M12 16v-5M9.5 13l2.5-2.5 2.5 2.5', bajar: 'M12 4v11M7 10l5 5 5-5M5 20h14', carp: 'M3 6h6l2 2h10v11H3z', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7', sub: 'M6 15l6-6 6 6', baj: 'M6 9l6 6 6-6', pagM: 'M6 3h8l5 5v13H6zM12 11v6M9 14h6', asa: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
 };
@@ -187,11 +198,16 @@ function medir() {
 }
 function fondo(c, v) {
   if (conf.fondo === 'liso') return;
-  let p = conf.fondo === 'renglones' ? 48 : conf.fondo === 'puntos' ? 28 : 24;
+  let p = { renglones: 48, puntos: 28, hexagonos: 28 }[conf.fondo] || 24;
   while (p * cam.z < 11) p *= conf.fondo === 'cuadros' ? 5 : 2;
   c.strokeStyle = c.fillStyle = conf.oscuro ? '#ffffff' : '#000000';
   const x0 = Math.floor(v[0] / p) * p, y0 = Math.floor(v[1] / p) * p;
-  if (conf.fondo === 'puntos') {
+  if (conf.fondo === 'hexagonos') {
+    // De pie, como en el papel de química orgánica. De cada uno se pintan tres lados; los otros son de sus vecinos.
+    const a = p * Math.sqrt(3), al = p * 1.5; c.globalAlpha = .13; c.lineWidth = 1 / cam.z; c.beginPath();
+    for (let j = Math.floor(v[1] / al) - 1; j * al < v[3] + p; j++) for (let x = (Math.floor(v[0] / a) - 1 + (j & 1) / 2) * a, y = j * al; x < v[2] + a; x += a) { c.moveTo(x - a / 2, y - p / 2); c.lineTo(x, y - p); c.lineTo(x + a / 2, y - p / 2); c.lineTo(x + a / 2, y + p / 2); }
+    c.stroke();
+  } else if (conf.fondo === 'puntos') {
     c.globalAlpha = .2; const r = 1.1 / cam.z;
     for (let x = x0; x < v[2]; x += p) for (let y = y0; y < v[3]; y += p) c.fillRect(x - r, y - r, 2 * r, 2 * r);
   } else {
@@ -375,7 +391,7 @@ async function calcular() {
       if (o.t === 'texto' && aLaVista([o]).length) { cx.font = `${o.tam}px ${LETRA}`; o.texto.split('\n').forEach((l, i) => { if (/[=<>≤≥∫]/.test(l)) textos.push({ id: o.id + ':' + i, x: o.x, y: o.y + i * linTexto(o.tam), w: cx.measureText(l).width, h: linTexto(o.tam), texto: l }); }); }
       if (o.t === 'grafica') o.ecs.forEach((e, i) => { if (e.manual) textos.push({ id: `ec:${o.id}:${i}`, x: 0, y: 1e8 + i * 100, w: 10, h: 50, texto: e.texto }); });
     }
-    const r = await pedir('/api/hoja', { trazos, textos, correcciones: doc.correcciones, grados: conf.grados, monedas: conf.monedas });
+    const r = await pedir('/api/hoja', { trazos, textos, correcciones: doc.correcciones, apilado: doc.apilado, grados: conf.grados, monedas: conf.monedas });
     if (v !== vez) return;
     hoja = r; enlazar(); aprender();
     if (!$('#ficha').hidden && ficha.clave) { const l = r.lineas.find(q => clave(q) === ficha.clave); l ? refrescaFicha(l) : cerrarFicha(); }
@@ -491,7 +507,7 @@ function lugar(l) {
   const [x0, y0, x1, y1] = l.caja;
   if (!l.letra) { const o = obj(l.ids[0].split(':')[0]); if (!o) return null; return { x: x1 + o.tam * .3, y: y1 - o.tam * .32, h: o.tam * .72 }; }
   const ts = l.ids.map(obj).filter(Boolean).map(caja); if (!ts.length) return null;
-  const al = ts.map(c => c[3] - c[1]).sort((a, b) => a - b), gr = al.filter(v => v > al[al.length - 1] * .55), h = lim(gr[gr.length >> 1], 14, hoja.altura * 1.3);
+  const al = ts.map(c => c[3] - c[1]).sort((a, b) => a - b), gr = al.filter(v => v > al[al.length - 1] * .55), h = l.alto || lim(gr[gr.length >> 1], 14, hoja.altura * 1.3);
   if (l.vertical) return { x: x0 + (x1 - x0) * .15, y: y1 + h * 1.35, h };
   const ig = ts.sort((a, b) => b[2] - a[2]).slice(0, 2), m = (Math.min(ig[0][1], ig[1]?.[1] ?? 1e9) + Math.max(ig[0][3], ig[1]?.[3] ?? -1e9)) / 2;
   return { x: x1 + h * .4, y: m + h * .5, h };
@@ -528,13 +544,14 @@ function pintaMate(c) {
       c.strokeStyle = l.tipo === 'error' ? '#ff453a' : '#3b9dff'; c.lineWidth = 3; c.lineCap = 'round'; c.setLineDash([.1, 8]); c.beginPath(); c.moveTo(x0, y1 + 9); c.lineTo(x1, y1 + 9); c.stroke(); c.setLineDash([]);
       zonas.push({ l, c: [x0, y1, x1, y1 + 20], ver: 1 });
     }
+    if (l.tipo === 'duda' && conf.resolver.operaciones) { chip(c, l, tr`Vector`, p, 'vector'); const x = zonas.at(-1).c[2]; chip(c, l, tr`Combinatoria`, { ...p, x: x + 8 / cam.z }, 'combinatoria'); }
     if (l.tipo === 'resultado' && seResuelve(l)) {
       const k = clave(l) + (l.vivo ? 'vivo' : l.resultado); vivas.add(k); if (!visto.has(k)) visto.set(k, ahora);
       if (conf.resultados === 'sugerir' && !(doc.aceptadas || []).includes(clave(l))) { chip(c, l, tr`Resolver`, p, 'resolver'); continue; }
       const f = lim((ahora - visto.get(k)) / 380, 0, 1); if (f < 1) animando = true;
-      c.save(); if (f < 1) { c.beginPath(); c.rect(p.x - 5, p.y - p.h * 2, f * (l.resultado.length + 1) * p.h, p.h * 3.4); c.clip(); }
+      c.save(); if (f < 1) { c.beginPath(); const n = l.componentes?.length || 0; c.rect(p.x - 5, p.y - p.h * (2 + n), f * (l.resultado.length + 1) * p.h, p.h * (3.4 + 2 * n)); c.clip(); }
       // Junto a una fracción escrita a mano hay sitio para otra igual de grande.
-      const apila = (l.exacta || l.algebra) && (l.texto.includes(')/(') ? 1 : .72), w = escribir(c, rotulo(l), p.x, p.y, p.h, acento, apila), alta = apila && l.resultado.includes('/') ? p.h * (apila - .37) : 0; c.restore();
+      const apila = (l.exacta || l.algebra) && (l.texto.includes(')/(') ? 1 : .72), w = l.componentes ? columna(c, l.componentes, p, acento) : escribir(c, rotulo(l), p.x, p.y, p.h, acento, apila), alta = l.componentes ? p.h * .65 * l.componentes.length : apila && l.resultado.includes('/') ? p.h * (apila - .37) : 0; c.restore();
       zonas.push({ l, c: [p.x - 4, p.y - p.h * 1.3 - alta, p.x + w + 4, p.y + p.h * .5 + alta], ver: 1 });
       p.x += w + p.h * .5;
     }
@@ -542,6 +559,13 @@ function pintaMate(c) {
   }
   for (const k of visto.keys()) if (!vivas.has(k)) visto.delete(k);
   if (animando) pintar();
+}
+/** Un vector, en columna y entre paréntesis como se escribe a mano. Devuelve su ancho. */
+function columna(c, v, { x, y, h }, color) {
+  const paso = h * 1.3, m = y - h * .5, alto = paso * v.length / 2 + h * .05, w = Math.max(...v.map((t, i) => escribir(c, lindo(deMotor(t)), x + h * .45, y + (i - (v.length - 1) / 2) * paso, h, color)));
+  c.strokeStyle = color; c.lineWidth = h * .09; c.lineCap = 'round'; c.beginPath();
+  for (const [a, b] of [[x + h * .3, x - h * .05], [x + w + h * .6, x + w + h * .95]]) { c.moveTo(a, m - alto); c.quadraticCurveTo(b, m, a, m + alto); }
+  c.stroke(); return w + h * .9;
 }
 const rotuloGrafica = l => l.dim === 3 ? tr`Insertar gráfica 3D` : l.clase === 'int' ? tr`Insertar área` : tr`Insertar gráfica`;
 function chip(c, l, t, p, hace) {
@@ -555,9 +579,12 @@ function igualEn(x, y) {
   return hoja.lineas.find(l => l.letra && seResuelve(l) && l.ids.every(obj) && !l.vertical && l.texto.endsWith('=') && y > l.caja[1] && y < l.caja[3] && x <= l.caja[2] + 3 &&
     x > Math.min(...l.ids.map(i => caja(obj(i))).sort((a, b) => b[2] - a[2]).slice(0, 2).map(c => c[0])) - 3);
 }
+/** Lo que es «5 sobre 2» entre paréntesis en toda esta pizarra: 'vector' o 'combinatoria'. */
+function apilar(que) { doc.apilado = que; cambio(); calcularLuego(0); }
 function usarZona(z, e) {
   if (z.hace === 'graficar') return doc.objetos.some(o => o.t === 'grafica' && o.ecs.some(q => q.ids.some(i => z.l.ids.includes(i)))) || graficar(z.l);
   if (z.hace === 'resolver') { doc.aceptadas = [...(doc.aceptadas || []), clave(z.l)]; guardarLuego(); return pintar(); }
+  if (z.hace) return apilar(z.hace);
   abrirFicha(z.l, e.clientX, e.clientY);
 }
 
@@ -591,6 +618,7 @@ function refrescaFicha(l) {
   const b = (t, h, k = 'sec') => { const q = document.createElement('button'); q.className = k; q.textContent = t; q.onclick = h; a.append(q); };
   if (l.resultado || l.valor) b(tr`Copiar`, () => navigator.clipboard.writeText(deMotor(l.resultado || l.valor)).then(() => aviso(tr`Copiado`), () => aviso(tr`No se pudo copiar`)));
   if (l.exacto) b(l.exacta ? tr`En decimal` : l.exacto.includes('π') ? tr`En términos de π` : tr`En fracción`, () => { doc.formas = { ...doc.formas, [clave(l)]: l.exacta ? 'decimal' : 'exacta' }; guardarLuego(); refrescaFicha(l); pintar(); });
+  if (l.apilada && doc.apilado) { const q = doc.apilado === 'vector'; b(q ? tr`Es una combinatoria` : tr`Es un vector`, () => { cerrarFicha(); apilar(q ? 'combinatoria' : 'vector'); }); a.lastChild.title = tr`Cambia toda la pizarra`; }
   if (dibujable(l)) {
     b(rotuloGrafica(l), () => graficar(l), 'pri');
     const g = doc.objetos.filter(o => o.t === 'grafica' && o.dim === l.dim).pop(); if (g) b(tr`Añadir a la gráfica`, () => { unirEn(g, [ecuacion(l, g.ecs.length)]); cerrarFicha(); });
@@ -843,18 +871,23 @@ function fichaEjes(o) {
 // ---------------------------------------------------------------- Estadística
 /** Lo que se puede pedir de cada distribución, y los datos que necesita. */
 const PIDE = {
-  normal: { '≤': ['P(X ≤ b)', 'b'], '≥': ['P(X ≥ a)', 'a'], entre: ['P(a ≤ X ≤ b)', 'ab'], inversa: [tr`Hallar b: P(X ≤ b) = …`, 'q'] },
+  normal: { '≤': ['P(X ≤ b)', 'b'], '≥': ['P(X ≥ a)', 'a'], entre: ['P(a ≤ X ≤ b)', 'ab'], inversa: [tr`Hallar b: P(X ≤ b) = …`, 'q'], z: [tr`Hallar z: P(Z ≤ z) = …`, 'q'] },
   binomial: { '=': ['P(X = k)', 'a'], '≤': ['P(X ≤ b)', 'b'], '<': ['P(X < b)', 'b'], '≥': ['P(X ≥ a)', 'a'], '>': ['P(X > a)', 'a'], entre: ['P(a ≤ X ≤ b)', 'ab'] },
 };
 const DATO = { m: tr`Media μ`, s: tr`Desviación σ`, n: tr`Ensayos n`, p: tr`Probabilidad p`, a: 'a', b: 'b', q: tr`Probabilidad` };
 /** «X ~ N(100, 15²): P(X ≤ 120)», con los números puestos. */
 function textoEstad(d, { m, s, n, p, a, b, q, que }) {
+  if (que === 'z') return `Z ~ N(0, 1): P(Z ≤ z) = ${q}, z`;
   const x = d === 'normal' ? `X ~ N(${m}, ${/^[\d.,]+$/.test(s) ? s : `(${s})`}²)` : `X ~ B(${n}, ${p})`;
   return `${x}: ` + (que === 'entre' ? `P(${a} ≤ X ≤ ${b})` : que === 'inversa' ? `P(X ≤ b) = ${q}, b` : `P(X ${que} ${'≤<'.includes(que) ? b : a})`);
 }
+/** Pone la ficha junto al botón «Más operaciones». */
+function juntoAlBoton(f) { const q = $('#paleta [data-u=masop]').getBoundingClientRect(); const v = $('#paleta').classList.contains('vertical'); f.style.left = lim(!v ? q.left - 130 : q.left < innerWidth / 2 ? q.right + 12 : q.left - 312, 12, innerWidth - 312) + 'px'; f.style.top = (v ? lim(q.top, 60, Math.max(60, innerHeight - f.offsetHeight - 60)) : q.top < innerHeight / 2 ? lim(q.bottom + 12, 60, Math.max(60, innerHeight - f.offsetHeight - 12)) : Math.max(60, q.top - f.offsetHeight - 40)) + 'px'; }
+/** Los datos que pide cada cálculo: los de la distribución y los de la pregunta. La z es siempre de media 0 y desviación 1. */
+const pideDist = (d, que) => que === 'z' ? '' : d === 'normal' ? 'ms' : 'np';
 /** Los datos de una distribución, con el resultado al momento. Con `o`, cambia los de esa gráfica. */
 function fichaEstad(o) {
-  const f = $('#ficha'); if (!o && !f.hidden && ficha.estad) return cerrarFicha();
+  const f = $('#ficha');
   $('#opciones').hidden = true; f.hidden = false; ficha = { estad: true }; const mia = ficha, e = o?.ecs[0];
   let d = e?.expr || 'normal', turno = 0; const v = { m: '0', s: '1', n: '10', p: '0.5', a: '', b: '', q: '', que: '≤', ...e?.vars };
   const pinta = () => {
@@ -863,24 +896,54 @@ function fichaEstad(o) {
     f.querySelector('.cerrar').onclick = cerrarFicha;
     for (const [k, t] of [['normal', tr`Normal`], ['binomial', tr`Binomial`]]) boton(f.querySelector('.dist'), t, () => { d = k; pinta(); }, { pulsado: d === k }).className = 'sec';
     const s = f.querySelector('select'); for (const [k, [t]] of Object.entries(PIDE[d])) s.add(new Option(t, k, false, k === v.que)); s.onchange = () => { v.que = s.value; pinta(); f.querySelectorAll('.tres')[1].querySelector('input').focus(); };
-    [d === 'normal' ? 'ms' : 'np', PIDE[d][v.que][1]].forEach((ks, i) => { for (const k of ks) { const l = document.createElement('label'), q = document.createElement('input'); q.type = 'text'; q.inputMode = 'decimal'; q.value = v[k]; q.oninput = () => { v[k] = q.value.trim(); calcula(); }; q.onkeydown = t => { if (t.key === 'Enter') f.querySelector('.pri').click(); }; l.append(v.que === '=' && k === 'a' ? 'k' : DATO[k], q); f.querySelectorAll('.tres')[i].append(l); } });
+    [pideDist(d, v.que), PIDE[d][v.que][1]].forEach((ks, i) => { for (const k of ks) { const l = document.createElement('label'), q = document.createElement('input'); q.type = 'text'; q.inputMode = 'decimal'; q.value = v[k]; q.oninput = () => { v[k] = q.value.trim(); calcula(); }; q.onkeydown = t => { if (t.key === 'Enter') f.querySelector('.pri').click(); }; l.append(v.que === '=' && k === 'a' ? 'k' : DATO[k], q); f.querySelectorAll('.tres')[i].append(l); } });
     boton(f.querySelector('.acc'), o ? tr`Cambiar la gráfica` : tr`Insertar gráfica`, pon).className = 'pri'; calcula();
   };
-  const usa = () => Object.fromEntries([...(d === 'normal' ? 'ms' : 'np'), ...PIDE[d][v.que][1], 'que'].map(k => [k, v[k]]));
+  const usa = () => ({ ...(v.que === 'z' && { m: '0', s: '1' }), ...Object.fromEntries([...pideDist(d, v.que), ...PIDE[d][v.que][1], 'que'].map(k => [k, v[k]])) });
   const pide = u => pedir('/api/grafica', { clase: 'prob', expr: d, vars: u, grados: conf.grados, monedas: conf.monedas, x0: 0, x1: 1 });
   const calcula = async () => {
     const n = ++turno, u = usa(); let r, m = ''; if (!Object.values(u).includes('')) try { r = await pide(u); } catch (q) { m = q.message; } if (n !== turno || ficha !== mia) return;
     f.querySelector('.sale').textContent = r ? textoEstad(d, u).split(': ')[1] + ' = ' + cifra(r.valor) : ''; f.querySelector('.error').textContent = m; f.querySelector('.pri').disabled = !r;
-    f.querySelector('.pista').textContent = r && d === 'binomial' ? tr`Media np = ${cifra(r.media)} · Varianza np(1−p) = ${cifra(r.varianza)}` : tr`Puedes escribir 0.25 o 1/4.`;
+    f.querySelector('.pista').textContent = r && d === 'binomial' ? tr`Media np = ${cifra(r.media)} · Varianza np(1−p) = ${cifra(r.varianza)}`  : r && v.que !== 'z' && r.z.some(z => z !== null) ? r.z.filter(z => z !== null).map((z, i, l) => `z${l.length > 1 && v.que === 'entre' ? '₁₂'[i] : ''} = ${cifra(z)}`).slice(0, v.que === 'entre' ? 2 : 1).join(' · ') : tr`Puedes escribir 0.25 o 1/4.`;
   };
   const pon = async () => {
     const u = usa(), t = textoEstad(d, u); let r; try { r = await pide(u); } catch (q) { return f.querySelector('.error').textContent = q.message; } if (ficha !== mia) return;
-    const ec = { clase: 'prob', expr: d, vars: u, ejes: ['X'], par: [], funs: [], nombre: d === 'normal' ? 'f' : 'P', texto: t, c: e?.c || CURVAS[1] }; cerrarFicha();
+    const ec = { clase: 'prob', expr: d, vars: u, ejes: [v.que === 'z' ? 'Z' : 'X'], par: [], funs: [], nombre: d === 'normal' ? 'f' : 'P', texto: t, c: e?.c || CURVAS[1] }; cerrarFicha();
     if (o) { const g = obj(o.id); if (g) parche(g.id, { v: r.vista, ecs: [{ ...e, ...ec }, ...g.ecs.slice(1)] }); return menuSel(); }
     const id = nid(), [x, y] = aMundo(innerWidth / 2, innerHeight / 2); anadir({ id, t: 'grafica', dim: 2, x: x - 240, y: y - 180, w: 480, h: 360, v: r.vista, a: -.7, b: .55, ecs: [{ ...ec, ids: ['estad:' + id] }] }); elegir('sel'); sel = new Set([id]); menuSel(); pintar();
   };
-  pinta(); if (o) alLado(f, o); else { const q = $('#paleta [data-u=estad]').getBoundingClientRect(); f.style.left = lim(q.left - 130, 12, innerWidth - 312) + 'px'; f.style.top = (q.top < innerHeight / 2 ? lim(q.bottom + 12, 60, Math.max(60, innerHeight - f.offsetHeight - 12)) : Math.max(60, q.top - f.offsetHeight - 40)) + 'px'; }
+  pinta(); o ? alLado(f, o) : juntoAlBoton(f);
   f.querySelector('.tres input').select();
+}
+
+// ---------------------------------------------------------------- Combinatoria y factorial
+const CUENTAS = { comb: [tr`Combinatoria`, ['n', 'k']], fact: [tr`Factorial`, ['n']] };
+/** «n sobre k» o «n!», con el resultado al momento. */
+function fichaCuenta(d) {
+  const f = $('#ficha'); $('#opciones').hidden = true; f.hidden = false; ficha = { cuenta: true }; const mia = ficha, v = { n: '5', k: '2' }; let turno = 0;
+  // Con coma decimal, los dos números se separan con «;».
+  const texto = () => d === 'fact' ? `${/^\d+$/.test(v.n) ? v.n : `(${v.n})`}!=` : `C(${v.n}${/,/.test(v.n + v.k) ? ';' : ','} ${v.k})=`;
+  const pinta = () => {
+    f.innerHTML = `<div class="fila"><div class="grande ex">${CUENTAS[d][0]}</div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><div class="fila dist"></div><div class="fila tres"></div><div class="grande sale" role="status"></div><small class="pista"></small><div class="error" role="alert"></div><div class="acc fila"></div>`;
+    f.querySelector('.cerrar').onclick = cerrarFicha; f.querySelector('.pista').textContent = d === 'comb' ? tr`Maneras de elegir k entre n, sin orden. A mano: 5C2, C(5,2) o el 5 sobre el 2 entre paréntesis.` : tr`n! = n·(n−1)·…·2·1. A mano: 5!`;
+    for (const k in CUENTAS) boton(f.querySelector('.dist'), CUENTAS[k][0], () => { d = k; pinta(); }, { pulsado: d === k }).className = 'sec';
+    for (const k of CUENTAS[d][1]) { const l = document.createElement('label'), q = document.createElement('input'); q.type = 'text'; q.inputMode = 'decimal'; q.value = v[k]; q.oninput = () => { v[k] = q.value.trim(); calcula(); }; q.onkeydown = t => { if (t.key === 'Enter') f.querySelector('.pri').click(); }; l.append(k, q); f.querySelector('.tres').append(l); }
+    boton(f.querySelector('.acc'), tr`Poner en la pizarra`, pon).className = 'pri'; calcula(); f.querySelector('.tres input').select();
+  };
+  const calcula = async () => {
+    const n = ++turno, t = texto(); let r, m = '';
+    if (CUENTAS[d][1].every(k => v[k])) try { r = (await pedir('/api/hoja', { trazos: [], textos: [{ id: 'c', x: 0, y: 0, w: 1, h: 1, texto: t }], correcciones: {}, grados: conf.grados, monedas: conf.monedas })).lineas[0]; if (r?.resultado === undefined) { m = r?.mensaje || 'La operación no está completa'; r = null; } } catch (q) { m = q.message; }
+    if (n !== turno || ficha !== mia) return;
+    f.querySelector('.sale').textContent = r ? t.replace('=', ' = ') + lindo(deMotor(r.resultado)) : ''; f.querySelector('.error').textContent = deMotor(m); f.querySelector('.pri').disabled = !r;
+  };
+  const pon = () => { const [x, y] = aMundo(innerWidth / 2, innerHeight / 2), o = medirTexto({ id: nid(), t: 'texto', x, y, tam: 30, texto: texto(), c: color }); o.x -= o.w / 2; o.y -= o.h / 2; cerrarFicha(); anadir(o); elegir('sel'); sel = new Set([o.id]); menuSel(); pintar(); };
+  pinta(); juntoAlBoton(f);
+}
+/** Lo que hay en «Más operaciones». Una nueva se añade aquí. */
+const OPERACIONES = [[tr`Estadística`, () => fichaEstad(), 'estad'], [CUENTAS.comb[0], () => fichaCuenta('comb'), 'comb'], [CUENTAS.fact[0], () => fichaCuenta('fact'), 'fact']];
+function masOperaciones() {
+  const o = $('#opciones'); if (!o.hidden && o.dataset.mas === 'operaciones') { o.hidden = true; return; }
+  cerrarFicha(); o.innerHTML = ''; o.hidden = false; o.dataset.mas = 'operaciones'; for (const [t, h, i] of OPERACIONES) boton(o, t, h, { ico: i }); colocarBarra();
 }
 
 // ---------------------------------------------------------------- Menú circular
@@ -1204,30 +1267,48 @@ function menuSel() {
   const m = $('#contexto'); if (!sel.size || util !== 'sel' || mat || editando || ficha.ejes) { m.hidden = true; return; }
   const os = [...sel].map(obj), o = os[0], uno = os.length === 1; m.innerHTML = ''; m.hidden = false;
   const todos = p => { poner(doc.objetos.map(q => sel.has(q.id) ? { ...q, ...(typeof p === 'function' ? p(q) : p) } : q)); menuSel(); };
-  const gs = os.filter(q => q.t === 'grafica'); if (gs.length > 1) boton(m, tr`Fusionar gráficas`, () => fusionar(gs)).classList.add('pri');
+  const gs = os.filter(q => q.t === 'grafica'); if (gs.length > 1) boton(m, tr`Fusionar gráficas`, () => fusionar(gs), { ico: 'fundir' }).classList.add('pri');
   if (os.every(q => ['trazo', 'texto', 'figura', 'flecha'].includes(q.t))) colores(m, os.every(q => q.m) ? MARCAS : PLUMAS, o.c, c => todos({ c }));
   if (os.every(q => q.t === 'nota')) colores(m, NOTAS, o.c, c => todos({ c }));
   if (uno && o.t === 'grafica') {
-    if (o.ecs[0]?.clase === 'prob') boton(m, tr`Datos`, () => fichaEstad(obj(o.id))).classList.add('pri');
-    boton(m, tr`Ecuaciones`, () => fichaGrafica(obj(o.id))); if (o.dim === 2) { boton(m, tr`Ejes y escala`, () => fichaEjes(obj(o.id))); boton(m, tr`Igualar ejes`, () => vista(obj(o.id), 'igualar')); boton(m, tr`Centrar origen`, () => vista(obj(o.id), 'origen')); }
-    if (doc.objetos.some(q => q.t === 'grafica' && q.id !== o.id && q.dim === o.dim)) boton(m, tr`Fusionar con…`, () => { fundiendo = o.id; m.hidden = true; aviso(tr`Toca la otra gráfica`); }).title = tr`Pasar las curvas de otra gráfica a esta`;
-    boton(m, tr`Mejor vista`, () => vista(obj(o.id), 'mejor')); boton(m, '−', () => vista(obj(o.id), 'zoom-')).title = tr`Alejar la gráfica`; boton(m, '+', () => vista(obj(o.id), 'zoom+')).title = tr`Acercar la gráfica`;
+    if (o.ecs[0]?.clase === 'prob') boton(m, tr`Datos`, () => fichaEstad(obj(o.id)), { ico: 'estad' }).classList.add('pri');
+    boton(m, tr`Ecuaciones`, () => fichaGrafica(obj(o.id)), { ico: 'ecu' }); if (o.dim === 2) { boton(m, tr`Ejes y escala`, () => fichaEjes(obj(o.id)), { ico: 'ejes' }); boton(m, tr`Igualar ejes`, () => vista(obj(o.id), 'igualar'), { ico: 'igualar' }); boton(m, tr`Centrar origen`, () => vista(obj(o.id), 'origen'), { ico: 'centro' }); }
+    if (doc.objetos.some(q => q.t === 'grafica' && q.id !== o.id && q.dim === o.dim)) boton(m, tr`Fusionar con…`, () => { fundiendo = o.id; m.hidden = true; aviso(tr`Toca la otra gráfica`); }, { ico: 'fundir' }).title = tr`Pasar las curvas de otra gráfica a esta`;
+    boton(m, tr`Mejor vista`, () => vista(obj(o.id), 'mejor'), { ico: 'encaja' }); boton(m, '−', () => vista(obj(o.id), 'zoom-')).title = tr`Alejar la gráfica`; boton(m, '+', () => vista(obj(o.id), 'zoom+')).title = tr`Acercar la gráfica`;
   }
-  if (uno && o.t === 'figura') boton(m, tr`Relleno`, () => todos({ relleno: !o.relleno }), { pulsado: !!o.relleno });
-  if (uno && o.t === 'flecha') boton(m, tr`Punta`, () => todos({ lisa: !o.lisa }), { pulsado: !o.lisa });
-  if (uno && o.t === 'imagen') boton(m, tr`Recortar`, () => { if (o.rot) return aviso(tr`Quita el giro antes de recortar`); recorte = o.id; m.hidden = true; aviso(tr`Arrastra sobre la parte que quieres conservar`); });
-  if (uno && o.t === 'pdf') boton(m, tr`Abrir`, () => verPdf(o));
-  if (uno && o.t === 'nodo') boton(m, tr`Añadir rama`, () => rama(o));
-  if (uno && ['dado', 'moneda', 'ruleta'].includes(o.t)) boton(m, o.t === 'ruleta' ? tr`Girar` : tr`Lanzar`, () => azar(obj(o.id)));
-  if (os.every(q => q.t === 'tarjeta')) boton(m, tr`Voltear`, () => voltear([...sel]));
-  if (uno && ['texto', 'nota', 'figura', 'nodo', 'tarjeta', 'ruleta', 'flecha'].includes(o.t)) boton(m, tr`Editar`, () => editar(obj(o.id)));
-  if (!uno) { const g = o.g && os.every(q => q.g === o.g); boton(m, g ? tr`Desagrupar` : tr`Agrupar`, () => { const id = nid(); todos({ g: g ? undefined : id }); }); }
-  boton(m, tr`Al frente`, () => { const s = new Set(elegidos()); poner([...doc.objetos.filter(q => !s.has(q)), ...s]); });
-  boton(m, tr`Al fondo`, () => { const s = new Set(elegidos()); poner([...s, ...doc.objetos.filter(q => !s.has(q))]); });
-  boton(m, tr`Plantilla`, guardarPlantilla).title = tr`Guardar como plantilla`; boton(m, tr`Exportar`, () => exportar('png', true)).title = tr`Exportar la selección a PNG`;
+  if (uno && o.t === 'figura') boton(m, tr`Relleno`, () => todos({ relleno: !o.relleno }), { ico: 'relleno', pulsado: !!o.relleno });
+  if (uno && o.t === 'flecha') boton(m, tr`Punta`, () => todos({ lisa: !o.lisa }), { ico: 'flecha', pulsado: !o.lisa });
+  if (uno && o.t === 'imagen') boton(m, tr`Recortar`, () => { if (o.rot) return aviso(tr`Quita el giro antes de recortar`); recorte = o.id; m.hidden = true; aviso(tr`Arrastra sobre la parte que quieres conservar`); }, { ico: 'corta' });
+  if (uno && o.t === 'pdf') boton(m, tr`Abrir`, () => verPdf(o), { ico: 'abre' });
+  if (uno && o.t === 'nodo') boton(m, tr`Añadir rama`, () => rama(o), { ico: 'rama' });
+  if (uno && ['dado', 'moneda', 'ruleta'].includes(o.t)) boton(m, o.t === 'ruleta' ? tr`Girar` : tr`Lanzar`, () => azar(obj(o.id)), { ico: 'gira' });
+  if (os.every(q => q.t === 'tarjeta')) boton(m, tr`Voltear`, () => voltear([...sel]), { ico: 'voltea' });
+  if (uno && ['texto', 'nota', 'figura', 'nodo', 'tarjeta', 'ruleta', 'flecha'].includes(o.t)) boton(m, tr`Editar`, () => editar(obj(o.id)), { ico: 'lapiz' });
+  if (!uno) { const g = o.g && os.every(q => q.g === o.g); boton(m, g ? tr`Desagrupar` : tr`Agrupar`, () => { const id = nid(); todos({ g: g ? undefined : id }); }, { ico: g ? 'separa' : 'junta' }); }
+  boton(m, tr`Al frente`, () => { const s = new Set(elegidos()); poner([...doc.objetos.filter(q => !s.has(q)), ...s]); }, { ico: 'frente' });
+  boton(m, tr`Al fondo`, () => { const s = new Set(elegidos()); poner([...s, ...doc.objetos.filter(q => !s.has(q))]); }, { ico: 'fondo' });
+  boton(m, tr`Plantilla`, guardarPlantilla, { ico: 'marcap' }).title = tr`Guardar como plantilla`; boton(m, tr`Exportar`, () => exportar('png', true), { ico: 'exporta' }).title = tr`Exportar la selección a PNG`;
   boton(m, tr`Duplicar`, () => pegarObjetos(elegidos()), { ico: 'dup' }); boton(m, tr`Eliminar`, quitarSel, { ico: 'bas' });
   const c = cajaSel(), [x, y] = aPant((c[0] + c[2]) / 2, c[1]), [, y2] = aPant(0, c[3]), w = m.offsetWidth, h = m.offsetHeight; m.style.left = lim(x - w / 2, 12, innerWidth - w - 12) + 'px'; m.style.top = (y - h - 48 > 54 ? y - h - 48 : lim(y2 + 18, 54, innerHeight - h - 84)) + 'px';
 }
+// ---------------------------------------------------------------- El nombre de cada icono
+const CON_ROTULO = '#paleta [title],#opciones [title],#contexto [title],header [title]', rotuloIcono = document.createElement('div');
+rotuloIcono.id = 'rotulo'; rotuloIcono.hidden = true; rotuloIcono.setAttribute('aria-hidden', 'true'); document.body.append(rotuloIcono);
+let conRotulo = null, relojRotulo, largo = false;
+function quitaRotulo() { clearTimeout(relojRotulo); if (conRotulo) conRotulo.title ||= conRotulo.dataset.titulo; conRotulo = null; rotuloIcono.hidden = true; }
+/** Sale enseguida y también con el lápiz; el del navegador se vacía mientras tanto para que no salgan dos. */
+function ponRotulo(b) {
+  quitaRotulo(); if (!b.isConnected || !b.title) return;
+  conRotulo = b; rotuloIcono.textContent = b.dataset.titulo = b.title; b.title = ''; rotuloIcono.hidden = false;
+  const r = b.getBoundingClientRect(), w = rotuloIcono.offsetWidth, h = rotuloIcono.offsetHeight, v = b.closest('#paleta.vertical');
+  rotuloIcono.style.left = lim(v ? (r.left < innerWidth / 2 ? r.right + 8 : r.left - w - 8) : r.left + (r.width - w) / 2, 6, innerWidth - w - 6) + 'px'; rotuloIcono.style.top = (v ? r.top + (r.height - h) / 2 : r.bottom + h + 12 < innerHeight ? r.bottom + 6 : r.top - h - 6) + 'px';
+}
+document.addEventListener('pointerover', e => { if (e.pointerType === 'touch') return; const b = e.target.closest?.(CON_ROTULO) || null; if (b && b === conRotulo) return; quitaRotulo(); if (b && !e.buttons) relojRotulo = setTimeout(ponRotulo, 200, b); });
+// Con el dedo no hay cursor: el nombre sale al mantener pulsado, y soltar no activa el botón.
+document.addEventListener('pointerdown', e => { quitaRotulo(); largo = false; const b = e.pointerType === 'touch' && e.target.closest?.(CON_ROTULO); if (b) relojRotulo = setTimeout(() => { ponRotulo(b); largo = true; }, 450); }, true);
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, () => { clearTimeout(relojRotulo); if (largo) relojRotulo = setTimeout(quitaRotulo, 1200); }, true);
+document.addEventListener('click', e => { if (largo) { largo = false; e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('contextmenu', e => { if (largo || e.pointerType === 'touch' && e.target.closest?.(CON_ROTULO)) e.preventDefault(); });
 function quitarSel() { if (!sel.size) return; poner(doc.objetos.filter(o => !sel.has(o.id) && !sel.has(o.en) && !(o.t === 'flecha' && [o.a.id, o.b.id].some(i => sel.has(i))))); sel.clear(); cerrarFicha(); menuSel(); }
 function pegarObjetos(os, en) {
   const ids = new Map(os.map(o => [o.id, nid()])), gs = new Map(), c = unirCajas(os.map(caja)), dx = en ? en[0] - (c[0] + c[2]) / 2 : 24, dy = en ? en[1] - (c[1] + c[3]) / 2 : 24;
@@ -1327,7 +1408,7 @@ function paraLatex(n) {
     // Lo dibujado en un plano ya sale en la imagen del plano.
     if (os.length && os.every(enPlano)) continue;
     // Lo que no se entiende o se leyó con dudas va como se escribió.
-    v.push([l.caja[1], (l.tipo === 'error' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.exacta || l.algebra ? l.resultado.replace(/([\d\p{L}^_]+)\/(?:\(([\d\p{L}^_]+)\)|([\d\p{L}^_]+))/gu, (q, a, b, c) => `((${a})/(${b || c}))`) : l.resultado : null }, l.ids]);
+    v.push([l.caja[1], (l.tipo === 'error' || l.tipo === 'duda' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.exacta || l.algebra ? l.resultado.replace(/([\d\p{L}^_]+)\/(?:\(([\d\p{L}^_]+)\)|([\d\p{L}^_]+))/gu, (q, a, b, c) => `((${a})/(${b || c}))`) : l.resultado : null }, l.ids]);
   }
   const mete = (y, x) => { const i = v.findIndex(q => q[0] > y); v.splice(i < 0 ? v.length : i, 0, [y, x]); };
   for (const o of doc.objetos) {
@@ -1502,7 +1583,7 @@ async function quitarPagina() {
 const pasar = f => { if (!accion) f(); };
 /** El contador de la cabecera y, si está abierta, la tira de miniaturas. */
 function tira() {
-  const n = numPaginas(), a = doc.pagina || 0, p = $('#paginas'); $('#b-pag').textContent = `${a + 1} / ${n}`; $('#b-pag').setAttribute('aria-expanded', !!conf.paginas); $('#b-ant').disabled = !a; $('#b-sig').disabled = a === n - 1;
+  const n = numPaginas(), a = doc.pagina || 0, p = $('#paginas'); $('#b-pag').textContent = `${a + 1}/${n}`; $('#b-pag').setAttribute('aria-expanded', !!conf.paginas); $('#b-ant').disabled = !a; $('#b-sig').disabled = a === n - 1;
   p.hidden = !conf.paginas; if (p.hidden) return; const y = p.scrollTop; p.innerHTML = '';
   for (let i = 0; i < n; i++) {
     const b = document.createElement('button'), m = document.createElement('i'); b.className = 'pag'; m.style.backgroundImage = /^data:image\/[\w+;=,/]+$/.test(miniDe(i)) ? `url(${miniDe(i)})` : ''; b.setAttribute('aria-label', tr`Página ${i + 1}`); if (i === a) b.setAttribute('aria-current', 'page'); b.append(m, i + 1); b.onclick = () => pasar(() => irPagina(i)); p.append(b);
@@ -1522,7 +1603,7 @@ function panelAjustes() {
   <label>${tr`Letra de los resultados`}<select data-k="miLetra"><option value="true">${tr`La mía`}</option><option value="false">${tr`Letra manuscrita`}</option></select></label>
   <label>${tr`Tema`}<select data-k="oscuro"><option value="true">${tr`Oscuro`}</option><option value="false">${tr`Claro`}</option></select></label>
   <label>${tr`Barra de herramientas`}<select data-k="arriba"><option value="false">${tr`Flotante`}</option><option value="true">${tr`Arriba, junto al nombre`}</option></select></label>
-  <label>${tr`Papel`}<select data-k="fondo"><option value="puntos">${tr`Puntos`}</option><option value="cuadros">${tr`Cuadrícula`}</option><option value="renglones">${tr`Renglones`}</option><option value="liso">${tr`Liso`}</option></select></label>
+  <label>${tr`Papel`}<select data-k="fondo"><option value="puntos">${tr`Puntos`}</option><option value="cuadros">${tr`Cuadrícula`}</option><option value="renglones">${tr`Renglones`}</option><option value="hexagonos">${tr`Hexágonos (química)`}</option><option value="liso">${tr`Liso`}</option></select></label>
   <h3>${tr`Trazos`}</h3><label>${tr`Tipo de trazo`}<select data-k="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
   ${[['lapiz', tr`Tres grosores para escribir`], ['marca', tr`Tres grosores del resaltador`]].map(([k, t]) => `<label>${t}<span class="tres" data-g="${k}">${[tr`Pequeño`, tr`Mediano`, tr`Grande`].map(n => `<input type="number" min="0.5" max="120" step="0.5" aria-label="${n}" title="${n}">`).join('')}</span></label>`).join('')}
   <h3>${tr`Atajos`}</h3><details class="atajos"><summary>${tr`Combinaciones de teclas`}</summary><div></div></details>
@@ -1543,7 +1624,7 @@ function panelAjustes() {
 }
 
 // ---------------------------------------------------------------- Paleta
-const UTILES = [['resolver', 'auto', tr`Resolver`], 0, ['sel', 'sel', tr`Seleccionar`], ['mano', 'mano', tr`Mover la vista`], 0, ['lapiz', 'lapiz', tr`Lápiz`], ['marca', 'marca', tr`Resaltador`], ['goma', 'goma', tr`Goma`], ['laser', 'laser', tr`Puntero láser`], 0, ['texto', 'texto', tr`Texto y operaciones`], ['nota', 'nota', tr`Nota adhesiva`], ['figura', 'fig', tr`Figuras`], ['flecha', 'flecha', tr`Flecha`], ['foto', 'foto', tr`Imagen o PDF`], ['estad', 'estad', tr`Estadística`], ['mas', 'mas', tr`Más herramientas`]];
+const UTILES = [['resolver', 'auto', tr`Resolver`], 0, ['sel', 'sel', tr`Seleccionar`], ['mano', 'mano', tr`Mover la vista`], 0, ['lapiz', 'lapiz', tr`Lápiz`], ['marca', 'marca', tr`Resaltador`], ['goma', 'goma', tr`Goma`], ['laser', 'laser', tr`Puntero láser`], 0, ['texto', 'texto', tr`Texto y operaciones`], ['nota', 'nota', tr`Nota adhesiva`], ['figura', 'fig', tr`Figuras`], ['flecha', 'flecha', tr`Flecha`], ['foto', 'foto', tr`Imagen o PDF`], ['masop', 'mate', tr`Más operaciones`], ['mas', 'mas', tr`Más herramientas`]];
 /** Pone la barra en la cabecera (`conf.arriba`) o flotando en `conf.barra`, y sus opciones al lado. `x` e `y` van de 0 a 1 en el hueco libre, para que valgan con cualquier tamaño de ventana. */
 function colocarBarra() {
   const p = $('#paleta'), o = $('#opciones'), c = $('header'), arriba = !!conf.arriba, { x, y, v } = arriba ? { x: .5, y: 0, v: false } : { ...BARRA, ...conf.barra };
@@ -1577,12 +1658,12 @@ function agarre() {
   };
   return b;
 }
-function paleta() { for (const [b, id, t] of [['#b-deshacer', 'deshacer', tr`Deshacer`], ['#b-rehacer', 'rehacer', tr`Rehacer`], ['#b-menos', 'alejar', tr`Alejar`], ['#b-mas', 'acercar', tr`Acercar`], ['#b-zoom', 'todo', tr`Ver todo`]]) $(b).title = conAtajo(t, id); const p = $('#paleta'); p.innerHTML = ''; if (!conf.arriba) p.append(agarre()); for (const u of UTILES) { if (!u) { p.append(document.createElement('hr')); continue; } const b = document.createElement('button'); const no = u[0] === 'resolver' && !conf.resolver.todo, t = (n => ACCIONES[u[0]] ? conAtajo(n, u[0]) : n)(no ? tr`Resolver, desactivado` : u[2]); b.innerHTML = ico(no ? 'autoNo' : u[1]); b.title = t; b.dataset.u = u[0]; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', util === u[0]); b.onclick = () => u[0] === 'foto' ? $('#archivo').click() : u[0] === 'mas' ? mas() : u[0] === 'estad' ? fichaEstad() : u[0] === 'resolver' ? ($('#opciones').hidden || $('#opciones').dataset.mas !== 'resolver' ? panelResolver() : $('#opciones').hidden = true) : util === u[0] && !$('#opciones').hidden ? $('#opciones').hidden = true : (elegir(u[0]), opciones()); p.append(b); } colocarBarra(); }
+function paleta() { for (const [b, id, t] of [['#b-deshacer', 'deshacer', tr`Deshacer`], ['#b-rehacer', 'rehacer', tr`Rehacer`], ['#b-menos', 'alejar', tr`Alejar`], ['#b-mas', 'acercar', tr`Acercar`], ['#b-zoom', 'todo', tr`Ver todo`]]) $(b).title = conAtajo(t, id); const p = $('#paleta'); p.innerHTML = ''; if (!conf.arriba) p.append(agarre()); for (const u of UTILES) { if (!u) { p.append(document.createElement('hr')); continue; } const b = document.createElement('button'); const no = u[0] === 'resolver' && !conf.resolver.todo, t = (n => ACCIONES[u[0]] ? conAtajo(n, u[0]) : n)(no ? tr`Resolver, desactivado` : u[2]); b.innerHTML = ico(no ? 'autoNo' : u[1]); b.title = t; b.dataset.u = u[0]; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', util === u[0]); b.onclick = () => u[0] === 'foto' ? $('#archivo').click() : u[0] === 'mas' ? mas() : u[0] === 'masop' ? masOperaciones() : u[0] === 'resolver' ? ($('#opciones').hidden || $('#opciones').dataset.mas !== 'resolver' ? panelResolver() : $('#opciones').hidden = true) : util === u[0] && !$('#opciones').hidden ? $('#opciones').hidden = true : (elegir(u[0]), opciones()); p.append(b); } colocarBarra(); }
 /** Qué se resuelve solo y qué no: para explicar un ejercicio sin que la respuesta estorbe. */
 function panelResolver() {
   const o = $('#opciones'), v = conf.resolver; o.innerHTML = ''; o.hidden = false; o.dataset.mas = 'resolver';
-  for (const [k, t] of [['todo', tr`Resolver`], ['operaciones', tr`Operaciones`], ['ecuaciones', tr`Ecuaciones`], ['calculo', tr`Integrales y derivadas`], ['graficas', tr`Insertar gráfica`]]) {
-    const b = boton(o, (v[k] ? '✓ ' : '') + t, () => { conf.resolver = { ...v, [k]: !v[k] }; guardaConf(); cerrarFicha(); paleta(); panelResolver(); pintar(); }, { pulsado: v[k] && v.todo });
+  for (const [k, t, i] of [['todo', tr`Resolver`, 'auto'], ['operaciones', tr`Operaciones`, 'mate'], ['ecuaciones', tr`Ecuaciones`, 'ecu'], ['calculo', tr`Integrales y derivadas`, 'inte'], ['graficas', tr`Insertar gráfica`, 'graf']]) {
+    const b = boton(o, t, () => { conf.resolver = { ...v, [k]: !v[k] }; guardaConf(); cerrarFicha(); paleta(); panelResolver(); pintar(); }, { ico: i, pulsado: v[k] && v.todo });
     b.disabled = k !== 'todo' && !v.todo; if (k === 'todo') o.append(document.createElement('hr'));
   }
 }
@@ -1592,6 +1673,11 @@ function muestraTrazo(k) {
   const l = document.createElement('canvas'), g = l.getContext('2d'), p = []; l.width = 72; l.height = 56; l.className = 'onda'; g.scale(2, 2);
   for (let i = 0; i <= 30; i++) p.push(3 + i, 14 - Math.sin(i / 30 * 2 * Math.PI) * 6, .15 + .75 * Math.sin(i / 30 * Math.PI));
   pintaTrazo(g, { p, c: 'auto', w: k === 'pincel' ? 5 : 4, k }); return l;
+}
+/** La propia figura en pequeño, como icono. */
+function muestraFigura(k) {
+  const l = document.createElement('canvas'), g = l.getContext('2d'), r = new Path2D(), d = new Path2D(); l.width = 72; l.height = 56; l.className = 'onda'; g.scale(2, 2); g.translate(8, 5);
+  FIGURAS[k][1](r, 20, 18, d); g.strokeStyle = tinta('auto'); g.lineWidth = 1.5; g.lineJoin = 'round'; g.stroke(r); g.globalAlpha = .4; g.stroke(d); return l;
 }
 function ponColor(c) { if (util === 'marca') { conf.colorMarca = c; guardaConf(); } else { color = c; if (util !== 'lapiz') elegir('lapiz'); } opciones(); }
 function opciones() {
@@ -1606,14 +1692,14 @@ function opciones() {
     n.value = conf.libre[k]; n.onfocus = usar; n.oninput = () => { usar(); if (n.valueAsNumber > 0) { conf.libre = { ...conf.libre, [k]: lim(n.valueAsNumber, .5, 120) }; guardaConf(); } }; n.onblur = () => n.value = conf.libre[k]; o.append(l);
     if (k === 'lapiz') { raya(); for (const [t, nom] of Object.entries(TIPOS)) boton(o, nom, () => { conf.tipo = t; guardaConf(); opciones(); }, { ico: 'x', pulsado: conf.tipo === t }).replaceChildren(muestraTrazo(t)); }
   }
-  if (util === 'figura') for (const [k, [t]] of Object.entries(FIGURAS)) boton(o, t, () => { figura = k; opciones(); }, { pulsado: figura === k });
+  if (util === 'figura') for (const [k, [t]] of Object.entries(FIGURAS)) boton(o, t, () => { figura = k; opciones(); }, { ico: 'x', pulsado: figura === k }).replaceChildren(muestraFigura(k));
 }
 async function mas() {
   const o = $('#opciones'); if (!o.hidden && o.dataset.mas === '1') { o.hidden = true; delete o.dataset.mas; return; } o.innerHTML = ''; o.hidden = false; o.dataset.mas = 1; const [x, y] = aMundo(innerWidth / 2, innerHeight / 2);
   const pon = (q, ed) => { const n = { id: nid(), x: x - q.w / 2, y: y - q.h / 2, ...q }; anadir(n); o.hidden = true; elegir('sel'); sel = new Set([n.id]); menuSel(); if (ed) setTimeout(() => editar(n)); };
-  boton(o, tr`Plano cartesiano`, () => pon({ t: 'grafica', dim: 2, w: 420, h: 340, v: { x0: -10, x1: 10, y0: -8.1, y1: 8.1 }, a: -.7, b: .55, ecs: [] }) || fichaEjes(obj([...sel][0]))); boton(o, tr`Mapa mental`, () => pon({ t: 'nodo', w: 190, h: 64, texto: '', c: '#ff9f0a' }, 1));
-  boton(o, tr`Tarjeta de dos caras`, () => pon({ t: 'tarjeta', w: 220, h: 140, texto: '', dorso: '' }, 1)); boton(o, tr`Dado`, () => pon({ t: 'dado', w: 90, h: 90, v: 5 })); boton(o, tr`Moneda`, () => pon({ t: 'moneda', w: 100, h: 100, v: 1 }));
-  boton(o, tr`Ruleta`, () => pon({ t: 'ruleta', w: 300, h: 300, ang: 0, op: [tr`Uno`, tr`Dos`, tr`Tres`, tr`Cuatro`] })); boton(o, tr`Temporizador`, () => { o.hidden = true; const m = +(prompt(tr`¿Cuántos minutos?`, '5') || '').replace(',', '.'); if (m > 0) contar(m * 60); });
+  boton(o, tr`Plano cartesiano`, () => pon({ t: 'grafica', dim: 2, w: 420, h: 340, v: { x0: -10, x1: 10, y0: -8.1, y1: 8.1 }, a: -.7, b: .55, ecs: [] }) || fichaEjes(obj([...sel][0])), { ico: 'plano' }); boton(o, tr`Mapa mental`, () => pon({ t: 'nodo', w: 190, h: 64, texto: '', c: '#ff9f0a' }, 1), { ico: 'mapa' });
+  boton(o, tr`Tarjeta de dos caras`, () => pon({ t: 'tarjeta', w: 220, h: 140, texto: '', dorso: '' }, 1), { ico: 'dos' }); boton(o, tr`Dado`, () => pon({ t: 'dado', w: 90, h: 90, v: 5 }), { ico: 'dado' }); boton(o, tr`Moneda`, () => pon({ t: 'moneda', w: 100, h: 100, v: 1 }), { ico: 'moneda' });
+  boton(o, tr`Ruleta`, () => pon({ t: 'ruleta', w: 300, h: 300, ang: 0, op: [tr`Uno`, tr`Dos`, tr`Tres`, tr`Cuatro`] }), { ico: 'ruleta' }); boton(o, tr`Temporizador`, () => { o.hidden = true; const m = +(prompt(tr`¿Cuántos minutos?`, '5') || '').replace(',', '.'); if (m > 0) contar(m * 60); }, { ico: 'crono' });
   for (const [i, p] of (await plantillas()).entries()) { const b = boton(o, p.nombre, e => { if (e.shiftKey) { if (confirm(tr`¿Borrar la plantilla «${p.nombre}»?`)) plantillas().then(l => pedir('/api/pizarra/plantillas', { lista: l.filter((_, j) => j !== i) })).then(() => o.hidden = true, q => aviso(q.message)); } else { o.hidden = true; pegarObjetos(p.os, [x, y]); } }); b.classList.add('sec'); b.title = tr`Plantilla. Mayús+clic para borrarla`; }
 }
 function contar(s) { const r = $('#reloj'), fin = Date.now() + s * 1e3; r.hidden = false; clearInterval(contar.t); const f = () => { const q = Math.max(0, Math.ceil((fin - Date.now()) / 1e3)); r.innerHTML = ''; r.append(`${q / 60 | 0}:${String(q % 60).padStart(2, '0')}`); boton(r, tr`Quitar`, () => { clearInterval(contar.t); r.hidden = true; }, { ico: 'x' }); if (!q) { clearInterval(contar.t); aviso(tr`Se acabó el tiempo`); } }; f(); contar.t = setInterval(f, 500); }
