@@ -70,6 +70,13 @@ fn tex(c: &[char]) -> String {
                     i = b + 1;
                 } else if let Some(f) = cierre(c, ini) {
                     let d = &c[ini + 1..f];
+                    // «(5;2)» es un vector, salvo que sean los datos de una función.
+                    let filas = partir(d, ';');
+                    if filas.len() > 1 && filas.iter().all(|f| !f.is_empty()) && !antes.is_some_and(char::is_alphabetic) {
+                        o += &format!("\\begin{{pmatrix}}{}\\end{{pmatrix}}", filas.iter().map(|f| tex(f).trim().to_string()).collect::<Vec<_>>().join(" \\\\ "));
+                        i = f + 1;
+                        continue;
+                    }
                     let sola = !d.is_empty() && fraccion(d, 0).is_some_and(|(_, b)| b + 1 == d.len());
                     // En sin((a)/(b)) los paréntesis son de la función.
                     if sola && !antes.is_some_and(char::is_alphabetic) {
@@ -302,6 +309,8 @@ mod pruebas {
             ("root(3;27)+sqrt(x+1)", r"\sqrt[3]{27}+\sqrt{x+1}"),
             ("∞ (diverge)", r"\infty  (\text{diverge})"),
             ("3C(5,2)+C(n; 1)", r"3\binom{5}{2}+\binom{n}{1}"),
+            ("3(5;2)=", r"3\begin{pmatrix}5 \\ 2\end{pmatrix}="),
+            ("(6; -5)", r"\begin{pmatrix}6 \\ -5\end{pmatrix}"),
             ("1,5*2", r"1{,}5\cdot 2"),
             ("50%", r"50\%"),
             ("2.6  (a = 1)", r"2.6\quad (a = 1)"),

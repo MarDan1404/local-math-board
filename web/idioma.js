@@ -139,6 +139,11 @@ const TEXTOS = {
   "Puedes escribir 0.25 o 1/4.": ["You can type 0.25 or 1/4.", "Можно писать 0.25 или 1/4.", "Du kannst 0.25 oder 1/4 schreiben.", "Vous pouvez écrire 0.25 ou 1/4."],
 
   // ---- Combinatoria y factorial
+  "Vector": ["Vector", "Вектор", "Vektor", "Vecteur"],
+  "Es un vector": ["It’s a vector", "Это вектор", "Es ist ein Vektor", "C’est un vecteur"],
+  "Es una combinatoria": ["It’s a combination", "Это сочетание", "Es ist eine Kombination", "C’est une combinaison"],
+  "Cambia toda la pizarra": ["Changes the whole board", "Меняет всю доску", "Ändert die ganze Tafel", "Change tout le tableau"],
+  "Hexágonos (química)": ["Hexagons (chemistry)", "Шестиугольники (химия)", "Sechsecke (Chemie)", "Hexagones (chimie)"],
   "Combinatoria": ["Combinations", "Сочетания", "Kombinationen", "Combinaisons"],
   "Factorial": ["Factorial", "Факториал", "Fakultät", "Factorielle"],
   "Maneras de elegir k entre n, sin orden. A mano: 5C2, C(5,2) o el 5 sobre el 2 entre paréntesis.": ["Ways to choose k out of n, in any order. By hand: 5C2, C(5,2) or 5 over 2 in parentheses.", "Сколькими способами можно выбрать k из n без учёта порядка. От руки: 5C2, C(5,2) или 5 над 2 в скобках.", "Möglichkeiten, k aus n ohne Reihenfolge zu wählen. Von Hand: 5C2, C(5,2) oder 5 über 2 in Klammern.", "Façons de choisir k parmi n, sans ordre. À la main : 5C2, C(5,2) ou 5 au-dessus de 2 entre parenthèses."],
@@ -474,6 +479,7 @@ const MOTOR = {
   "«{}» está fuera de lugar": ["“{}” is out of place", "«{}» не на своём месте", "„{}“ steht an der falschen Stelle", "« {} » n’est pas à sa place"],
   "Falta la cantidad que quieres convertir": ["The amount to convert is missing", "Нет величины для перевода", "Die umzurechnende Menge fehlt", "Il manque la quantité à convertir"],
   "«{}» no está declarada todavía": ["“{}” is not defined yet", "«{}» ещё не задано", "„{}“ ist noch nicht definiert", "« {} » n’est pas encore définie"],
+  "Con vectores solo se suma, se resta y se multiplica": ["Vectors can only be added, subtracted and multiplied", "Векторы можно только складывать, вычитать и умножать", "Vektoren kann man nur addieren, subtrahieren und multiplizieren", "Les vecteurs ne peuvent qu’être additionnés, soustraits et multipliés"],
   "La combinatoria necesita dos enteros, de 0 en adelante": ["Combinations need two whole numbers, 0 or greater", "Сочетаниям нужны два целых числа, не меньше 0", "Kombinationen brauchen zwei ganze Zahlen ab 0", "Les combinaisons demandent deux entiers, à partir de 0"],
   "El factorial necesita un entero positivo": ["The factorial needs a positive integer", "Факториалу нужно целое положительное число", "Die Fakultät braucht eine positive ganze Zahl", "La factorielle demande un entier positif"],
   "Esas unidades no se pueden convertir entre sí": ["Those units can’t be converted into each other", "Эти единицы нельзя перевести друг в друга", "Diese Einheiten lassen sich nicht ineinander umrechnen", "Ces unités ne sont pas convertibles entre elles"],

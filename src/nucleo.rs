@@ -127,7 +127,29 @@ pub fn hoja(app: &Nucleo, v: &Value) -> Res<Value> {
                         None => app.leer(&trazos, &g.trazos)?,
                     },
                 };
+                let suyos: Vec<Trazo> = g.trazos.iter().map(|&i| trazos[i].clone()).collect();
+                let elegido = &v["apilado"];
+                let filas = if g.llave.is_none() { tinta::combinatoria(&suyos) } else { None };
+                let mut otro = env.clone();
                 r = mate::linea(&texto, correccion.is_none(), &mut env, &aj);
+                // «5 sobre 2» también es un vector: si las dos cosas tienen sentido, se pregunta una vez por pizarra.
+                if filas.is_some() && correccion.is_none() && texto.contains("C(") && texto.ends_with('=') {
+                    let vector = mate::en_vector(&texto);
+                    let v = mate::linea(&vector, false, &mut otro, &aj);
+                    if v["tipo"] == "resultado" {
+                        let ambigua = r["tipo"] == "resultado";
+                        match elegido.as_str() {
+                            Some("combinatoria") if ambigua => {}
+                            None if ambigua => r = json!({"tipo": "duda", "texto": texto}),
+                            _ => (r, env) = (v, otro),
+                        }
+                        r["apilada"] = json!(ambigua);
+                    }
+                }
+                // El alto de sus cifras: el de los paréntesis haría enorme el resultado.
+                if let Some((v, _)) = &filas {
+                    r["alto"] = json!(v.iter().flatten().flatten().map(|t| tinta::Caja::de(t).al()).fold(0.0, f32::max));
+                }
                 if r["tipo"] == "nada" && !texto.contains('=') {
                     continue;
                 }
@@ -268,7 +290,8 @@ mod pruebas {
     }
 
     fn acierta(app: &Nucleo, c: &Value) -> bool {
-        let r = hoja(app, &json!({"trazos": c["p"].as_array().unwrap().iter().enumerate().map(|(i, p)| json!({"id": i.to_string(), "p": p})).collect::<Vec<_>>()})).unwrap();
+        let trazos: Vec<Value> = c["p"].as_array().unwrap().iter().enumerate().map(|(i, p)| json!({"id": i.to_string(), "p": p})).collect();
+        let r = hoja(app, &json!({"trazos": trazos, "apilado": "combinatoria"})).unwrap();
         let campo = |k: &str| r["lineas"].as_array().unwrap().iter().filter_map(|l| l[k].as_str().map(String::from)).collect::<Vec<_>>();
         let leido = campo("texto");
         // Donde una cuenta se escribe de varias maneras cuenta el resultado, no el texto.

@@ -336,6 +336,12 @@ pub fn combinatoria_a_mano(s: &str) -> String {
     if par { format!("{a}C({b}") } else { format!("{a}cos({b}") }
 }
 
+/// Lo leído de «n sobre k», tomado como vector: «3C(5,2)» es «3(5;2)».
+pub fn en_vector(s: &str) -> String {
+    let mut p = s.split("C(");
+    p.next().unwrap_or("").to_string() + &p.map(|t| format!("({}", t.replacen(',', ";", 1))).collect::<String>()
+}
+
 /// Una x hecha con dos rayas es idéntica a × y casi a +: solo es signo si tiene algo a cada lado.
 pub fn arreglar(s: &str) -> String {
     let c: Vec<char> = s.chars().collect();
@@ -1334,12 +1340,15 @@ impl Lec<'_> {
             }
             Tok::Op('(') => {
                 let fuera = std::mem::take(&mut self.abs);
-                let e = self.suma()?;
+                let mut v = vec![self.suma()?];
+                while self.come(';') {
+                    v.push(self.suma()?);
+                }
                 self.abs = fuera;
                 if !self.come(')') {
                     return Err("Falta cerrar un paréntesis".into());
                 }
-                Ok(e)
+                Ok(if v.len() > 1 { Exp::Fun("vec".into(), v) } else { v.remove(0) })
             }
             Tok::Op('|') => {
                 let fuera = std::mem::replace(&mut self.abs, true);
@@ -1443,6 +1452,44 @@ fn unir(a: &Cant, b: &Cant, div: bool, d: Dim) -> Option<Unidad> {
             cero: 0.0,
         }),
         _ => None,
+    }
+}
+
+const NO_VECTOR: &str = "Con vectores solo se suma, se resta y se multiplica";
+
+fn con_vector(e: &Exp) -> bool {
+    matches!(e, Exp::Fun(n, _) if n == "vec") || hijos(e).into_iter().any(con_vector)
+}
+
+/// Una cuenta con vectores como «(5;2)»: sus componentes, o una sola si sale un número.
+fn vectorial(e: &Exp, env: &Entorno, grados: bool) -> Result<Vec<Cant>, String> {
+    let v = |e: &Exp| vectorial(e, env, grados);
+    let op = |o: char, a: &Cant, b: &Cant| valor(&Exp::Bin(o, Box::new(Exp::Val(a.clone())), Box::new(Exp::Val(b.clone()))), env, grados);
+    let escalar = |a: &[Cant], b: &[Cant]| -> Result<Cant, String> {
+        let mut t = a.iter().zip(b).map(|(a, b)| op('*', a, b)).collect::<Result<Vec<_>, _>>()?.into_iter();
+        let uno = t.next().ok_or(NO_VECTOR)?;
+        t.try_fold(uno, |s, x| op('+', &s, &x))
+    };
+    match e {
+        e if !con_vector(e) => Ok(vec![valor(e, env, grados)?]),
+        Exp::Fun(n, c) if n == "vec" => c.iter().map(|c| valor(c, env, grados)).collect(),
+        Exp::Neg(a) => v(a)?.into_iter().map(|c| valor(&Exp::Neg(Box::new(Exp::Val(c))), env, grados)).collect(),
+        Exp::Fun(n, a) if n == "abs" => {
+            let a = v(&a[0])?;
+            Ok(vec![valor(&Exp::Fun("sqrt".into(), vec![Exp::Val(escalar(&a, &a)?)]), env, grados)?])
+        }
+        Exp::Bin(o, a, b) => {
+            let (a, b) = (v(a)?, v(b)?);
+            match (o, a.len(), b.len()) {
+                (_, 1, 1) => Ok(vec![op(*o, &a[0], &b[0])?]),
+                ('+' | '-', n, m) if n == m => a.iter().zip(&b).map(|(a, b)| op(*o, a, b)).collect(),
+                ('*', 1, _) => b.iter().map(|b| op('*', &a[0], b)).collect(),
+                ('*' | '/', _, 1) => a.iter().map(|a| op(*o, a, &b[0])).collect(),
+                ('*', n, m) if n == m => Ok(vec![escalar(&a, &b)?]),
+                _ => Err(NO_VECTOR.into()),
+            }
+        }
+        _ => Err(NO_VECTOR.into()),
     }
 }
 
@@ -1565,6 +1612,7 @@ pub fn valor(e: &Exp, env: &Entorno, grados: bool) -> Result<Cant, String> {
             let hay = ev(&args[1])?.v.is_finite();
             if hay { ev(&args[0])? } else { Cant::num(f64::NAN) }
         }
+        Exp::Fun(n, _) if n == "vec" => return Err(NO_VECTOR.into()),
         Exp::Fun(n, args) => {
             let a = ev(&args[0])?;
             if matches!(n.as_str(), "abs" | "round" | "floor" | "ceil") {
@@ -1930,6 +1978,12 @@ fn linea_directa(texto: &str, letra: bool, env: &mut Entorno, aj: &Ajustes) -> V
             Ok(e) => e,
             Err(m) => return error(m),
         };
+        if con_vector(&e) {
+            return match vectorial(&e, env, aj.grados).and_then(|v| v.iter().map(texto_cant).collect::<Result<Vec<_>, _>>()) {
+                Ok(v) => json!({"tipo": "resultado", "componentes": if v.len() > 1 { json!(v) } else { Value::Null }, "resultado": if v.len() > 1 { format!("({})", v.join("; ")) } else { v.concat() }, "texto": texto}),
+                Err(m) => error(m),
+            };
+        }
         // Una derivada sin valores se responde con su fórmula, y se puede dibujar.
         if deriva(&e) {
             let mut libre = env.clone();
@@ -2340,6 +2394,20 @@ mod pruebas {
             hoja(&[t], false);
             hoja(&[t], true);
         }
+    }
+
+    #[test]
+    fn vectores() {
+        for (t, v) in [
+            ("(5;2)=", "(5; 2)"), ("(5;2)+(1;3)=", "(6; 5)"), ("(5;2)-(1;3)=", "(4; -1)"), ("3(6;2)=", "(18; 6)"), ("-(6;2)/4=", "(-1.5; -0.5)"), ("(5;2)*(4;1)=", "22"), ("(5;2)(4;1)=", "22"),
+            ("|(3;4)|=", "5"), ("(1;2;3)*(4;5;6)+1=", "33"), ("(1;2)*((3;4)+(1;1))=", "14"),
+        ] {
+            assert_eq!(res(t), v, "{t}");
+        }
+        for t in ["(5;2)+1=", "(5;2)+(1;2;3)=", "1/(5;2)=", "(5;2)^2=", "(5;2)!=", "sin((5;2))=", "(5;x)=", "y=(5;2)x", "v=(5;2)", "(;2)=", "(5;)="] {
+            assert_eq!(hoja(&[t], false)["tipo"], if t.starts_with("y=") { "grafica" } else { "error" }, "{t}");
+        }
+        assert_eq!(en_vector("3C(6,2)+C(-1,2)="), "3(6;2)+(-1;2)=");
     }
 
     #[test]

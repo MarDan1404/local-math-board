@@ -40,7 +40,7 @@ Lo que dibujas dentro (trazos, figuras, flechas o texto) queda sujeto al plano: 
 
 ## Más operaciones
 
-El botón **Más operaciones**, en la barra, abre Estadística, Combinatoria y Factorial.
+El botón **Más operaciones**, en la barra, abre Estadística, Combinatoria y Factorial. El nombre de cada icono sale al pasar el cursor, o al mantener pulsado con el dedo.
 
 **Combinatoria** y **Factorial** dan el resultado al escribir los números; **Poner en la pizarra** deja la cuenta escrita. También se leen a mano y con teclado:
 
@@ -48,6 +48,8 @@ El botón **Más operaciones**, en la barra, abre Estadística, Combinatoria y F
 |---|---|
 | `5!=`, `5!/(2!·3!)=` | 120, 10 |
 | 5 sobre 2 entre paréntesis (a mano), `5C2=`, `C(5,2)=`, ⁵C₂, C₅² | 10 |
+
+El 5 sobre el 2 también puede ser un vector. La primera vez, al escribir el igual, la pizarra pregunta «Vector» o «Combinatoria», y la respuesta vale para toda esa pizarra. Para cambiarla, toca un resultado y elige «Es un vector» o «Es una combinatoria». Los vectores se suman, se restan y se multiplican por un número; el producto de dos es el escalar. Con teclado se escriben `(5;2)+(1;3)=`.
 
 En C₅² el mayor es n, porque cada país lo pone en un sitio. Si has dado valor a la `C`, `5C2` sigue siendo una multiplicación.
 
@@ -78,6 +80,8 @@ En **Ajustes → Barra de herramientas** también puedes fijarla arriba, junto a
 ## Páginas y carpetas
 
 Cada pizarra puede tener varias páginas. Arriba a la derecha, `‹ 1 / 3 ›` pasa de una a otra (también RePág y AvPág) y el botón de la hoja añade una detrás de la abierta (Ctrl+Intro). Al tocar el número se abre la tira de miniaturas, donde se suben, bajan, duplican o eliminan. Una página eliminada deja una copia en `notas/papelera`.
+
+El papel se elige en Ajustes: puntos, cuadrícula, renglones, hexágonos (para química) o liso.
 Cada página tiene su propio deshacer, y sus variables no pasan a las demás. El PDF, las imágenes y el LaTeX llevan todas las páginas; el PNG de Ajustes y la impresión, solo la abierta.
 
 En **Mis pizarras** están las carpetas: se crean, se renombran y se quitan ahí. El icono de carpeta junto a cada pizarra la mueve. Quitar una carpeta no borra sus pizarras.
