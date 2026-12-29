@@ -143,7 +143,7 @@ const UNIDADES: &[(&str, f64, f64, Dim)] = &[
 const FUNCIONES: &[&str] = &[
     "sin", "sen", "cos", "tan", "tg", "asin", "acos", "atan", "arcsin", "arccos", "arctan", "arcsen", "sinh",
     "cosh", "tanh", "asinh", "acosh", "atanh", "ln", "log", "exp", "sqrt", "cbrt", "abs", "sec", "csc", "cot",
-    "round", "floor", "ceil", "root",
+    "round", "floor", "ceil", "root", "binom",
 ];
 
 /// Ajustes que valen para toda la hoja.
@@ -253,6 +253,14 @@ fn plano(c: &[char]) -> String {
                             o += &format!(" sqrt({})", plano(&grupo(c, &mut i)));
                         }
                     }
+                    "binom" | "dbinom" | "tbinom" => {
+                        let a = plano(&grupo(c, &mut i));
+                        let b = plano(&grupo(c, &mut i));
+                        if o.trim_end().ends_with(char::is_alphabetic) {
+                            o.push('·');
+                        }
+                        o += &format!("C({a},{b})");
+                    }
                     "times" | "cdot" | "ast" => o.push('*'),
                     "div" => o.push('÷'),
                     "circ" | "degree" => o.push('°'),
@@ -296,6 +304,8 @@ fn plano(c: &[char]) -> String {
                 let g: String = plano(&grupo(c, &mut i)).split_whitespace().collect();
                 if g.chars().all(|x| x.is_alphanumeric()) {
                     o += &format!("_{g} ");
+                } else if g.contains(',') && o.trim_end().ends_with(['C', 'c']) {
+                    o += &format!("({g})");
                 } else {
                     o += &g;
                 }
@@ -314,6 +324,16 @@ fn plano(c: &[char]) -> String {
 pub fn latex_a_texto(s: &str) -> String {
     // El modelo separa cada símbolo con un espacio que no estaba en el papel.
     plano(&s.chars().collect::<Vec<_>>()).split_whitespace().collect()
+}
+
+/// «cos(5,2)» y «c(5,2)» son «C(5,2)»: nadie escribe a mano el coseno de 5,2 con coma y sin más decimales.
+pub fn combinatoria_a_mano(s: &str) -> String {
+    let Some((a, b)) = s.split_once("cos(") else { return s.into() };
+    let par = b.split_once(')').and_then(|(d, _)| d.split_once(',')).is_some_and(|(n, k)| {
+        matches!((n.parse::<u32>(), k.parse::<u32>()), (Ok(n), Ok(k)) if n >= k)
+    });
+    let b = combinatoria_a_mano(b);
+    if par { format!("{a}C({b}") } else { format!("{a}cos({b}") }
 }
 
 /// Una x hecha con dos rayas es idéntica a × y casi a +: solo es signo si tiene algo a cada lado.
@@ -514,6 +534,105 @@ struct Ctx<'a> {
 }
 
 impl Ctx<'_> {
+    /// «5C2», «C(5,2)», «⁵C₂», «C₅²»: todas pasan a «binom(5;2)».
+    fn combinaciones(&self, s: &str) -> String {
+        if !s.contains(['C', 'c']) {
+            return s.into();
+        }
+        let c: Vec<char> = s.chars().collect();
+        let (mut o, mut i) = (String::new(), 0);
+        while i < c.len() {
+            if let Some((n, k, fin, corte)) = self.combinacion(&c, i, &o) {
+                o.truncate(corte);
+                if o.trim_end().ends_with(|x: char| x.is_ascii_digit()) {
+                    o.push('*');
+                }
+                o += &format!("binom({};{})", self.combinaciones(&n), self.combinaciones(&k));
+                i = fin;
+            } else {
+                o.push(c[i]);
+                i += 1;
+            }
+        }
+        o
+    }
+
+    /// La combinatoria cuya «C» está en `i`: n, k, dónde acaba y dónde empieza en `o`, lo ya copiado.
+    fn combinacion(&self, c: &[char], i: usize, o: &str) -> Option<(String, String, usize, usize)> {
+        // A mano, la «C» se lee muchas veces como minúscula.
+        let mayus = c[i] == 'C';
+        if !mayus && !(self.letra && c[i] == 'c') {
+            return None;
+        }
+        let antes = o.trim_end();
+        let suelta = !antes.ends_with(|x: char| x.is_alphabetic() || x == '°');
+        let salta = |mut j: usize| { while c.get(j) == Some(&' ') { j += 1 } j };
+        let j = salta(i + 1);
+        if c.get(j) == Some(&'(') && (suelta || mayus && self.letra) {
+            let fin = cierre(c, j)?;
+            let d: String = c[j + 1..fin].iter().collect();
+            if let [n, k] = partir_fuera(&d, &[',', ';']).0[..] {
+                // «C(1,000)» es C por mil.
+                if !n.trim().is_empty() && !k.trim().is_empty() && !k.starts_with("00") {
+                    return Some((n.into(), k.into(), fin + 1, o.len()));
+                }
+            }
+        }
+        let baja = |n: &str| if self.letra { n.to_lowercase() } else { n.to_string() };
+        let vale = |n: &str| self.env.v.contains_key(&baja(n));
+        // «nCk», si n tiene valor.
+        let mut previas = antes.chars().rev();
+        let letra = previas.next().filter(|x| mayus && x.is_alphabetic() && vale(&x.to_string())).filter(|_| !previas.next().is_some_and(char::is_alphabetic));
+        if !suelta && letra.is_none() || vale(&c[i].to_string()) {
+            return None;
+        }
+        // Un número, un paréntesis o una letra; sin subíndice ni exponente, la letra tiene que tener valor.
+        let dato = |j: usize, marca: bool| -> Option<(String, usize)> {
+            let x = *c.get(j)?;
+            if x.is_ascii_digit() {
+                let n = (j..c.len()).take_while(|&k| c[k].is_ascii_digit() || matches!(c[k], '.' | ',') && c.get(k + 1).is_some_and(char::is_ascii_digit)).count();
+                return Some((c[j..j + n].iter().collect(), j + n));
+            }
+            if x == '(' && marca {
+                let fin = cierre(c, j)?;
+                return Some((c[j + 1..fin].iter().collect(), fin + 1));
+            }
+            let sola = x.is_alphabetic() && !c.get(j + 1).is_some_and(|x| x.is_alphabetic());
+            (sola && (marca || mayus && vale(&x.to_string()))).then(|| (x.to_string(), j + 1))
+        };
+        let marca = c.get(j).copied().filter(|x| matches!(x, '_' | '^'));
+        let (uno, fin) = dato(if marca.is_some() { salta(j + 1) } else { j }, marca.is_some())?;
+        if marca == Some('_') && vale(&format!("{}_{uno}", c[i])) {
+            return None;
+        }
+        let ini = if antes.ends_with(')') {
+            let mut nivel = 0;
+            let k = antes.char_indices().rev().find(|(_, x)| {
+                nivel += match x { ')' => 1, '(' => -1, _ => 0 };
+                nivel == 0
+            })?.0;
+            Some(k).filter(|k| !antes[..*k].ends_with(char::is_alphabetic))
+        } else {
+            let n = antes.trim_end_matches(|x: char| x.is_ascii_digit() || matches!(x, '.' | ',')).len();
+            if n < antes.len() { Some(n) } else { letra.map(|x| n - x.len_utf8()) }
+        };
+        if let (Some(ini), true) = (ini, marca != Some('^')) {
+            let n = antes[ini..].strip_prefix('(').and_then(|n| n.strip_suffix(')')).unwrap_or(&antes[ini..]);
+            // En «⁵C₂» el 5 no es exponente de nada; en «x^5C2», sí.
+            let previo = antes[..ini].strip_suffix(['^', '_']);
+            let suyo = previo.filter(|p| marca == Some('_') || !p.trim_end().ends_with(|x: char| x.is_alphanumeric() || x == ')'));
+            return Some((n.into(), uno, fin, suyo.map_or(ini, str::len)));
+        }
+        // Sin nada delante: «C₅²» o «C⁵₂». El mayor es n, porque cada país lo escribe en un sitio.
+        let marca = marca?;
+        let j = salta(fin);
+        let otra = c.get(j).copied().filter(|x| matches!(x, '_' | '^') && *x != marca)?;
+        let (dos, fin) = dato(salta(j + 1), true)?;
+        let (n, k) = if otra == '_' { (dos, uno) } else { (uno, dos) };
+        let al_reves = matches!((n.parse::<f64>(), k.parse::<f64>()), (Ok(n), Ok(k)) if n < k);
+        Some(if al_reves { (k, n, fin, o.len()) } else { (n, k, fin, o.len()) })
+    }
+
     fn conocida(&self, s: &str) -> bool {
         self.env.v.contains_key(s) || self.env.funcion(s).is_some() || es_funcion(s) || matches!(s, "pi" | "π" | "e")
     }
@@ -595,7 +714,7 @@ impl Ctx<'_> {
     }
 
     fn simbolos(&self, s: &str) -> Result<Vec<Tok>, String> {
-        let s = &raiz_con_indice(s);
+        let s = &self.combinaciones(&raiz_con_indice(s));
         let c: Vec<char> = s.chars().collect();
         let mut v: Vec<Tok> = vec![];
         let mut i = 0;
@@ -1502,6 +1621,20 @@ pub fn valor(e: &Exp, env: &Entorno, grados: bool) -> Result<Cant, String> {
                 },
                 "exp" => x.exp(),
                 "cbrt" => x.cbrt(),
+                "binom" => {
+                    let k = ev(args.get(1).ok_or("Falta un número")?)?;
+                    if k.d != SIN || [x, k.v].iter().any(|v| *v < 0.0 || v.fract() != 0.0) {
+                        return Err("La combinatoria necesita dos enteros, de 0 en adelante".into());
+                    }
+                    // Multiplicar y dividir a la vez deja siempre un entero.
+                    let (k, mut r) = (k.v.min(x - k.v), 1.0);
+                    let mut i = 1.0;
+                    while i <= k && f64::is_finite(r) {
+                        r = r * (x - k + i) / i;
+                        i += 1.0;
+                    }
+                    if k < 0.0 { 0.0 } else { r }
+                }
                 "root" => {
                     let y = ev(args.get(1).ok_or("Falta el número de la raíz")?)?.v;
                     if y < 0.0 && x % 2.0 != 0.0 { -(-y).powf(1.0 / x) } else { y.powf(1.0 / x) }
@@ -2175,6 +2308,37 @@ mod pruebas {
             ("sin^-1(1)=", "1.570796327"), ("2pi=", "6.283185307"), ("10^20=", "1×10^20"),
         ] {
             assert_eq!(res(a), b, "{a}");
+        }
+    }
+
+    #[test]
+    fn combinatoria() {
+        for (t, v) in [
+            ("C(5,2)=", "10"), ("5C2=", "10"), ("5 C 2 =", "10"), ("C(5; 2)=", "10"), ("C(52, 5)=", "2598960"), ("C(5,0)=", "1"), ("C(2,5)=", "0"), ("^5C_2=", "10"), ("C_5^2=", "10"), ("C^5_2=", "10"),
+            ("5!/(2!*3!)=", "10"), ("3C(5,2)+1=", "31"), ("10C3*0.5^10=", "0.1171875"), ("C(5,2)^2=", "100"), ("5C2^2=", "100"), ("C(3+2,4/2)=", "10"), ("C(C(4,2),2)=", "15"), ("(2+3)C2=", "10"), ("4C2*5C2=", "60"),
+            ("sin(1,5)=", "0.9974949866"), ("20 °C en °F=", "68 °F"), ("C(60,30)=", "1.18264582×10^17"), ("x*C(5,2)+x=", "11x"),
+        ] {
+            assert_eq!(res(t), v, "{t}");
+        }
+        for (t, v) in [
+            ("\\binom { 5 } { 2 } =", "10"), ("\\binom { 5 } { 2 } \\binom { 3 } { 1 } =", "30"), ("5 C 2 =", "10"), ("5 c 2 =", "10"), ("C ( 5 , 2 ) =", "10"), ("c ( 5 , 2 ) =", "10"), ("^ { 5 } C _ { 2 } =", "10"), ("{ } _ { 5 } C _ { 2 } =", "10"),
+            ("C _ { 5 } ^ { 2 } =", "10"), ("C _ { 2 } ^ { 5 } =", "10"), ("C ^ { 5 } _ { 2 } =", "10"), ("C _ { 5 , 2 } =", "10"), ("3 \\times ^ { 5 } C _ { 2 } =", "30"), ("\\frac { 5 ! } { 2 ! 3 ! } =", "10"),
+            ("\\binom { 1 0 } { 3 } ( 0 . 5 ) ^ { 1 0 } =", "0.1171875"),
+        ] {
+            assert_eq!(hoja(&[t], true)["resultado"], v, "{t}");
+        }
+        // Una C con valor sigue siendo esa letra.
+        assert_eq!(hoja(&["C = 3", "2C="], false)["resultado"], "6");
+        assert_eq!(hoja(&["C_2 = 3", "5C_2="], false)["resultado"], "15");
+        assert_eq!(hoja(&["c = 3", "5 c ^ { 2 } ="], true)["resultado"], "45");
+        assert_eq!(hoja(&["n = 5", "k = 2", "nCk="], false)["resultado"], "10");
+        assert_eq!(hoja(&["n = 5", "k = 2", "C(n,k)="], false)["resultado"], "10");
+        for t in ["C(5.5,2)=", "C(-1,2)=", "5C2.5=", "C(5,2,1)="] {
+            assert_eq!(hoja(&[t], false)["tipo"], "error", "{t}");
+        }
+        for t in ["C", "C=", "C(=", "C(,)=", "C_=", "C^=", "C_5^=", ")C2=", "^C_2=", "()C2=", "5C", "°C2=", "C(C(C(=", "cC(1,2)="] {
+            hoja(&[t], false);
+            hoja(&[t], true);
         }
     }
 

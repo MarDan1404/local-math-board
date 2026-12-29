@@ -39,6 +39,7 @@ const TEXTOS = {
   "Figuras": ["Shapes", "Фигуры", "Formen", "Formes"],
   "Flecha": ["Arrow", "Стрелка", "Pfeil", "Flèche"],
   "Imagen o PDF": ["Image or PDF", "Изображение или PDF", "Bild oder PDF", "Image ou PDF"],
+  "Más operaciones": ["More operations", "Ещё операции", "Mehr Rechnungen", "Plus d’opérations"],
   "Estadística": ["Statistics", "Статистика", "Statistik", "Statistiques"],
   "Más herramientas": ["More tools", "Другие инструменты", "Weitere Werkzeuge", "Plus d’outils"],
   "Otro color": ["Next color", "Другой цвет", "Andere Farbe", "Autre couleur"],
@@ -124,6 +125,7 @@ const TEXTOS = {
 
   // ---- Estadística
   "Hallar b: P(X ≤ b) = …": ["Find b: P(X ≤ b) = …", "Найти b: P(X ≤ b) = …", "b finden: P(X ≤ b) = …", "Trouver b : P(X ≤ b) = …"],
+  "Hallar z: P(Z ≤ z) = …": ["Find z: P(Z ≤ z) = …", "Найти z: P(Z ≤ z) = …", "z finden: P(Z ≤ z) = …", "Trouver z : P(Z ≤ z) = …"],
   "Media μ": ["Mean μ", "Среднее μ", "Mittelwert μ", "Moyenne μ"],
   "Desviación σ": ["Std. dev. σ", "Ст. откл. σ", "Std.-Abw. σ", "Écart type σ"],
   "Ensayos n": ["Trials n", "Испытания n", "Versuche n", "Épreuves n"],
@@ -135,6 +137,13 @@ const TEXTOS = {
   "Cambiar la gráfica": ["Update graph", "Изменить график", "Graph ändern", "Modifier le graphique"],
   "Media np = {} · Varianza np(1−p) = {}": ["Mean np = {} · Variance np(1−p) = {}", "Среднее np = {} · Дисперсия np(1−p) = {}", "Mittelwert np = {} · Varianz np(1−p) = {}", "Moyenne np = {} · Variance np(1−p) = {}"],
   "Puedes escribir 0.25 o 1/4.": ["You can type 0.25 or 1/4.", "Можно писать 0.25 или 1/4.", "Du kannst 0.25 oder 1/4 schreiben.", "Vous pouvez écrire 0.25 ou 1/4."],
+
+  // ---- Combinatoria y factorial
+  "Combinatoria": ["Combinations", "Сочетания", "Kombinationen", "Combinaisons"],
+  "Factorial": ["Factorial", "Факториал", "Fakultät", "Factorielle"],
+  "Maneras de elegir k entre n, sin orden. A mano: 5C2, C(5,2) o el 5 sobre el 2 entre paréntesis.": ["Ways to choose k out of n, in any order. By hand: 5C2, C(5,2) or 5 over 2 in parentheses.", "Сколькими способами можно выбрать k из n без учёта порядка. От руки: 5C2, C(5,2) или 5 над 2 в скобках.", "Möglichkeiten, k aus n ohne Reihenfolge zu wählen. Von Hand: 5C2, C(5,2) oder 5 über 2 in Klammern.", "Façons de choisir k parmi n, sans ordre. À la main : 5C2, C(5,2) ou 5 au-dessus de 2 entre parenthèses."],
+  "n! = n·(n−1)·…·2·1. A mano: 5!": ["n! = n·(n−1)·…·2·1. By hand: 5!", "n! = n·(n−1)·…·2·1. От руки: 5!", "n! = n·(n−1)·…·2·1. Von Hand: 5!", "n! = n·(n−1)·…·2·1. À la main : 5!"],
+  "Poner en la pizarra": ["Put on the board", "Поместить на доску", "Auf die Tafel setzen", "Mettre sur le tableau"],
 
   // ---- Menú de la selección
   "No se fusionó: ahí no hay otra gráfica": ["Not merged: there is no other graph there", "Не объединено: там нет другого графика", "Nicht verbunden: Dort ist kein anderer Graph", "Pas de fusion : il n’y a pas d’autre graphique ici"],
@@ -465,6 +474,7 @@ const MOTOR = {
   "«{}» está fuera de lugar": ["“{}” is out of place", "«{}» не на своём месте", "„{}“ steht an der falschen Stelle", "« {} » n’est pas à sa place"],
   "Falta la cantidad que quieres convertir": ["The amount to convert is missing", "Нет величины для перевода", "Die umzurechnende Menge fehlt", "Il manque la quantité à convertir"],
   "«{}» no está declarada todavía": ["“{}” is not defined yet", "«{}» ещё не задано", "„{}“ ist noch nicht definiert", "« {} » n’est pas encore définie"],
+  "La combinatoria necesita dos enteros, de 0 en adelante": ["Combinations need two whole numbers, 0 or greater", "Сочетаниям нужны два целых числа, не меньше 0", "Kombinationen brauchen zwei ganze Zahlen ab 0", "Les combinaisons demandent deux entiers, à partir de 0"],
   "El factorial necesita un entero positivo": ["The factorial needs a positive integer", "Факториалу нужно целое положительное число", "Die Fakultät braucht eine positive ganze Zahl", "La factorielle demande un entier positif"],
   "Esas unidades no se pueden convertir entre sí": ["Those units can’t be converted into each other", "Эти единицы нельзя перевести друг в друга", "Diese Einheiten lassen sich nicht ineinander umrechnen", "Ces unités ne sont pas convertibles entre elles"],
   "Estás mezclando unidades distintas": ["You are mixing different units", "Вы смешиваете разные единицы", "Du mischst verschiedene Einheiten", "Vous mélangez des unités différentes"],

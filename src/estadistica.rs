@@ -73,7 +73,7 @@ pub fn muestrear(v: &Value, aj: &Ajustes) -> Result<Value, String> {
         if s <= 0.0 {
             return Err("La desviación tiene que ser mayor que 0".into());
         }
-        let (a, b, valor) = if que == "inversa" {
+        let (a, b, valor) = if matches!(que, "inversa" | "z") {
             let q = dato("q", "la probabilidad")?;
             if q <= 0.0 || q >= 1.0 {
                 return Err("La probabilidad tiene que estar entre 0 y 1".into());
@@ -92,7 +92,7 @@ pub fn muestrear(v: &Value, aj: &Ajustes) -> Result<Value, String> {
         // Un límite lejano también tiene que verse, sin aplastar la campana.
         let cabe = |v: f64| if v.is_finite() { v.clamp(m - 6.5 * s, m + 6.5 * s) } else { m };
         return Ok(json!({"valor": valor, "y": curva.iter().map(|p| p[1]).collect::<Vec<_>>(), "tramos": [curva],
-            "area": if d < h { linea(d, h, 300) } else { vec![] }, "media": m, "varianza": s * s,
+            "area": if d < h { linea(d, h, 300) } else { vec![] }, "media": m, "varianza": s * s, "z": [(a - m) / s, (b - m) / s],
             "vista": {"x0": (m - c).min(cabe(a) - 0.5 * s), "x1": (m + c).max(cabe(b) + 0.5 * s), "y0": -0.32 * alto, "y1": 1.15 * alto}}));
     }
 
@@ -142,6 +142,13 @@ mod pruebas {
         cerca(valor("normal", json!({"m": "100", "s": "15", "b": "120", "que": "<"})), 0.9087887802741321);
         cerca(valor("normal", json!({"m": "0", "s": "1", "q": "0.975", "que": "inversa"})), 1.959963984540054);
         cerca(valor("normal", json!({"m": "0", "s": "1", "q": "0.000000001", "que": "inversa"})), -5.9978070150076865);
+    }
+
+    #[test]
+    fn valor_z() {
+        cerca(valor("normal", json!({"m": "0", "s": "1", "q": "0.95", "que": "z"})), 1.6448536269514722);
+        let r = pide("normal", json!({"m": "100", "s": "15", "b": "120", "que": "≤"})).unwrap();
+        assert_eq!((&r["z"][0], r["z"][1].as_f64()), (&Value::Null, Some(20.0 / 15.0)));
     }
 
     #[test]

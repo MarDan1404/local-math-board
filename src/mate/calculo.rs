@@ -522,6 +522,7 @@ fn poner(e: &Exp, nivel: u8) -> String {
             "@" => return poner(&v[0], nivel),
             "abs" => format!("|{}|", poner(&v[0], 0)),
             "sqrt" => format!("√({})", poner(&v[0], 0)),
+            "binom" => format!("C({})", v.iter().map(texto).collect::<Vec<_>>().join(", ")),
             n => format!("{n}({})", v.iter().map(texto).collect::<Vec<_>>().join(";")),
         }),
         Exp::Fact(a) => (2, format!("{}!", poner(a, 3))),

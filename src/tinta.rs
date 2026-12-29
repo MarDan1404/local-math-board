@@ -292,6 +292,11 @@ fn llaves(trazos: &[Trazo], cajas: &[Caja], h: f32, rayas: &[usize]) -> Vec<(Vec
         if !punta.is_some_and(|q| sale(0.1, q.1) && sale(q.1, 0.85)) {
             continue;
         }
+        // Una «C» o un paréntesis se curvan poco a poco; el palo de la llave baja recto y la punta sale de golpe.
+        let borde = |de: f32, a: f32| puntos().filter(|p| (de..a).contains(&p.1)).map(|p| p.0).fold(f32::MAX, f32::min);
+        if signo.len() == 1 && punta.is_some_and(|q| borde(0.2, 0.3).max(borde(0.7, 0.8)) - q.0 < 0.25 * c.an()) {
+            continue;
+        }
         let mut dentro: Vec<usize> = (0..cajas.len())
             .filter(|i| !signo.contains(i) && cajas[*i].x0 > (c.x0 + c.x1) / 2.0 && cajas[*i].cy() > c.y0 - 0.4 * h && cajas[*i].cy() < c.y1 + 0.4 * h)
             .collect();
@@ -545,43 +550,97 @@ pub fn parentesis(trazos: &[Trazo]) -> Option<Parentesis> {
     let cajas: Vec<Caja> = trazos.iter().map(Caja::de).collect();
     let mut arcos: Vec<(usize, f32)> = (0..trazos.len()).filter_map(|i| Some((i, abombado(&trazos[i])?))).collect();
     arcos.sort_by(|a, b| cajas[a.0].x0.total_cmp(&cajas[b.0].x0));
-    for (k, &(i, _)) in arcos.iter().enumerate().filter(|(_, a)| a.1 < 0.0) {
+    arcos.iter().enumerate().filter(|(_, a)| a.1 < 0.0).find_map(|(k, &(i, _))| {
         let mut nivel = 0.0;
-        let Some(&(j, _)) = arcos[k..].iter().find(|a| {
+        let &(j, _) = arcos[k..].iter().find(|a| {
             nivel -= a.1;
             nivel == 0.0
-        }) else { continue };
-        let (a, b) = (cajas[i], cajas[j]);
-        let c = a.con(&b);
-        let mitad = |c: &Caja| (c.x0 + c.x1) / 2.0;
-        let es_dentro = |q: &Caja| mitad(q) > mitad(&a) && q.x0 < mitad(&b) && mitad(q) < b.x1 && q.cy() > c.y0 - 0.1 * c.al() && q.cy() < c.y1 + 0.1 * c.al();
-        let (dentro, fuera): (Vec<usize>, Vec<usize>) = (0..trazos.len()).filter(|k| *k != i && *k != j).partition(|&k| es_dentro(&cajas[k]));
-        let h = altura_tipica(&dentro.iter().map(|&k| cajas[k]).collect::<Vec<_>>());
-        // Dos letras «c» o las mitades de una «x» no son un paréntesis.
-        if dentro.is_empty() || a.al().min(b.al()) < 1.15 * h {
-            continue;
-        }
-        let (antes, despues): (Vec<usize>, Vec<usize>) = fuera.into_iter().partition(|&k| mitad(&cajas[k]) < mitad(&c));
-        let (elevado, sigue): (Vec<usize>, Vec<usize>) = despues.into_iter().partition(|&k| cajas[k].cy() < c.y0 + 0.2 * c.al() && cajas[k].y1 < c.cy() && cajas[k].x0 - b.x1 < 0.8 * h);
-        let x = antes.iter().map(|&k| cajas[k].x1 + 0.15 * h).fold(a.x0, f32::max);
-        let y = c.cy();
-        // Una «a» limpia: un óvalo y su palo.
-        let ovalo = (0..=16).map(|n| n as f32 / 16.0 * std::f32::consts::TAU).map(|g| [x + 0.23 * h * (1.0 + g.cos()), y + h * (0.1 - 0.3 * g.sin())]).collect();
-        let mut resto: Vec<Trazo> = antes.iter().map(|&k| trazos[k].clone()).collect();
-        resto.extend([ovalo, vec![[x + 0.46 * h, y - 0.18 * h], [x + 0.46 * h, y + 0.3 * h], [x + 0.55 * h, y + 0.4 * h]]]);
-        let mut fin = x + 0.55 * h;
-        let mover = |ids: &[usize], dx: f32, dy: f32| ids.iter().map(|&k| trazos[k].iter().map(|p| [p[0] + dx, p[1] + dy]).collect::<Trazo>()).collect::<Vec<_>>();
-        if !elevado.is_empty() {
-            let e = juntar(&cajas, &elevado);
-            resto.extend(mover(&elevado, fin + 0.1 * h - e.x0, y - 0.15 * h - e.y1));
-            fin += 0.1 * h + e.an();
-        }
-        if !sigue.is_empty() {
-            resto.extend(mover(&sigue, fin + 0.25 * h - juntar(&cajas, &sigue).x0, 0.0));
-        }
-        return Some(Parentesis { dentro: dentro.iter().map(|&k| trazos[k].clone()).collect(), resto });
+        })?;
+        partir_en(trazos, &cajas, i, j, None)
+    })
+}
+
+/// Las dos filas de «n sobre k».
+type Filas = [Vec<Trazo>; 2];
+
+/// «n sobre k»: un paréntesis con dos filas y sin raya entre ellas, o varios pegados. Devuelve las filas y el resto, con una «a» en su sitio.
+pub fn combinatoria(trazos: &[Trazo]) -> Option<(Vec<Filas>, Vec<Trazo>)> {
+    let filas = |dentro: &[Trazo]| {
+        let cajas: Vec<Caja> = dentro.iter().map(Caja::de).collect();
+        let v = en_filas(&cajas, altura_tipica(&cajas), &(0..dentro.len()).collect::<Vec<_>>());
+        let [n, k] = &v[..] else { return None };
+        let (a, b) = (juntar(&cajas, n), juntar(&cajas, k));
+        // Un subíndice queda a la derecha de su letra, no debajo.
+        let apiladas = a.solape_x(&b) > 0.5 * a.an().min(b.an()) && b.y0 - a.y1 > -0.15 * a.al().min(b.al());
+        let raya = cajas.iter().any(|c| c.an() > 3.0 * c.al() && c.cy() > a.y0 + 0.9 * a.al() && c.cy() < b.y0 + 0.1 * b.al());
+        (apiladas && !raya).then(|| [n, k].map(|f| f.iter().map(|&i| dentro[i].clone()).collect::<Vec<_>>()))
+    };
+    let cajas: Vec<Caja> = trazos.iter().map(Caja::de).collect();
+    // Los paréntesis altos salen casi rectos: aquí los delata lo que encierran, no su curva.
+    let mut altos: Vec<usize> = (0..trazos.len()).filter(|&i| cajas[i].an() < 0.5 * cajas[i].al() && !es_integral(&trazos[i])).collect();
+    altos.sort_by(|a, b| cajas[*a].x0.total_cmp(&cajas[*b].x0));
+    let desde = |k: usize| altos[k + 1..].iter().enumerate().find_map(|(n, &j)| {
+        let i = altos[k];
+        let p = partir_en(trazos, &cajas, i, j, None)?;
+        let mayor = p.dentro.iter().map(|t| Caja::de(t).al()).fold(0.0, f32::max);
+        let (a, b) = (cajas[i].al(), cajas[j].al());
+        let v = (a.min(b) > 1.5 * mayor && a.max(b) < 1.6 * a.min(b)).then(|| filas(&p.dentro)).flatten()?;
+        Some((v, k + 1 + n))
+    });
+    let (k, (v, mut fin)) = (0..altos.len()).find_map(|k| Some((k, desde(k)?)))?;
+    let h = v.iter().flatten().map(|t| Caja::de(t).al()).fold(0.0, f32::max);
+    let mut filas = vec![v];
+    while let Some((v, otro)) = altos.get(fin + 1).filter(|&&i| {
+        // Nada entre un paréntesis y el siguiente.
+        let (a, b) = (cajas[altos[fin]], cajas[i]);
+        cajas.iter().all(|c| { let m = (c.x0 + c.x1) / 2.0; m <= (a.x0 + a.x1) / 2.0 || m >= (b.x0 + b.x1) / 2.0 })
+    }).and_then(|_| desde(fin + 1)) {
+        filas.push(v);
+        fin = otro;
     }
-    None
+    Some((filas, partir_en(trazos, &cajas, altos[k], altos[fin], Some(h))?.resto))
+}
+
+/// Cuántos «!» hay: un palo con un punto justo debajo.
+pub fn factoriales(trazos: &[Trazo]) -> usize {
+    let cajas: Vec<Caja> = trazos.iter().map(Caja::de).collect();
+    let h = altura_tipica(&cajas);
+    cajas.iter().filter(|s| s.al() > 0.4 * h && s.an() < 0.4 * s.al() && cajas.iter().any(|p| {
+        p.an().max(p.al()) < 0.3 * s.al() && ((p.x0 + p.x1) - (s.x0 + s.x1)).abs() < 0.6 * s.al() && p.cy() > s.y1 && p.y0 - s.y1 < 0.6 * s.al()
+    })).count()
+}
+
+/// Lo que encierran los trazos `i` y `j`, y el resto de la línea. `h` es el alto de la letra; si falta, el de lo de dentro.
+fn partir_en(trazos: &[Trazo], cajas: &[Caja], i: usize, j: usize, h: Option<f32>) -> Option<Parentesis> {
+    let (a, b) = (cajas[i], cajas[j]);
+    let c = a.con(&b);
+    let mitad = |c: &Caja| (c.x0 + c.x1) / 2.0;
+    let es_dentro = |q: &Caja| mitad(q) > mitad(&a) && q.x0 < mitad(&b) && mitad(q) < b.x1 && q.cy() > c.y0 - 0.1 * c.al() && q.cy() < c.y1 + 0.1 * c.al();
+    let (dentro, fuera): (Vec<usize>, Vec<usize>) = (0..trazos.len()).filter(|k| *k != i && *k != j).partition(|&k| es_dentro(&cajas[k]));
+    let h = h.unwrap_or_else(|| altura_tipica(&dentro.iter().map(|&k| cajas[k]).collect::<Vec<_>>()));
+    // Dos letras «c» o las mitades de una «x» no son un paréntesis.
+    if dentro.is_empty() || a.al().min(b.al()) < 1.15 * h {
+        return None;
+    }
+    let (antes, despues): (Vec<usize>, Vec<usize>) = fuera.into_iter().partition(|&k| mitad(&cajas[k]) < mitad(&c));
+    let (elevado, sigue): (Vec<usize>, Vec<usize>) = despues.into_iter().partition(|&k| cajas[k].cy() < c.y0 + 0.2 * c.al() && cajas[k].y1 < c.cy() && cajas[k].x0 - b.x1 < 0.8 * h);
+    let x = antes.iter().map(|&k| cajas[k].x1 + 0.15 * h).fold(a.x0, f32::max);
+    let y = c.cy();
+    // Una «a» limpia: un óvalo y su palo.
+    let ovalo = (0..=16).map(|n| n as f32 / 16.0 * std::f32::consts::TAU).map(|g| [x + 0.23 * h * (1.0 + g.cos()), y + h * (0.1 - 0.3 * g.sin())]).collect();
+    let mut resto: Vec<Trazo> = antes.iter().map(|&k| trazos[k].clone()).collect();
+    resto.extend([ovalo, vec![[x + 0.46 * h, y - 0.18 * h], [x + 0.46 * h, y + 0.3 * h], [x + 0.55 * h, y + 0.4 * h]]]);
+    let mut fin = x + 0.55 * h;
+    let mover = |ids: &[usize], dx: f32, dy: f32| ids.iter().map(|&k| trazos[k].iter().map(|p| [p[0] + dx, p[1] + dy]).collect::<Trazo>()).collect::<Vec<_>>();
+    if !elevado.is_empty() {
+        let e = juntar(cajas, &elevado);
+        resto.extend(mover(&elevado, fin + 0.1 * h - e.x0, y - 0.15 * h - e.y1));
+        fin += 0.1 * h + e.an();
+    }
+    if !sigue.is_empty() {
+        resto.extend(mover(&sigue, fin + 0.25 * h - juntar(cajas, &sigue).x0, 0.0));
+    }
+    Some(Parentesis { dentro: dentro.iter().map(|&k| trazos[k].clone()).collect(), resto })
 }
 
 /// Separa en filas por la altura de los signos grandes; los pequeños van con su vecino.

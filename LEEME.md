@@ -38,11 +38,23 @@ En `··· > Plano cartesiano` sale un plano vacío con su ficha **Ejes y escala
 
 Lo que dibujas dentro (trazos, figuras, flechas o texto) queda sujeto al plano: lo sigue al moverlo, agrandarlo, girarlo o cambiar la escala, y se recorta al salir de la vista. También se copia y se borra con él. Con el plano elegido, toca un dibujo para elegir solo ese; arrástralo fuera para soltarlo.
 
-## Estadística
+## Más operaciones
 
-El icono de la campana, en la barra, abre las distribuciones:
+El botón **Más operaciones**, en la barra, abre Estadística, Combinatoria y Factorial.
 
-- **Normal**: media μ y desviación σ (no la varianza). Calcula P(X ≤ b), P(X ≥ a), P(a ≤ X ≤ b), o halla b a partir de su probabilidad.
+**Combinatoria** y **Factorial** dan el resultado al escribir los números; **Poner en la pizarra** deja la cuenta escrita. También se leen a mano y con teclado:
+
+| Se escribe | Vale |
+|---|---|
+| `5!=`, `5!/(2!·3!)=` | 120, 10 |
+| 5 sobre 2 entre paréntesis (a mano), `5C2=`, `C(5,2)=`, ⁵C₂, C₅² | 10 |
+
+En C₅² el mayor es n, porque cada país lo pone en un sitio. Si has dado valor a la `C`, `5C2` sigue siendo una multiplicación.
+
+### Estadística
+
+- **Normal**: media μ y desviación σ (no la varianza). Calcula P(X ≤ b), P(X ≥ a), P(a ≤ X ≤ b), o halla b a partir de su probabilidad. Debajo del resultado sale la z de cada límite.
+- **Hallar z**: dentro de Normal, la z que deja a su izquierda la probabilidad que escribas.
 - **Binomial**: n y p. Calcula P(X = k), con ≤, <, ≥, > o entre dos valores, y enseña la media y la varianza.
 
 Los datos admiten decimales y cuentas, como `1/6`. El resultado sale al escribir; **Insertar gráfica** pone la distribución en la pizarra con esa parte sombreada. Elige la gráfica y pulsa **Datos** para cambiarla.

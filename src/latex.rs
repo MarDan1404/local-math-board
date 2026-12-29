@@ -129,6 +129,16 @@ fn tex(c: &[char]) -> String {
             }
             _ if x.is_alphabetic() => {
                 i -= 1;
+                let combina = (empieza(i, "C(") && !antes.is_some_and(char::is_alphabetic)).then(|| cierre(c, i + 1)).flatten().and_then(|f| {
+                    let d = &c[i + 2..f];
+                    let v = [partir(d, ','), partir(d, ';')].into_iter().find(|v| v.len() == 2)?;
+                    Some((format!("\\binom{{{}}}{{{}}}", tex(v[0]).trim(), tex(v[1]).trim()), f))
+                });
+                if let Some((t, f)) = combina {
+                    o += &t;
+                    i = f + 1;
+                    continue;
+                }
                 let raiz = ["sqrt(", "root("].into_iter().find(|r| empieza(i, r)).and_then(|r| Some((r, cierre(c, i + 4)?)));
                 let largo = c[i..].iter().take_while(|x| x.is_alphabetic()).count();
                 let palabra: String = c[i..i + largo].iter().collect();
@@ -291,6 +301,7 @@ mod pruebas {
             ("sin((x)/(2))", r"\sin \left(\frac{x}{2}\right)"),
             ("root(3;27)+sqrt(x+1)", r"\sqrt[3]{27}+\sqrt{x+1}"),
             ("∞ (diverge)", r"\infty  (\text{diverge})"),
+            ("3C(5,2)+C(n; 1)", r"3\binom{5}{2}+\binom{n}{1}"),
             ("1,5*2", r"1{,}5\cdot 2"),
             ("50%", r"50\%"),
             ("2.6  (a = 1)", r"2.6\quad (a = 1)"),

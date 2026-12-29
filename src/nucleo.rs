@@ -248,20 +248,34 @@ mod pruebas {
         medir_hoja("pruebas/fracciones.json", 100);
     }
 
+    /// Factorial y combinatoria en sus cuatro escrituras, por el resultado. `node pruebas/genera.js combinatoria`
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn banco_combinatoria() {
+        medir_hoja("pruebas/combinatoria.json", 85);
+    }
+
     fn medir_hoja(archivo: &str, minimo: usize) {
         let app = Nucleo::new(Lector::abrir("modelo".as_ref()).map_err(|e| e.to_string()));
         let casos: Vec<Value> = serde_json::from_slice(&std::fs::read(archivo).unwrap()).unwrap();
-        let mut bien = 0;
-        for c in &casos {
-            let r = hoja(&app, &json!({"trazos": c["p"].as_array().unwrap().iter().enumerate().map(|(i, p)| json!({"id": i.to_string(), "p": p})).collect::<Vec<_>>()})).unwrap();
-            let leido: Vec<&str> = r["lineas"].as_array().unwrap().iter().filter_map(|l| l["texto"].as_str()).collect();
-            if leido == [c["t"].as_str().unwrap()] {
-                bien += 1;
-            } else {
-                println!("{} -> {leido:?}", c["t"]);
-            }
-        }
+        // Entre varios hilos: uno solo tarda minutos.
+        let bien: usize = std::thread::scope(|s| {
+            let hilos: Vec<_> = casos.chunks(casos.len().div_ceil(6)).map(|v| s.spawn(|| v.iter().filter(|c| acierta(&app, c)).count())).collect();
+            hilos.into_iter().map(|h| h.join().unwrap()).sum()
+        });
         println!("{archivo}: {bien} de {}", casos.len());
         assert!(bien * 100 >= casos.len() * minimo);
+    }
+
+    fn acierta(app: &Nucleo, c: &Value) -> bool {
+        let r = hoja(app, &json!({"trazos": c["p"].as_array().unwrap().iter().enumerate().map(|(i, p)| json!({"id": i.to_string(), "p": p})).collect::<Vec<_>>()})).unwrap();
+        let campo = |k: &str| r["lineas"].as_array().unwrap().iter().filter_map(|l| l[k].as_str().map(String::from)).collect::<Vec<_>>();
+        let leido = campo("texto");
+        // Donde una cuenta se escribe de varias maneras cuenta el resultado, no el texto.
+        if c["v"].as_str().map_or_else(|| leido == [c["t"].as_str().unwrap()], |v| campo("resultado") == [v]) {
+            return true;
+        }
+        println!("{} -> {leido:?}", c["t"]);
+        false
     }
 }

@@ -21,7 +21,9 @@ header .hueco{flex:1;pointer-events:none}
 #estado{color:var(--suave);font-size:12px;pointer-events:none}
 #b-bajar{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;margin-left:6px;border:1px solid var(--linea);border-radius:8px;background:var(--panel);color:inherit;text-decoration:none}
 #b-bajar:hover{background:var(--toque)}
-#b-zoom{min-width:58px;font-variant-numeric:tabular-nums}
+header .ic{width:32px}
+header #b-ant,header #b-sig,header #b-menos,header #b-mas{width:26px}
+#b-zoom{min-width:44px;padding:6px 2px;font-variant-numeric:tabular-nums}
 #paleta,.flota,.tarjeta{position:fixed;background:var(--panel);border:1px solid var(--linea);border-radius:14px;box-shadow:0 6px 24px #0002}
 #radial{position:fixed;width:0;height:0;z-index:5}
 #radial::before{content:'';position:absolute;left:-126px;top:-126px;width:252px;height:252px;border-radius:50%;background:var(--panel);border:1px solid var(--linea);box-shadow:0 6px 24px #0003}
@@ -37,12 +39,14 @@ header .hueco{flex:1;pointer-events:none}
 #paleta svg{width:18px;height:18px}
 #paleta button{width:36px;height:36px;min-height:0;padding:0;display:grid;place-items:center;flex:none}
 #paleta button[aria-pressed=true],.tarjeta button[aria-pressed=true],.flota button[aria-pressed=true]{background:var(--acento-f);color:var(--acento)}
+#paleta .dicho{display:flex;align-items:center;justify-content:center;gap:6px;width:auto;min-width:36px;padding:0 9px;white-space:nowrap;font-size:13px}
+#paleta.vertical .dicho span{display:none}
 header.con-barra{top:0;left:0;right:0;padding:4px 12px;background:var(--panel);border-bottom:1px solid var(--linea);pointer-events:auto}
 .con-barra .hueco,.con-barra #b-bajar{display:none}
-.con-barra #nombre{flex:0 1 13em;min-width:7em}
+.con-barra #nombre{flex:0 999 13em;min-width:6em}
 .con-barra #estado{flex:none;width:76px}
 .con-barra #paleta{position:static;margin:0 auto;padding:0;min-width:0;border:0;border-radius:0;box-shadow:none}
-.con-barra #hojas{margin-left:6px;padding-left:10px;border-left:1px solid var(--linea)}
+.con-barra #hojas{margin-left:4px;padding-left:4px;border-left:1px solid var(--linea)}
 #paleta .asa{width:18px;cursor:grab;touch-action:none;color:var(--suave)}
 #paleta .asa:active{cursor:grabbing}
 #paleta .asa path{stroke-width:2.6}
@@ -66,6 +70,7 @@ header.con-barra{top:0;left:0;right:0;padding:4px 12px;background:var(--panel);b
 .tarjeta input[type=number],.tres input{width:100%;min-width:0;color:var(--texto);background:var(--papel);border:1px solid var(--linea);border-radius:8px;padding:7px 9px;font-size:14px}
 .dos>label,.tres>*{flex:1;min-width:0}
 .tres{display:flex;gap:6px}
+.tres:empty{display:none}
 .pista{color:var(--suave)}
 .flota button.pri:hover{background:var(--acento)}
 .tarjeta{width:300px;padding:14px;display:grid;gap:10px}
@@ -84,8 +89,8 @@ input[type=range]{width:100%;accent-color:var(--acento)}
 .panel{position:fixed;top:0;bottom:0;left:0;width:min(330px,100vw);background:var(--panel);border-right:1px solid var(--linea);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:14px;box-shadow:0 0 30px #0002}
 .panel.der{left:auto;right:0;border-right:0;border-left:1px solid var(--linea)}
 .panel h2{font-size:18px;margin:0;flex:1}
-#hojas{display:flex;align-items:center;margin-right:10px;padding-right:10px;border-right:1px solid var(--linea)}
-#b-pag{min-width:54px;font-variant-numeric:tabular-nums}
+#hojas{display:flex;align-items:center;margin-right:4px;padding-right:4px;border-right:1px solid var(--linea)}
+#b-pag{min-width:36px;padding:6px 4px;font-variant-numeric:tabular-nums}
 #b-pag[aria-expanded=true]{background:var(--acento-f);color:var(--acento)}
 #paginas{position:fixed;top:62px;left:12px;bottom:70px;width:172px;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:10px;background:var(--panel);border:1px solid var(--linea);border-radius:14px;box-shadow:0 6px 24px #0002}
 .pag{display:grid;gap:2px;padding:5px;color:var(--suave);font-size:12px;flex:none}
@@ -139,8 +144,11 @@ section.cuenta p{margin:0}
 #aviso{position:fixed;bottom:140px;left:50%;transform:translateX(-50%);background:var(--texto);color:var(--papel);padding:9px 16px;border-radius:10px;max-width:80vw}
 #editor{position:fixed;transform-origin:0 0;border:0;outline:2px solid var(--acento);outline-offset:3px;background:transparent;resize:none;overflow:hidden;padding:0;margin:0;line-height:1.35;white-space:pre}
 #editor.caja{white-space:pre-wrap;text-align:center}
-@media(max-width:1320px){header.con-barra{flex-wrap:wrap}.con-barra #paleta{order:9;flex-basis:100%;justify-content:safe center}.con-barra #hojas{margin-left:auto;border-left:0}}
+@media(max-width:1220px){#paleta .dicho span{display:none}}
+@media(max-width:1110px){.con-barra #estado,.con-barra #b-menos,.con-barra #b-mas{display:none}}
+@media(min-width:941px) and (max-width:980px){.con-barra #paleta button{width:33px}.con-barra #paleta .dicho{min-width:33px;padding:0}}
+@media(max-width:940px){header.con-barra{flex-wrap:wrap}.con-barra #paleta{order:9;flex-basis:100%;justify-content:safe center}.con-barra #hojas{margin-left:auto;border-left:0}}
 @media(max-width:760px){#b-bajar{display:none}#b-ant,#b-sig,#b-pagn{display:none}#hojas{margin:0;padding:0;border:0}}
-@media(max-width:640px){#nombre{width:8em}#estado{display:none}}
+@media(max-width:640px){.con-barra #nombre{flex-basis:5em}#nombre{width:8em}#estado{display:none}}
 @media print{body>*{display:none!important}body>#impresion{display:block!important}#impresion img{max-width:100%;max-height:98vh}}
 #grados{padding:3px 9px;border-radius:8px;font-weight:600;font-variant-numeric:tabular-nums;transform:translate(-50%,-50%);pointer-events:none}

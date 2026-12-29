@@ -13,6 +13,8 @@ const G = {
   a: [[.55, [[...arc(.23, .7, .22, .3, -PI * .1, -PI * 2, 16), [.46, .42], [.46, .95], [.55, 1]]]]], '(': [[.25, [arc(.3, .5, .25, .6, -PI * .65, -PI * 1.35)]]], ')': [[.25, [arc(-.05, .5, .25, .6, -PI * .35, PI * .35)]]],
   s: [[.45, [[[.4, .48], [.22, .4], [.05, .52], [.2, .68], [.38, .82], [.2, 1], [.02, .92]]]]], i: [[.12, [[[.06, .42], [.06, 1]], [[.05, .18], [.07, .2]]]]], '<': [[.45, [[[.45, .35], [.02, .65], [.45, .92]]]]], '>': [[.45, [[[.02, .35], [.45, .65], [.02, .92]]]]],
   b: [[.45, [[[.03, 0], [.03, .7], ...arc(.22, .72, .2, .28, -PI * .8, PI * .9, 16)]]]], d: [[.5, [[...arc(.23, .72, .22, .28, -PI * .1, -PI * 2, 16), [.45, 0], [.46, 1]]]]],
+  '!': [[.12, [[[.06, 0], [.06, .7]], [[.05, .95], [.07, .98]]]]], ',': [[.12, [[[.08, .95], [.02, 1.15]]]]],
+  C: [[.6, [arc(.34, .5, .32, .5, -PI * .25, -PI * 1.75, 20)]]],
   n: [[.5, [[[.02, .42], [.03, 1], [.05, .6], [.25, .42], [.42, .58], [.44, 1]]]]],
 };
 let s = 7; const az = () => (s = s * 16807 % 2147483647) / 2147483647 - .5;
@@ -46,9 +48,30 @@ const fila = (ps, x, y, h, e) => ps.flatMap(t => {
 /** Redondea las esquinas, como una pluma de verdad: así es como el lector se inventaba cosas tras el «=». */
 const suave = p => { for (let k = 0; k < 2; k++) p = p.map((q, i) => i && i < p.length - 1 ? [0, 1].map(e => (p[i - 1][e] + 2 * q[e] + p[i + 1][e]) / 4) : q); return p; };
 const FRACCIONES = [['((x+1)/(2pi))-((x)/(2pi))=', [['x+1', '2p'], '-', ['x', '2p'], '='], 12], ['((x)/(2))+((x)/(3))=', [['x', '2'], '+', ['x', '3'], '='], 3], ['((x+1)/(2))=5', [['x+1', '2'], '=', '5'], 3], ['((x)/(2))=((5)/(4))', [['x', '2'], '=', ['5', '4']], 3]];
-module.exports = { linea, integral };
+/** Combinatoria: ['b', n, k] es n sobre k entre paréntesis; ['s', n, k] es ⁿCₖ y ['i', n, k], C con k arriba y n abajo. */
+const combina = (ps, h, e) => {
+  let x = 0; const o = [];
+  for (const q of ps) {
+    let t;
+    if (typeof q === 'string') t = linea(q, x, 0, h, e);
+    else if (q[0] === 'b') {
+      const w = h * .3, a = linea(q[1], x + w, -h * .55, h * .8, e), b = linea(q[2], x + w, h * .55, h * .8, e), W = Math.max(ancho(a), ancho(b)) + h * .12, arco = (c, s) => arc(c, h * .42, h * .28, h * 1.15, -PI * .5 - s * PI * .06, -PI * .5 - s * PI * .94, 14);
+      t = [arco(x + h * .3, 1), ...mueve(a, (W - ancho(a)) / 2), ...mueve(b, (W - ancho(b)) / 2), arco(W, -1)];
+    } else if (q[0] === 's') { const a = linea(q[1], x, -h * .25, h * .5, e), c = linea('C', ancho(a) + h * .08, 0, h, e); t = [...a, ...c, ...linea(q[2], ancho(c) + h * .08, h * .7, h * .5, e)]; }
+    else { const c = linea('C', x, 0, h, e); t = [...c, ...linea(q[2], ancho(c) + h * .06, -h * .25, h * .5, e), ...linea(q[1], ancho(c) + h * .06, h * .75, h * .5, e)]; }
+    o.push(...t); x = ancho(t) + h * .25;
+  }
+  return o;
+};
+const COMBINA = [['5!=', ['5!='], '120'], ['4!+3=', ['4!+3='], '27'], ['7!=', ['7!='], '5040'], ['3!*2=', ['3!*2='], '12'], ['6!-10=', ['6!-10='], '710'],
+  ['5C2', ['5C2='], '10'], ['8C3', ['8C3='], '56'], ['10C4', ['10C4='], '210'], ['6C2+1', ['6C2+1='], '16'], ['C(5,2)', ['C(5,2)='], '10'], ['C(8,3)', ['C(8,3)='], '56'], ['C(10,4)', ['C(10,4)='], '210'],
+  ['(5 2)', [['b', '5', '2'], '='], '10'], ['(8 3)', [['b', '8', '3'], '='], '56'], ['(10 4)', [['b', '10', '4'], '='], '210'], ['3(6 2)', ['3', ['b', '6', '2'], '='], '45'], ['(7 3)+1', [['b', '7', '3'], '+1='], '36'], ['(5 2)(4 1)', [['b', '5', '2'], ['b', '4', '1'], '='], '40'],
+  ['5C2 con índices', [['s', '5', '2'], '='], '10'], ['8C3 con índices', [['s', '8', '3'], '='], '56'], ['C 9 2', [['i', '9', '2'], '='], '36'], ['C 7 3', [['i', '7', '3'], '='], '35']];
+module.exports = { linea, integral, combina };
 if (require.main === module && process.argv[2] === 'fracciones') {
   console.log(JSON.stringify(FRACCIONES.flatMap(([t, f, n]) => Array.from({ length: n }, (_, i) => ({ t, p: fila(f, 30, 0, 42, i % 3 && n < 12 ? i % 3 : 0).map(s => suave(s).flat()) })))));
+} else if (require.main === module && process.argv[2] === 'combinatoria') {
+  console.log(JSON.stringify(COMBINA.flatMap(([t, f, v]) => [0, 1, 2].map(e => ({ t, v, p: combina(f, 56, e).map(s => suave(s).flat()) })))));
 } else if (require.main === module) {
   const lista = process.argv[2] === 'nuevos' ? NUEVOS : T;
   const v = [0, 1, 2].flatMap(e => lista.map(t => ({ t, e, p: linea(t, 0, 0, 56, e) })));

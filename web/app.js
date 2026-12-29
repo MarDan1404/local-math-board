@@ -843,18 +843,23 @@ function fichaEjes(o) {
 // ---------------------------------------------------------------- Estadística
 /** Lo que se puede pedir de cada distribución, y los datos que necesita. */
 const PIDE = {
-  normal: { '≤': ['P(X ≤ b)', 'b'], '≥': ['P(X ≥ a)', 'a'], entre: ['P(a ≤ X ≤ b)', 'ab'], inversa: [tr`Hallar b: P(X ≤ b) = …`, 'q'] },
+  normal: { '≤': ['P(X ≤ b)', 'b'], '≥': ['P(X ≥ a)', 'a'], entre: ['P(a ≤ X ≤ b)', 'ab'], inversa: [tr`Hallar b: P(X ≤ b) = …`, 'q'], z: [tr`Hallar z: P(Z ≤ z) = …`, 'q'] },
   binomial: { '=': ['P(X = k)', 'a'], '≤': ['P(X ≤ b)', 'b'], '<': ['P(X < b)', 'b'], '≥': ['P(X ≥ a)', 'a'], '>': ['P(X > a)', 'a'], entre: ['P(a ≤ X ≤ b)', 'ab'] },
 };
 const DATO = { m: tr`Media μ`, s: tr`Desviación σ`, n: tr`Ensayos n`, p: tr`Probabilidad p`, a: 'a', b: 'b', q: tr`Probabilidad` };
 /** «X ~ N(100, 15²): P(X ≤ 120)», con los números puestos. */
 function textoEstad(d, { m, s, n, p, a, b, q, que }) {
+  if (que === 'z') return `Z ~ N(0, 1): P(Z ≤ z) = ${q}, z`;
   const x = d === 'normal' ? `X ~ N(${m}, ${/^[\d.,]+$/.test(s) ? s : `(${s})`}²)` : `X ~ B(${n}, ${p})`;
   return `${x}: ` + (que === 'entre' ? `P(${a} ≤ X ≤ ${b})` : que === 'inversa' ? `P(X ≤ b) = ${q}, b` : `P(X ${que} ${'≤<'.includes(que) ? b : a})`);
 }
+/** Pone la ficha junto al botón «Más operaciones». */
+function juntoAlBoton(f) { const q = $('#paleta [data-u=masop]').getBoundingClientRect(); const v = $('#paleta').classList.contains('vertical'); f.style.left = lim(!v ? q.left - 130 : q.left < innerWidth / 2 ? q.right + 12 : q.left - 312, 12, innerWidth - 312) + 'px'; f.style.top = (v ? lim(q.top, 60, Math.max(60, innerHeight - f.offsetHeight - 60)) : q.top < innerHeight / 2 ? lim(q.bottom + 12, 60, Math.max(60, innerHeight - f.offsetHeight - 12)) : Math.max(60, q.top - f.offsetHeight - 40)) + 'px'; }
+/** Los datos que pide cada cálculo: los de la distribución y los de la pregunta. La z es siempre de media 0 y desviación 1. */
+const pideDist = (d, que) => que === 'z' ? '' : d === 'normal' ? 'ms' : 'np';
 /** Los datos de una distribución, con el resultado al momento. Con `o`, cambia los de esa gráfica. */
 function fichaEstad(o) {
-  const f = $('#ficha'); if (!o && !f.hidden && ficha.estad) return cerrarFicha();
+  const f = $('#ficha');
   $('#opciones').hidden = true; f.hidden = false; ficha = { estad: true }; const mia = ficha, e = o?.ecs[0];
   let d = e?.expr || 'normal', turno = 0; const v = { m: '0', s: '1', n: '10', p: '0.5', a: '', b: '', q: '', que: '≤', ...e?.vars };
   const pinta = () => {
@@ -863,24 +868,54 @@ function fichaEstad(o) {
     f.querySelector('.cerrar').onclick = cerrarFicha;
     for (const [k, t] of [['normal', tr`Normal`], ['binomial', tr`Binomial`]]) boton(f.querySelector('.dist'), t, () => { d = k; pinta(); }, { pulsado: d === k }).className = 'sec';
     const s = f.querySelector('select'); for (const [k, [t]] of Object.entries(PIDE[d])) s.add(new Option(t, k, false, k === v.que)); s.onchange = () => { v.que = s.value; pinta(); f.querySelectorAll('.tres')[1].querySelector('input').focus(); };
-    [d === 'normal' ? 'ms' : 'np', PIDE[d][v.que][1]].forEach((ks, i) => { for (const k of ks) { const l = document.createElement('label'), q = document.createElement('input'); q.type = 'text'; q.inputMode = 'decimal'; q.value = v[k]; q.oninput = () => { v[k] = q.value.trim(); calcula(); }; q.onkeydown = t => { if (t.key === 'Enter') f.querySelector('.pri').click(); }; l.append(v.que === '=' && k === 'a' ? 'k' : DATO[k], q); f.querySelectorAll('.tres')[i].append(l); } });
+    [pideDist(d, v.que), PIDE[d][v.que][1]].forEach((ks, i) => { for (const k of ks) { const l = document.createElement('label'), q = document.createElement('input'); q.type = 'text'; q.inputMode = 'decimal'; q.value = v[k]; q.oninput = () => { v[k] = q.value.trim(); calcula(); }; q.onkeydown = t => { if (t.key === 'Enter') f.querySelector('.pri').click(); }; l.append(v.que === '=' && k === 'a' ? 'k' : DATO[k], q); f.querySelectorAll('.tres')[i].append(l); } });
     boton(f.querySelector('.acc'), o ? tr`Cambiar la gráfica` : tr`Insertar gráfica`, pon).className = 'pri'; calcula();
   };
-  const usa = () => Object.fromEntries([...(d === 'normal' ? 'ms' : 'np'), ...PIDE[d][v.que][1], 'que'].map(k => [k, v[k]]));
+  const usa = () => ({ ...(v.que === 'z' && { m: '0', s: '1' }), ...Object.fromEntries([...pideDist(d, v.que), ...PIDE[d][v.que][1], 'que'].map(k => [k, v[k]])) });
   const pide = u => pedir('/api/grafica', { clase: 'prob', expr: d, vars: u, grados: conf.grados, monedas: conf.monedas, x0: 0, x1: 1 });
   const calcula = async () => {
     const n = ++turno, u = usa(); let r, m = ''; if (!Object.values(u).includes('')) try { r = await pide(u); } catch (q) { m = q.message; } if (n !== turno || ficha !== mia) return;
     f.querySelector('.sale').textContent = r ? textoEstad(d, u).split(': ')[1] + ' = ' + cifra(r.valor) : ''; f.querySelector('.error').textContent = m; f.querySelector('.pri').disabled = !r;
-    f.querySelector('.pista').textContent = r && d === 'binomial' ? tr`Media np = ${cifra(r.media)} · Varianza np(1−p) = ${cifra(r.varianza)}` : tr`Puedes escribir 0.25 o 1/4.`;
+    f.querySelector('.pista').textContent = r && d === 'binomial' ? tr`Media np = ${cifra(r.media)} · Varianza np(1−p) = ${cifra(r.varianza)}`  : r && v.que !== 'z' && r.z.some(z => z !== null) ? r.z.filter(z => z !== null).map((z, i, l) => `z${l.length > 1 && v.que === 'entre' ? '₁₂'[i] : ''} = ${cifra(z)}`).slice(0, v.que === 'entre' ? 2 : 1).join(' · ') : tr`Puedes escribir 0.25 o 1/4.`;
   };
   const pon = async () => {
     const u = usa(), t = textoEstad(d, u); let r; try { r = await pide(u); } catch (q) { return f.querySelector('.error').textContent = q.message; } if (ficha !== mia) return;
-    const ec = { clase: 'prob', expr: d, vars: u, ejes: ['X'], par: [], funs: [], nombre: d === 'normal' ? 'f' : 'P', texto: t, c: e?.c || CURVAS[1] }; cerrarFicha();
+    const ec = { clase: 'prob', expr: d, vars: u, ejes: [v.que === 'z' ? 'Z' : 'X'], par: [], funs: [], nombre: d === 'normal' ? 'f' : 'P', texto: t, c: e?.c || CURVAS[1] }; cerrarFicha();
     if (o) { const g = obj(o.id); if (g) parche(g.id, { v: r.vista, ecs: [{ ...e, ...ec }, ...g.ecs.slice(1)] }); return menuSel(); }
     const id = nid(), [x, y] = aMundo(innerWidth / 2, innerHeight / 2); anadir({ id, t: 'grafica', dim: 2, x: x - 240, y: y - 180, w: 480, h: 360, v: r.vista, a: -.7, b: .55, ecs: [{ ...ec, ids: ['estad:' + id] }] }); elegir('sel'); sel = new Set([id]); menuSel(); pintar();
   };
-  pinta(); if (o) alLado(f, o); else { const q = $('#paleta [data-u=estad]').getBoundingClientRect(); f.style.left = lim(q.left - 130, 12, innerWidth - 312) + 'px'; f.style.top = (q.top < innerHeight / 2 ? lim(q.bottom + 12, 60, Math.max(60, innerHeight - f.offsetHeight - 12)) : Math.max(60, q.top - f.offsetHeight - 40)) + 'px'; }
+  pinta(); o ? alLado(f, o) : juntoAlBoton(f);
   f.querySelector('.tres input').select();
+}
+
+// ---------------------------------------------------------------- Combinatoria y factorial
+const CUENTAS = { comb: [tr`Combinatoria`, ['n', 'k']], fact: [tr`Factorial`, ['n']] };
+/** «n sobre k» o «n!», con el resultado al momento. */
+function fichaCuenta(d) {
+  const f = $('#ficha'); $('#opciones').hidden = true; f.hidden = false; ficha = { cuenta: true }; const mia = ficha, v = { n: '5', k: '2' }; let turno = 0;
+  // Con coma decimal, los dos números se separan con «;».
+  const texto = () => d === 'fact' ? `${/^\d+$/.test(v.n) ? v.n : `(${v.n})`}!=` : `C(${v.n}${/,/.test(v.n + v.k) ? ';' : ','} ${v.k})=`;
+  const pinta = () => {
+    f.innerHTML = `<div class="fila"><div class="grande ex">${CUENTAS[d][0]}</div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><div class="fila dist"></div><div class="fila tres"></div><div class="grande sale" role="status"></div><small class="pista"></small><div class="error" role="alert"></div><div class="acc fila"></div>`;
+    f.querySelector('.cerrar').onclick = cerrarFicha; f.querySelector('.pista').textContent = d === 'comb' ? tr`Maneras de elegir k entre n, sin orden. A mano: 5C2, C(5,2) o el 5 sobre el 2 entre paréntesis.` : tr`n! = n·(n−1)·…·2·1. A mano: 5!`;
+    for (const k in CUENTAS) boton(f.querySelector('.dist'), CUENTAS[k][0], () => { d = k; pinta(); }, { pulsado: d === k }).className = 'sec';
+    for (const k of CUENTAS[d][1]) { const l = document.createElement('label'), q = document.createElement('input'); q.type = 'text'; q.inputMode = 'decimal'; q.value = v[k]; q.oninput = () => { v[k] = q.value.trim(); calcula(); }; q.onkeydown = t => { if (t.key === 'Enter') f.querySelector('.pri').click(); }; l.append(k, q); f.querySelector('.tres').append(l); }
+    boton(f.querySelector('.acc'), tr`Poner en la pizarra`, pon).className = 'pri'; calcula(); f.querySelector('.tres input').select();
+  };
+  const calcula = async () => {
+    const n = ++turno, t = texto(); let r, m = '';
+    if (CUENTAS[d][1].every(k => v[k])) try { r = (await pedir('/api/hoja', { trazos: [], textos: [{ id: 'c', x: 0, y: 0, w: 1, h: 1, texto: t }], correcciones: {}, grados: conf.grados, monedas: conf.monedas })).lineas[0]; if (r?.resultado === undefined) { m = r?.mensaje || 'La operación no está completa'; r = null; } } catch (q) { m = q.message; }
+    if (n !== turno || ficha !== mia) return;
+    f.querySelector('.sale').textContent = r ? t.replace('=', ' = ') + lindo(deMotor(r.resultado)) : ''; f.querySelector('.error').textContent = deMotor(m); f.querySelector('.pri').disabled = !r;
+  };
+  const pon = () => { const [x, y] = aMundo(innerWidth / 2, innerHeight / 2), o = medirTexto({ id: nid(), t: 'texto', x, y, tam: 30, texto: texto(), c: color }); o.x -= o.w / 2; o.y -= o.h / 2; cerrarFicha(); anadir(o); elegir('sel'); sel = new Set([o.id]); menuSel(); pintar(); };
+  pinta(); juntoAlBoton(f);
+}
+/** Lo que hay en «Más operaciones». Una nueva se añade aquí. */
+const OPERACIONES = [[tr`Estadística`, () => fichaEstad()], [CUENTAS.comb[0], () => fichaCuenta('comb')], [CUENTAS.fact[0], () => fichaCuenta('fact')]];
+function masOperaciones() {
+  const o = $('#opciones'); if (!o.hidden && o.dataset.mas === 'operaciones') { o.hidden = true; return; }
+  cerrarFicha(); o.innerHTML = ''; o.hidden = false; o.dataset.mas = 'operaciones'; for (const [t, h] of OPERACIONES) boton(o, t, h); colocarBarra();
 }
 
 // ---------------------------------------------------------------- Menú circular
@@ -1502,7 +1537,7 @@ async function quitarPagina() {
 const pasar = f => { if (!accion) f(); };
 /** El contador de la cabecera y, si está abierta, la tira de miniaturas. */
 function tira() {
-  const n = numPaginas(), a = doc.pagina || 0, p = $('#paginas'); $('#b-pag').textContent = `${a + 1} / ${n}`; $('#b-pag').setAttribute('aria-expanded', !!conf.paginas); $('#b-ant').disabled = !a; $('#b-sig').disabled = a === n - 1;
+  const n = numPaginas(), a = doc.pagina || 0, p = $('#paginas'); $('#b-pag').textContent = `${a + 1}/${n}`; $('#b-pag').setAttribute('aria-expanded', !!conf.paginas); $('#b-ant').disabled = !a; $('#b-sig').disabled = a === n - 1;
   p.hidden = !conf.paginas; if (p.hidden) return; const y = p.scrollTop; p.innerHTML = '';
   for (let i = 0; i < n; i++) {
     const b = document.createElement('button'), m = document.createElement('i'); b.className = 'pag'; m.style.backgroundImage = /^data:image\/[\w+;=,/]+$/.test(miniDe(i)) ? `url(${miniDe(i)})` : ''; b.setAttribute('aria-label', tr`Página ${i + 1}`); if (i === a) b.setAttribute('aria-current', 'page'); b.append(m, i + 1); b.onclick = () => pasar(() => irPagina(i)); p.append(b);
@@ -1543,7 +1578,7 @@ function panelAjustes() {
 }
 
 // ---------------------------------------------------------------- Paleta
-const UTILES = [['resolver', 'auto', tr`Resolver`], 0, ['sel', 'sel', tr`Seleccionar`], ['mano', 'mano', tr`Mover la vista`], 0, ['lapiz', 'lapiz', tr`Lápiz`], ['marca', 'marca', tr`Resaltador`], ['goma', 'goma', tr`Goma`], ['laser', 'laser', tr`Puntero láser`], 0, ['texto', 'texto', tr`Texto y operaciones`], ['nota', 'nota', tr`Nota adhesiva`], ['figura', 'fig', tr`Figuras`], ['flecha', 'flecha', tr`Flecha`], ['foto', 'foto', tr`Imagen o PDF`], ['estad', 'estad', tr`Estadística`], ['mas', 'mas', tr`Más herramientas`]];
+const UTILES = [['resolver', 'auto', tr`Resolver`], 0, ['sel', 'sel', tr`Seleccionar`], ['mano', 'mano', tr`Mover la vista`], 0, ['lapiz', 'lapiz', tr`Lápiz`], ['marca', 'marca', tr`Resaltador`], ['goma', 'goma', tr`Goma`], ['laser', 'laser', tr`Puntero láser`], 0, ['texto', 'texto', tr`Texto y operaciones`], ['nota', 'nota', tr`Nota adhesiva`], ['figura', 'fig', tr`Figuras`], ['flecha', 'flecha', tr`Flecha`], ['foto', 'foto', tr`Imagen o PDF`], ['masop', 'mate', tr`Más operaciones`], ['mas', 'mas', tr`Más herramientas`]];
 /** Pone la barra en la cabecera (`conf.arriba`) o flotando en `conf.barra`, y sus opciones al lado. `x` e `y` van de 0 a 1 en el hueco libre, para que valgan con cualquier tamaño de ventana. */
 function colocarBarra() {
   const p = $('#paleta'), o = $('#opciones'), c = $('header'), arriba = !!conf.arriba, { x, y, v } = arriba ? { x: .5, y: 0, v: false } : { ...BARRA, ...conf.barra };
@@ -1577,7 +1612,7 @@ function agarre() {
   };
   return b;
 }
-function paleta() { for (const [b, id, t] of [['#b-deshacer', 'deshacer', tr`Deshacer`], ['#b-rehacer', 'rehacer', tr`Rehacer`], ['#b-menos', 'alejar', tr`Alejar`], ['#b-mas', 'acercar', tr`Acercar`], ['#b-zoom', 'todo', tr`Ver todo`]]) $(b).title = conAtajo(t, id); const p = $('#paleta'); p.innerHTML = ''; if (!conf.arriba) p.append(agarre()); for (const u of UTILES) { if (!u) { p.append(document.createElement('hr')); continue; } const b = document.createElement('button'); const no = u[0] === 'resolver' && !conf.resolver.todo, t = (n => ACCIONES[u[0]] ? conAtajo(n, u[0]) : n)(no ? tr`Resolver, desactivado` : u[2]); b.innerHTML = ico(no ? 'autoNo' : u[1]); b.title = t; b.dataset.u = u[0]; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', util === u[0]); b.onclick = () => u[0] === 'foto' ? $('#archivo').click() : u[0] === 'mas' ? mas() : u[0] === 'estad' ? fichaEstad() : u[0] === 'resolver' ? ($('#opciones').hidden || $('#opciones').dataset.mas !== 'resolver' ? panelResolver() : $('#opciones').hidden = true) : util === u[0] && !$('#opciones').hidden ? $('#opciones').hidden = true : (elegir(u[0]), opciones()); p.append(b); } colocarBarra(); }
+function paleta() { for (const [b, id, t] of [['#b-deshacer', 'deshacer', tr`Deshacer`], ['#b-rehacer', 'rehacer', tr`Rehacer`], ['#b-menos', 'alejar', tr`Alejar`], ['#b-mas', 'acercar', tr`Acercar`], ['#b-zoom', 'todo', tr`Ver todo`]]) $(b).title = conAtajo(t, id); const p = $('#paleta'); p.innerHTML = ''; if (!conf.arriba) p.append(agarre()); for (const u of UTILES) { if (!u) { p.append(document.createElement('hr')); continue; } const b = document.createElement('button'); const no = u[0] === 'resolver' && !conf.resolver.todo, t = (n => ACCIONES[u[0]] ? conAtajo(n, u[0]) : n)(no ? tr`Resolver, desactivado` : u[2]); b.innerHTML = ico(no ? 'autoNo' : u[1]); if (u[0] === 'masop') { b.className = 'dicho'; b.insertAdjacentHTML('beforeend', `<span>${t}</span>`); } b.title = t; b.dataset.u = u[0]; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', util === u[0]); b.onclick = () => u[0] === 'foto' ? $('#archivo').click() : u[0] === 'mas' ? mas() : u[0] === 'masop' ? masOperaciones() : u[0] === 'resolver' ? ($('#opciones').hidden || $('#opciones').dataset.mas !== 'resolver' ? panelResolver() : $('#opciones').hidden = true) : util === u[0] && !$('#opciones').hidden ? $('#opciones').hidden = true : (elegir(u[0]), opciones()); p.append(b); } colocarBarra(); }
 /** Qué se resuelve solo y qué no: para explicar un ejercicio sin que la respuesta estorbe. */
 function panelResolver() {
   const o = $('#opciones'), v = conf.resolver; o.innerHTML = ''; o.hidden = false; o.dataset.mas = 'resolver';

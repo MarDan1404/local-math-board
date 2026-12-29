@@ -55,7 +55,7 @@ enum Uso {
 const ORDENES: &[&str] = &[
     "frac", "sqrt", "times", "cdot", "div", "pi", "sin", "cos", "tan", "arcsin", "arccos", "arctan",
     "sinh", "cosh", "tanh", "ln", "log", "exp", "circ", "left", "right",
-    "operatorname", "%", "int", "infty", "prime", "leq", "geq", "le", "ge",
+    "operatorname", "%", "binom", "int", "infty", "prime", "leq", "geq", "le", "ge",
 ];
 
 fn uso(s: &str) -> Uso {
@@ -102,6 +102,8 @@ impl Lector {
                 .map(|s| match s.trim() {
                     "O" | "l" | "I" | "|" | "o" => 4.0,
                     "circ" => 2.0,
+                    // La de combinatoria.
+                    "C" => 0.5,
                     t if t.len() == 1 && t.chars().all(|c| c.is_ascii_uppercase()) => 2.0,
                     _ => 0.0,
                 })
@@ -239,9 +241,51 @@ impl Lector {
         Ok((seguro && resto.matches('a').count() == 1 && mate::sensato(&texto)).then_some(texto))
     }
 
+    /// «n sobre k» entre paréntesis: cada número se lee por su lado, porque el modelo ve una fracción.
+    fn por_combinatoria(&self, trazos: &[Trazo]) -> Result<Option<String>, Box<dyn Error>> {
+        let (mut resto, mut pares) = (trazos.to_vec(), vec![]);
+        while let Some((v, r)) = tinta::combinatoria(&resto) {
+            let mut t = String::new();
+            for [n, k] in v {
+                t += &format!("C({},{})", self.numero_suelto(&n)?, self.numero_suelto(&k)?);
+            }
+            pares.push(t);
+            resto = r;
+        }
+        if pares.is_empty() {
+            return Ok(None);
+        }
+        // shortcut: con otra «a» en la línea no se sabe cuál es cuál, como en `por_piezas`.
+        let leido = self.leer(&resto)?.0;
+        let trozos: Vec<&str> = leido.split('a').collect();
+        if trozos.len() != pares.len() + 1 {
+            return Ok(None);
+        }
+        let texto = trozos[0].to_string() + &pares.iter().zip(&trozos[1..]).map(|(p, t)| format!("{p}{t}")).collect::<String>();
+        Ok(mate::sensato(&texto).then_some(texto))
+    }
+
+    /// Una fila de una combinatoria. Si salen más o menos signos que en el papel, se mira de otra manera.
+    fn numero_suelto(&self, t: &[Trazo]) -> Result<String, Box<dyn Error>> {
+        let n = tinta::signos(t, &(0..t.len()).collect::<Vec<_>>()).len();
+        let mut primera = None;
+        for e in ENCUADRES {
+            // Aquí no hay divisiones: «/» es un 1 inclinado.
+            let s = mate::cifras(&self.suelto_en(t, e)?).replace('/', "1");
+            if s.chars().count() == n && s.chars().all(|c| c.is_alphanumeric() || "+-".contains(c)) {
+                return Ok(s);
+            }
+            primera.get_or_insert(s);
+        }
+        Ok(primera.unwrap_or_default())
+    }
+
     /// Una letra suelta se lee mejor como «x=3».
     fn suelto(&self, t: &[Trazo]) -> Result<String, Box<dyn Error>> {
-        let (radio, margen, ancho) = ENCUADRES[0];
+        self.suelto_en(t, ENCUADRES[0])
+    }
+
+    fn suelto_en(&self, t: &[Trazo], (radio, margen, ancho): (f32, f32, f32)) -> Result<String, Box<dyn Error>> {
         let s = mate::latex_a_texto(&self.leer_imagen(&dibujar(&tinta::con_prefijo(t), radio, margen, ancho))?.0);
         Ok(s.split_once('=').map_or(String::new(), |p| p.1.to_string()))
     }
@@ -301,6 +345,9 @@ impl Lector {
         if let Some(t) = self.por_integral(trazos)? {
             return Ok((t, true));
         }
+        if let Some(t) = self.por_combinatoria(trazos)? {
+            return Ok((t, true));
+        }
         if let Some(t) = self.por_piezas(trazos)? {
             return Ok((t, true));
         }
@@ -309,6 +356,7 @@ impl Lector {
         let igual = tinta::tiene_igual(trazos);
         let ultimo = tinta::acaba_en_igual(trazos);
         let integral = tinta::integral(trazos).is_some();
+        let factoriales = tinta::factoriales(trazos);
         let mut votos: Vec<(String, f32)> = vec![];
         for (n, (radio, margen, ancho)) in ENCUADRES.into_iter().enumerate() {
             // El encuadre estrecho lee mejor las integrales y peor lo demás.
@@ -316,12 +364,12 @@ impl Lector {
                 continue;
             }
             let (latex, seguridad) = self.leer_imagen(&dibujar(trazos, radio, margen, ancho))?;
-            let mut texto = mate::arreglar(&mate::latex_a_texto(&latex));
+            let mut texto = mate::arreglar(&mate::combinatoria_a_mano(&mate::latex_a_texto(&latex)));
             // Con fracciones, el modelo a veces sigue escribiendo tras el último «=», donde el papel está vacío.
             if let Some((k, _)) = ultimo.and_then(|n| texto.match_indices('=').nth(n - 1)) {
                 texto.truncate(k + 1);
             }
-            let sensato = mate::sensato(&texto) && (!integral || texto.starts_with('∫')) && (texto.contains('=') == igual || texto.contains(['≤', '≥']));
+            let sensato = mate::sensato(&texto) && texto.matches('!').count() >= factoriales && (!integral || texto.starts_with('∫')) && (texto.contains('=') == igual || texto.contains(['≤', '≥']));
             // Los paréntesis que añade la conversión y los signos partidos no cuentan como diferencia.
             let largo = texto.chars().filter(|c| !"()^".contains(*c)).count() as f32;
             let parentesis = texto.chars().filter(|c| "()".contains(*c)).count() as f32;
