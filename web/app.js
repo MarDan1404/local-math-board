@@ -564,35 +564,118 @@ function pintaMate(c) {
     if (ve && conf.resolver.graficas && dibujable(l) && !doc.objetos.some(o => o.t === 'grafica' && o.ecs.some(e => e.ids.some(i => l.ids.includes(i))))) chip(c, l, rotuloGrafica(l), p, 'graficar');
   }
   // Al final, para que los mensajes no tapen los botones de las demás líneas.
-  for (const l of malas) corrige(c, l, vivas, ahora);
+  for (const onda of [true, false]) for (const l of malas) corrige(c, l, vivas, ahora, onda);
   for (const k of visto.keys()) if (!vivas.has(k)) visto.delete(k);
   if (animando) pintar();
 }
+/** Fórmulas del motor («3x^2/2+C») como en un libro: fracciones apiladas, raíces y exponentes. Cada caja es { w, a, d, pinta(c, x, y) }: ancho, y lo que sube y baja desde la línea base. */
+const MATES = 'Cambria,"STIX Two Text","Times New Roman",serif', regla = document.createElement('canvas').getContext('2d');
+function letras(s, h, f = '', aire = 0) {
+  const fuente = `${f} ${h}px ${f.includes('px') ? '' : MATES}`; regla.font = fuente; const m = regla.measureText(s);
+  return { w: m.width + 2 * aire, a: Math.max(.66 * h, m.actualBoundingBoxAscent), d: Math.max(.05 * h, m.actualBoundingBoxDescent), pinta(c, x, y) { c.font = fuente; c.fillText(s, x + aire, y); } };
+}
+const hilera = v => ({ w: v.reduce((s, k) => s + k.w, 0), a: Math.max(0, ...v.map(k => k.a)), d: Math.max(0, ...v.map(k => k.d)), pinta(c, x, y) { for (const k of v) { k.pinta(c, x, y); x += k.w; } } });
+function formula(s, h) {
+  const t = [...s.replaceAll('²', '^2').replaceAll('³', '^3')], OPS = '+-−±=≈≠≤≥<>→'; let i = 0, exp = 0;
+  const raya = (c, g, pts) => { c.lineWidth = g; c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke(); };
+  const entre = (k, h, barras) => {
+    const e = .34 * h, a = k.a + .06 * h, d = k.d + .06 * h;
+    return { w: k.w + 2 * e, a, d, dentro: barras ? null : k, pinta(c, x, y) {
+      c.lineWidth = .065 * h; c.lineCap = 'round';
+      for (const [q, s] of [[x + e / 2, 1], [x + k.w + 1.5 * e, -1]]) { const u = barras ? 0 : s * .1 * h; c.beginPath(); c.moveTo(q + u, y - a); c.quadraticCurveTo(q - 1.6 * u, y + (d - a) / 2, q + u, y + d); c.stroke(); }
+      k.pinta(c, x + e, y);
+    } };
+  };
+  const pelada = k => { while (k.dentro) k = k.dentro; return k; };
+  const quebrado = (n, m, h) => {
+    n = pelada(n); m = pelada(m); const w = Math.max(n.w, m.w) + .24 * h, eje = .26 * h, g = .17 * h;
+    return { w: w + .16 * h, a: eje + g + n.d + n.a, d: m.a + m.d + g - eje, quebrado: true, pinta(c, x, y) { x += .08 * h; n.pinta(c, x + (w - n.w) / 2, y - eje - g - n.d); m.pinta(c, x + (w - m.w) / 2, y - eje + g + m.a); raya(c, .06 * h, [[x, y - eje], [x + w, y - eje]]); } };
+  };
+  const raiz = (k, h) => { const p = .62 * h, a = k.a + .14 * h; return { w: k.w + p + .1 * h, a: a + .04 * h, d: k.d, pinta(c, x, y) { raya(c, .06 * h, [[x + .06 * h, y - .3 * h], [x + .18 * h, y - .36 * h], [x + .36 * h, y + k.d], [x + p - .08 * h, y - a], [x + p + k.w + .06 * h, y - a]]); k.pinta(c, x + p, y); } }; };
+  const grupo = h => { i++; const k = fila(h, ')'); if (t[i] === ')') i++; return k; };
+  const sigue = r => { let s = ''; while (i < t.length && r.test(t[i])) s += t[i++]; return s; };
+  function pieza(h) {
+    while (t[i] === ' ') i++;
+    const k = t[i], antes = t[i - 1] || ''; if (k === undefined) return hilera([]);
+    if (k === '(') { const q = grupo(h); return q.quebrado && t[i] !== '^' && !/\p{L}/u.test(antes) ? q : entre(q, h); }
+    if (k === '√') { i++; return raiz(t[i] === '(' ? grupo(h) : pieza(h), h); }
+    if (k === '|') { i++; const q = fila(h, '|'); i++; return entre(q, h, true); }
+    if (/\d/.test(k)) return letras(sigue(/[\d.]/), h);
+    if (/\p{L}/u.test(k)) {
+      const unidad = antes === ' ' && /\d/.test(t[i - 2] || '') && !/[dD]/.test(k), n = sigue(/[\p{L}₀-₉'’]/u), una = [...n.replace(/[₀-₉'’]/g, '')].length === 1 || /^d\p{L}$/u.test(n) || /^[abc]+$/.test(n), q = letras(n, h, una && !unidad && n !== 'π' ? 'italic' : '');
+      return !una && t[i] === '(' ? hilera([q, entre(grupo(h), h)]) : q;
+    }
+    i++; return letras(k, k === '∫' ? h * 1.35 : h);
+  }
+  function factor(h) {
+    let b = pieza(h);
+    while (t[i] === '^' || t[i] === '_') {
+      const sube = t[i++] === '^', q = h * .7; exp++; let e;
+      if (t[i] === '(') e = grupo(q); else { const m = t[i] === '-' ? (i++, '−') : ''; e = letras(m + (/\d/.test(t[i] || '') ? sigue(/\d/) : t[i++] || ''), q, /\p{L}/u.test(t[i - 1] || '') ? 'italic' : ''); }
+      exp--; const base = b, y0 = sube ? -Math.max(.36 * h, b.a - .32 * h) : b.d + .12 * h;
+      b = { w: b.w + e.w + .06 * h, a: Math.max(b.a, e.a - y0), d: Math.max(b.d, e.d + y0), pinta(c, x, y) { base.pinta(c, x, y); e.pinta(c, x + base.w + .04 * h, y + y0); } };
+    }
+    return b;
+  }
+  /** Hasta `fin`. `ini` es donde empieza el producto que una «/» pondría arriba. */
+  function fila(h, fin) {
+    const v = []; let ini = 0;
+    while (i < t.length && t[i] !== fin) {
+      const k = t[i];
+      if (OPS.includes(k)) { i++; const junto = exp || v.length === ini && '+-−±'.includes(k); v.push(letras(k === '-' ? '−' : k, h, '', junto || !v.length ? 0 : .2 * h)); if (!junto && v.length === 1) v.push({ ...hilera([]), w: .25 * h }); ini = v.length; }
+      else if (k === '/' && v.length > ini && !exp) { i++; const n = v.splice(ini); v.push(quebrado(n.length === 1 ? n[0] : hilera(n), factor(h), h)); }
+      else if (k === '·' || k === '*') { i++; v.push(letras('·', h, '', .1 * h)); }
+      else if (k === ',' || k === ';') { i++; v.push(letras(k, h), hilera([]), { ...hilera([]), w: .3 * h }); ini = v.length; }
+      else if (k === ' ') { i++; if (v.length > ini && t[i] !== ' ' && !OPS.includes(t[i])) v.push({ ...hilera([]), w: .25 * h }); }
+      else { v.push(factor(h)); if (k === '∫') ini = v.length; }
+    }
+    return v.length === 1 ? v[0] : hilera(v);
+  }
+  return fila(h, null);
+}
+/** La fórmula de letra `h` que cabe en `w`, encogida si hace falta. */
+const formulaEn = (s, h, w) => { const k = formula(s, h); return k.w > w ? formula(s, h * Math.max(.7, w / k.w)) : k; };
+/** Un texto con sus fórmulas entre «$», dentro de `e`. */
+function conFormulas(e, s, h) {
+  e.replaceChildren(...s.split('$').map((t, i) => {
+    if (i % 2 === 0) return document.createTextNode(t);
+    const q = document.createElement('canvas'), k = formulaEn(t, h, 250), w = Math.ceil(k.w) + 4, a = Math.ceil(k.a) + 2, d = Math.ceil(k.d) + 2, z = Math.max(2, devicePixelRatio), c = q.getContext('2d');
+    q.width = w * z; q.height = (a + d) * z; q.style.cssText = `position:static;width:${w}px;height:${a + d}px;vertical-align:${-d}px`; q.setAttribute('role', 'img'); q.setAttribute('aria-label', t);
+    c.scale(z, z); c.fillStyle = c.strokeStyle = getComputedStyle(e).color; k.pinta(c, 2, a); return q;
+  }));
+}
 /** La corrección: una onda violeta bajo la línea y, donde no tape nada, un mensaje con lo que debía salir. */
-function corrige(c, l, vivas, ahora) {
+function corrige(c, l, vivas, ahora, onda) {
   // Mientras se escribe, «= 1» puede ser el principio de «= 15».
   const k = 'corrige' + clave(l), espera = 900; vivas.add(k); if (!visto.has(k)) { visto.set(k, ahora); setTimeout(pintar, espera + 20); } if (ahora - visto.get(k) < espera) return;
   const { mensaje, sale, nota } = l.correccion, u = 1 / cam.z, [x0, y0, x1, y1] = l.caja, viola = conf.oscuro ? '#c98bff' : '#8a3fd1', gris = conf.oscuro ? '#a1a1a8' : '#6b6b73', m = 12 * u, equis = 28 * u;
-  if (!nota) {
+  if (onda) {
+    if (nota) return;
     c.strokeStyle = viola; c.lineWidth = 2.5; c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (let x = x0; x <= x1; x += 2) c.lineTo(x, y1 + 10 + Math.sin((x - x0) * .45) * 3); c.stroke();
-    zonas.push({ l, c: [x0, y1, x1, y1 + 20], ver: 1 });
+    zonas.push({ l, c: [x0, y1, x1, y1 + 20], ver: 1 }); return;
   }
-  const grande = `600 ${17 * u}px ${UI}`, normal = `${13 * u}px ${UI}`, filas = [], cabe = 240 * u, mide = t => c.measureText(t).width;
-  const partir = (t, f, alto, col) => { c.font = f; let r = ''; for (const p of t.split(' ')) { if (r && mide(r + ' ' + p) > cabe) { filas.push([r, f, alto, col]); r = p; } else r = r ? r + ' ' + p : p; } filas.push([r, f, alto, col]); };
-  if (sale) partir((/ = /.test(sale) ? '' : '= ') + lindo(deMotor(sale)), grande, 24 * u, viola);
-  partir(deMotor(mensaje), normal, 18 * u, nota ? gris : tinta('auto'));
+  const normal = `${13 * u}px ${UI}`, filas = [], cabe = 240 * u, palabra = t => { c.font = normal; return { w: c.measureText(t).width, a: 13 * u, d: 5 * u, pinta(c, x, y) { c.font = normal; c.fillText(t, x, y); } }; }, hueco = palabra(' ').w;
+  const deMates = (s, col) => { const k = formulaEn(s, 20 * u, cabe); filas.push([{ ...k, a: Math.max(k.a, 15 * u) + 2 * u, d: k.d + 7 * u }, col]); };
+  if (sale) { const s = (/ = /.test(sale) ? '' : '= ') + deMotor(sale); if (formula(s, 20 * u).w > cabe) for (const p of s.split(/,  /)) deMates(p, viola); else deMates(s, viola); }
+  // Las fórmulas van entre «$» y no se parten; un signo de puntuación pegado a una se queda con ella.
+  let reng = [], ancho = 0; const cierra = () => { filas.push([hilera(reng), nota ? gris : tinta('auto')]); reng = []; ancho = 0; };
+  for (const p of deMotor(mensaje).split(/ (?=(?:[^$]*\$[^$]*\$)*[^$]*$)/)) {
+    const k = hilera(p.split('$').map((t, i) => i % 2 ? formulaEn(t, 15 * u, cabe) : palabra(t))); if (reng.length && ancho + hueco + k.w > cabe) cierra();
+    if (reng.length) { reng.push({ ...hilera([]), w: hueco }); ancho += hueco; } reng.push(k); ancho += k.w;
+  }
+  cierra();
   const v = [...aMundo(0, 60), ...aMundo(innerWidth, innerHeight)]; if (x1 < v[0] || x0 > v[2] || y1 < v[1] || y0 > v[3]) return;
-  let w, h, b = coloca(); if (b[1] > y1 + 22 + 48 * u) { const t = lindo(l.texto); filas.unshift([t.length > 32 ? `${t.slice(0, 31)}…` : t, normal, 18 * u, gris]); b = coloca(); }
+  let w, h, b = coloca(); if (b[1] > y1 + 22 + 48 * u) { const k = formulaEn(l.texto, 15 * u, cabe), t = lindo(l.texto); filas.unshift([k.w > cabe ? palabra(`${t.slice(0, 31)}…`) : { ...k, d: k.d + 5 * u }, gris]); b = coloca(); }
   /** De los sitios de alrededor, el primero que menos tapa y se ve entero. Si queda lejos, el mensaje repite de qué línea habla. */
   function coloca() {
-    w = Math.max(...filas.map(([t, f]) => (c.font = f, mide(t)))) + 2 * m + equis; h = filas.reduce((s, f) => s + f[2], 0) + 1.4 * m;
+    w = Math.max(...filas.map(f => f[0].w)) + 2 * m + equis; h = filas.reduce((s, [k]) => s + k.a + k.d, 0) + 1.4 * m;
     const cajas = [...aLaVista(doc.objetos), ...zonas.map(z => z.c)], paso = 24 * u, lado = x1 + 18 * u, medio = (y0 + y1 - h) / 2, abajo = y1 + 22, dentro = x => Math.max(v[0] + 8 * u, Math.min(x, v[2] - w - 8 * u));
     const sitios = [[lado, medio], [dentro(x0), abajo], [dentro(x0), y0 - h - 10 * u], [x0 - w - 18 * u, medio]]; for (let i = 1; i < 21; i++) { if (i < 6) sitios.push([lado, medio + i * paso], [lado, medio - i * paso]); sitios.push([dentro(x0), abajo + i * paso], [dentro(x1 - w), abajo + i * paso]); }
     let b, peor = 1 / 0; for (const [x, y] of sitios) { const q = [x, y, x + w, y + h], n = cajas.filter(k => k[0] < q[2] && k[2] > x && k[1] < q[3] && k[3] > y).length + (x >= v[0] && q[2] <= v[2] && y >= v[1] && q[3] <= v[3] ? 0 : 1.5); if (n < peor) { peor = n; b = q; } }
     return b;
   }
   c.fillStyle = conf.oscuro ? '#2b2433' : '#f8f1ff'; c.strokeStyle = nota ? gris : viola; c.lineWidth = 1.2 * u; c.beginPath(); c.roundRect(b[0], b[1], w, h, 10 * u); c.fill(); c.stroke();
-  let y = b[1] + .7 * m; for (const [t, f, alto, col] of filas) { c.font = f; c.fillStyle = col; c.fillText(t, b[0] + m, y + alto * .74); y += alto; }
+  let y = b[1] + .7 * m; for (const [k, col] of filas) { c.fillStyle = c.strokeStyle = col; k.pinta(c, b[0] + m, y + k.a); y += k.a + k.d; }
   const ex = b[2] - 16 * u, ey = b[1] + 16 * u, r = 4 * u; c.strokeStyle = gris; c.lineWidth = 1.6 * u; c.lineCap = 'round'; c.beginPath(); c.moveTo(ex - r, ey - r); c.lineTo(ex + r, ey + r); c.moveTo(ex + r, ey - r); c.lineTo(ex - r, ey + r); c.stroke();
   zonas.push({ l, c: b, ver: 1 }, { l, c: [b[2] - 32 * u, b[1], b[2], b[1] + 32 * u], hace: 'omitir' });
 }
@@ -650,7 +733,8 @@ function refrescaFicha(l) {
   const f = $('#ficha'); ficha.l = l;
   f.querySelector('.grande').textContent = l.resultado && lindo(deMotor(l.resultado)) || (l.tipo === 'variable' ? `${l.nombre} = ${deMotor(l.valor)}` : l.clase === 'reg' ? tr`Desigualdad o curva` : l.clase === 'int' ? tr`Integral` : l.tipo === 'grafica' ? tr`Función` : tr`Operación`);
   f.querySelector('.error').classList.toggle('corrige', !!mal);
-  f.querySelector('.error').textContent = mal ? deMotor(l.correccion.mensaje) : deMotor(l.mensaje) || (l.dudoso ? tr`Había signos dudosos. Revisa cómo lo leí.` : '');
+  if (mal && l.resultado) conFormulas(f.querySelector('.grande'), `$${deMotor(l.resultado)}$`, 23);
+  if (mal) conFormulas(f.querySelector('.error'), deMotor(l.correccion.mensaje), 16); else f.querySelector('.error').textContent = deMotor(l.mensaje) || (l.dudoso ? tr`Había signos dudosos. Revisa cómo lo leí.` : '');
   const i = f.querySelector('.leido'); if (document.activeElement !== i) i.value = l.texto;
   const a = f.querySelector('.acc'); a.innerHTML = '';
   const b = (t, h, k = 'sec') => { const q = document.createElement('button'); q.className = k; q.textContent = t; q.onclick = h; a.append(q); };

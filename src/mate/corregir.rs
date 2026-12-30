@@ -9,6 +9,8 @@ pub enum Juicio {
     NoSe,
     /// Bien, o entendido y sin terminar.
     Bien,
+    /// Una integral que se entiende, pero sin nada escrito que se pueda comprobar.
+    Sigue,
     /// Qué falla y, si se sabe, lo que debía salir.
     Fallo(String, Option<String>),
     /// Correcto, con un consejo.
@@ -55,6 +57,20 @@ pub fn corregir(texto: &str, letra: bool, env: &Entorno, aj: &Ajustes, arriba: O
         let resto = r.trim_start_matches(x);
         if x.is_alphabetic() && resto.starts_with("^(") && resto.split_once(')').is_some_and(|(_, d)| d.trim_start().starts_with(&format!("d{x}"))) {
             texto = format!("∫{r}");
+        }
+    }
+    // Tampoco hay integrales con un solo límite: «∫_x dx» es ∫x dx, y «∫_π·cos(x)dx» lleva una mancha.
+    if let Some(r) = texto.strip_prefix("∫_").filter(|r| letra && (!r.contains('^') || r.find('^') > r.find('d'))) {
+        if r.starts_with(['x', 'X']) && r[1..].trim_start().starts_with('d') {
+            texto = format!("∫{}", r.to_string().replacen('X', "x", 1));
+        } else if let Some(r) = ["pi·", "π·", "pi*", "π*"].iter().find_map(|p| r.strip_prefix(p)) {
+            texto = format!("∫{r}");
+        }
+    }
+    // Sin una raíz dentro nunca sale un arcoseno: a mano, es un arcotangente mal leído.
+    if letra && texto.starts_with('∫') && !texto.contains('√') {
+        for mal in ["arcsin(", "ardan(", "arctar(", "arcton("] {
+            texto = texto.replace(mal, "arctan(");
         }
     }
     let nada = || (Juicio::NoSe, Paso::default());
@@ -214,13 +230,13 @@ impl Mesa<'_> {
                 if calculo::derivar(&f, x, false, None).is_ok_and(|d| calculo::simple(&d) == v[0]) {
                     for (mal, m) in [
                         (Mal::Cadena, "Falta multiplicar por la derivada de lo de dentro (regla de la cadena)."),
-                        (Mal::Producto, "La derivada de un producto es f'·g + f·g'."),
-                        (Mal::Cociente, "La derivada de un cociente es (f'·g − f·g')/g²."),
+                        (Mal::Producto, "La derivada de un producto es $f'·g + f·g'$."),
+                        (Mal::Cociente, "La derivada de un cociente es $(f'·g − f·g')/g²$."),
                         (Mal::SinBajar, "Al derivar una potencia, el exponente baja en 1."),
                         (Mal::SinFactor, "Al derivar una potencia, el exponente pasa delante multiplicando."),
                         (Mal::Constante, "La derivada de un número solo es 0."),
                         (Mal::Coseno, "La derivada del coseno es menos seno."),
-                        (Mal::Exponencial, "e^x no se deriva como una potencia: su derivada es ella misma."),
+                        (Mal::Exponencial, "$e^x$ no se deriva como una potencia: su derivada es ella misma."),
                     ] {
                         if calculo::derivar(&f, x, false, Some(mal)).is_ok_and(|d| es(&d)) {
                             return fallo(m, sale);
@@ -275,7 +291,7 @@ impl Mesa<'_> {
                 let Exp::Bin(_, u, v) = &**p else { return Juicio::NoSe };
                 let cuad = |e: &Exp| Exp::Bin('^', Box::new(e.clone()), n.clone());
                 let mal = ['+', '-'].iter().any(|o| self.iguales(&self.de(Exp::Bin(*o, Box::new(cuad(u)), Box::new(cuad(v))), &a.l), b) == Some(true));
-                if mal { Juicio::Fallo("Falta el doble producto: (a+b)² = a²+2ab+b².".into(), sale) } else { Juicio::NoSe }
+                if mal { Juicio::Fallo("Falta el doble producto: $(a+b)² = a²+2ab+b²$.".into(), sale) } else { Juicio::NoSe }
             }
             Exp::Bin('*', p, q) if suma(p) != suma(q) => {
                 let (k, Exp::Bin(o, u, v)) = (if suma(p) { (q, &**p) } else { (p, &**q) }) else { return Juicio::NoSe };
@@ -344,18 +360,19 @@ impl Mesa<'_> {
             for (que, m) in [
                 (Mal::SinDividir, "Al integrar una potencia, se divide entre el exponente nuevo."),
                 (Mal::Cadena, "Falta dividir entre lo que multiplica a la x de dentro."),
-                (Mal::Exponencial, "e^x no se integra como una potencia: su integral es ella misma."),
+                (Mal::Exponencial, "$e^x$ no se integra como una potencia: su integral es ella misma."),
             ] {
                 if calculo::primitiva(&f.e, &x, Some(que)).is_some_and(|p| da(&p)) {
                     return Juicio::Fallo(m.into(), sale);
                 }
             }
             let vuelta = calculo::texto(&calculo::simple(&d.e));
-            return Juicio::Fallo(format!("Al derivar tu resultado sale {vuelta}, no lo que integrabas."), sale);
+            return Juicio::Fallo(format!("Al derivar tu resultado sale ${vuelta}$, no lo que integrabas."), sale);
         }
         match ultima {
-            Some(g) if g.l.iter().all(|n| *n == x || f.l.contains(n)) => Juicio::Nota("Falta la constante: + C.".into()),
-            _ => Juicio::Bien,
+            Some(g) if g.l.iter().all(|n| *n == x || f.l.contains(n)) => Juicio::Nota("Falta la constante: $+ C$.".into()),
+            Some(_) => Juicio::Bien,
+            None => Juicio::Sigue,
         }
     }
 
@@ -489,9 +506,9 @@ fn variantes(e: &Exp) -> Vec<(Exp, String)> {
             if let '+' | '-' = s {
                 let t = calculo::texto(b);
                 let otro = if *s == '+' { '-' } else { '+' };
-                o.push((*a.clone(), format!("Te falta el término {s}{t}.")));
-                o.push((if *s == '-' { Exp::Neg(b.clone()) } else { *b.clone() }, format!("Te falta el término {}.", calculo::texto(a))));
-                o.push((Exp::Bin(otro, a.clone(), b.clone()), format!("El signo de {t} está al revés.")));
+                o.push((*a.clone(), format!("Te falta el término ${s}{t}$.")));
+                o.push((if *s == '-' { Exp::Neg(b.clone()) } else { *b.clone() }, format!("Te falta el término ${}$.", calculo::texto(a))));
+                o.push((Exp::Bin(otro, a.clone(), b.clone()), format!("El signo de ${t}$ está al revés.")));
             }
             o.extend(variantes(a).into_iter().map(|(x, m)| (Exp::Bin(*s, Box::new(x), b.clone()), m)));
             o.extend(variantes(b).into_iter().map(|(x, m)| (Exp::Bin(*s, a.clone(), Box::new(x)), m)));
@@ -533,13 +550,16 @@ mod pruebas {
             "d/dx(ln(x))=1/x", "d/dx(√(x))=1/(2√(x))", "d/dx(√(x))=(1/2)x^(-1/2)", "d/dx(x/(x+1))=1/(x+1)^2", "d/dx(5)=0", "d/dx(3x)=3", "d/dx(tan(x))=1/cos(x)^2", "d/dx(tan(x))=1+tan(x)^2",
             "∫2x dx=x^2+C", "∫2x dx=x^2+5+C", "∫(x+1)dx=(x+1)^2/2+C", "∫(x+1)dx=x^2/2+x+C", "∫1/x dx=ln(x)+C", "∫1/x dx=ln|x|+C", "∫sin(x)dx=-cos(x)+C", "∫2sin(x)cos(x)dx=sin(x)^2+C",
             "∫2sin(x)cos(x)dx=-cos(x)^2+C", "∫e^(2x)dx=e^(2x)/2+C", "∫a x dx=a x^2/2+K", "∫x^2 dx=0.33x^3+C", "∫(x+1)dx=∫x dx+∫1dx=x^2/2+x+C", "∫_0^2 x^2 dx=8/3", "∫_0^2 x^2 dx=2.67",
-            "∫_0^∞ e^(-x)dx=1", "∫((dx)/(16+x^(2)))=∫((dx)/(4^(2)+x^(2)))=((1)/(4))arctan(((x)/(4)))+C", "∫((2xdx)/(x^2+1))=ln(x^2+1)+C", "f(x)=(x+1)^2=x^2+2x+1",
+            "∫_0^∞ e^(-x)dx=1", "∫((dx)/(16+x^(2)))=∫((dx)/(4^(2)+x^(2)))=((1)/(4))arctan(((x)/(4)))+C", "∫((2xdx)/(x^2+1))=ln(x^2+1)+C", "∫1/√(9-x^2)dx=arcsin(x/3)+C", "∫1/cos(x)^2 dx=tan(x)+C", "∫sec(x)^2 dx=tan(x)+C", "∫tan(x)dx=-ln|cos(x)|+C", "∫tan(x)dx=ln|sec(x)|+C", "∫3^x dx=3^x/ln(3)+C", "f(x)=(x+1)^2=x^2+2x+1",
         ] {
             let j = juicio(&[t]);
-            assert!(matches!(j, Juicio::Bien | Juicio::NoSe), "{t}: {j:?}");
+            assert!(matches!(j, Juicio::Bien | Juicio::NoSe | Juicio::Sigue), "{t}: {j:?}");
         }
         let aj = Ajustes { grados: false, monedas: HashMap::new() };
         assert_eq!(corregir("1=2-√(2)", true, &Entorno::default(), &aj, None).0, Juicio::NoSe);
+        for t in ["∫_xdx=((x^(2))/(3))+C", "∫_Xdx=((x^(2))/(3))+C", "∫_π·cos(x)dx=-sin(x)+C", "∫((dx)/(16+x^(2)))=((1)/(4))arcsin(((x)/(2)))+C"] {
+            assert!(matches!(corregir(t, true, &Entorno::default(), &aj, None).0, Juicio::Fallo(..)), "{t}");
+        }
         // Una igualdad que no es una afirmación, dos ejercicios seguidos o algo que falta por escribir.
         for ls in [
             &["2x+3=7"][..], &["(x+1)^2=x^2+5"], &["f(x)=x^3-3x", "f'(x)=0"], &["f(x)=x^3-3x", "f'(x)=9"], &["x=5", "2x+1=12"], &["2+3="], &["d/dx(x^2)="], &["∫2x dx"], &["∫2x dx="],
@@ -548,7 +568,7 @@ mod pruebas {
             &["3(x+1)=9", "3x+3=9", "3x=6"], &["2x+y=3", "x=3"], &["(x+1)^2", "=x^2+2x+1"], &["d/dx(x^2)", "=2x"], &["f(x)=x^2", "f(2)=4"], &["y=x^2", "dy/dx=2x"], &["x>2"], &["(1;2)+(3;4)=(4;6)"],
         ] {
             let j = juicio(ls);
-            assert!(matches!(j, Juicio::Bien | Juicio::NoSe), "{ls:?}: {j:?}");
+            assert!(matches!(j, Juicio::Bien | Juicio::NoSe | Juicio::Sigue), "{ls:?}: {j:?}");
         }
     }
 
@@ -562,7 +582,7 @@ mod pruebas {
         mal(&["2+2=4=5"], "Revisa esta cuenta.", "4");
         mal(&["∫_0^2 x^2 dx=4"], "La integral no da eso.", "8/3");
         mal(&["f(x)=x^2", "f(3)=6"], "Revisa esta cuenta.", "9");
-        mal(&["(x+1)^2=x^2+1"], "Falta el doble producto: (a+b)² = a²+2ab+b².", "x^2+2x+1");
+        mal(&["(x+1)^2=x^2+1"], "Falta el doble producto: $(a+b)² = a²+2ab+b²$.", "x^2+2x+1");
         mal(&["3(x+2)=3x+2"], "Lo de fuera multiplica a todos los términos del paréntesis.", "3x+6");
         mal(&["(x+1)^2", "=x^2+x+1"], "Esto no es igual a lo anterior.", "x^2+2x+1");
     }
@@ -574,10 +594,10 @@ mod pruebas {
         mal(&["d/dx(x^3)=x^2"], "Al derivar una potencia, el exponente pasa delante multiplicando.", "3x^2");
         mal(&["d/dx(cos(x))=sin(x)"], "La derivada del coseno es menos seno.", "-sin(x)");
         mal(&["d/dx(x^2+5)=2x+5"], "La derivada de un número solo es 0.", "2x");
-        mal(&["d/dx(x*sin(x))=cos(x)"], "La derivada de un producto es f'·g + f·g'.", "sin(x)+x·cos(x)");
-        mal(&["d/dx(e^x)=x*e^(x-1)"], "e^x no se deriva como una potencia: su derivada es ella misma.", "e^x");
+        mal(&["d/dx(x*sin(x))=cos(x)"], "La derivada de un producto es $f'·g + f·g'$.", "sin(x)+x·cos(x)");
+        mal(&["d/dx(e^x)=x*e^(x-1)"], "$e^x$ no se deriva como una potencia: su derivada es ella misma.", "e^x");
         mal(&["g(x)=sin(3x^2+1)", "g'(x)=cos(3x^2+1)"], "Falta multiplicar por la derivada de lo de dentro (regla de la cadena).", "6x·cos(3x^2+1)");
-        mal(&["g(x)=sin(3x^2+1)", "g'(x)=cos(3x^2)*6x"], "Te falta el término +1.", "6x·cos(3x^2+1)");
+        mal(&["g(x)=sin(3x^2+1)", "g'(x)=cos(3x^2)*6x"], "Te falta el término $+1$.", "6x·cos(3x^2+1)");
         mal(&["f(x)=x^(3)", "f'(x)=x^(2)"], "Al derivar una potencia, el exponente pasa delante multiplicando.", "3x^2");
         mal(&["d/dx(x^2)=2"], "La derivada no da eso.", "2x");
     }
@@ -589,10 +609,14 @@ mod pruebas {
         mal(&["∫x^2 dx=2x+C"], "Eso es la derivada, y aquí toca integrar.", "x^3/3+C");
         mal(&["∫sin(x)dx=cos(x)+C"], "Revisa el signo: la integral del seno es menos coseno, y la del coseno es seno.", "-cos(x)+C");
         mal(&["∫e^(2x)dx=e^(2x)+C"], "Falta dividir entre lo que multiplica a la x de dentro.", "e^(2x)/2+C");
-        mal(&["∫(2x+3)dx=x^2+C"], "Al derivar tu resultado sale 2x, no lo que integrabas.", "x^2+3x+C");
-        mal(&["∫((dx)/(16+x^(2)))=∫((dx)/(4^(2)+x^(2)))=((1)/(4))arctan(((x)/(2)))+C"], "Al derivar tu resultado sale 1/(8(x^2/4+1)), no lo que integrabas.", "arctan(x/4)/4+C");
-        mal(&["∫(x^(2)+6x)dx=((x^(3))/(3))+6x^(2)+c."], "Al derivar tu resultado sale x^2+12x, no lo que integrabas.", "x^3/3+3x^2+C");
-        assert_eq!(juicio(&["∫2x dx=x^2"]), Juicio::Nota("Falta la constante: + C.".into()));
+        mal(&["∫(2x+3)dx=x^2+C"], "Al derivar tu resultado sale $2x$, no lo que integrabas.", "x^2+3x+C");
+        mal(&["∫((dx)/(16+x^(2)))=∫((dx)/(4^(2)+x^(2)))=((1)/(4))arctan(((x)/(2)))+C"], "Al derivar tu resultado sale $1/(8(x^2/4+1))$, no lo que integrabas.", "arctan(x/4)/4+C");
+        mal(&["∫(x^(2)+6x)dx=((x^(3))/(3))+6x^(2)+c."], "Al derivar tu resultado sale $x^2+12x$, no lo que integrabas.", "x^3/3+3x^2+C");
+        mal(&["∫1/(9+x^2)dx=arctan(x/3)+C"], "Al derivar tu resultado sale $1/(3(x^2/9+1))$, no lo que integrabas.", "arctan(x/3)/3+C");
+        for (t, sale) in [("∫1/√(9-x^2)dx=x+C", "arcsin(x/3)+C"), ("∫1/cos(x)^2 dx=x+C", "tan(x)+C"), ("∫sec(x)^2 dx=x+C", "tan(x)+C"), ("∫tan(x)dx=x+C", "-ln(|cos(x)|)+C"), ("∫1/x dx=x+C", "ln(|x|)+C"), ("∫3^x dx=x+C", "3^x/ln(3)+C")] {
+            assert!(matches!(juicio(&[t]), Juicio::Fallo(_, Some(s)) if s == sale), "{t}: {:?}", juicio(&[t]));
+        }
+        assert_eq!(juicio(&["∫2x dx=x^2"]), Juicio::Nota("Falta la constante: $+ C$.".into()));
     }
 
     #[test]

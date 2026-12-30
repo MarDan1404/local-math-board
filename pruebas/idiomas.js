@@ -29,7 +29,7 @@ for (const f of ['mate.rs', 'mate/calculo.rs', 'curva.rs', 'estadistica.rs', 'nu
 }
 
 // Lo que dice el modo corrección: sus frases son las únicas cadenas que acaban en punto.
-for (const [, t] of lee('src/mate/corregir.rs').split('#[cfg(test)]')[0].replace(/^\s*\/\/.*$/gm, '').matchAll(/"([^"\n]*[a-zC²}]\)?\.)"/g)) { const k = t.replace(/(\{[^}]*\})+/g, '{}'); if (!MOTOR[k]) falla('corrección sin traducir:', k); }
+for (const [, t] of lee('src/mate/corregir.rs').split('#[cfg(test)]')[0].replace(/^\s*\/\/.*$/gm, '').matchAll(/"([^"\n]*[a-zC²}$]\)?\.)"/g)) { const k = t.replace(/(\{[^}]*\})+/g, '{}'); if (!MOTOR[k]) falla('corrección sin traducir:', k); }
 
 // El enlace manda sobre lo elegido, y un idioma desconocido deja el español.
 const es = (a, b) => { if (a !== b) falla(a, 'no es', b); };

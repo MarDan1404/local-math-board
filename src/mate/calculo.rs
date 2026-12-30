@@ -179,6 +179,22 @@ pub(super) fn primitiva(e: &Exp, x: &str, mal: Option<Mal>) -> Option<Exp> {
         (m == 0.0 && a > 0.0 && b > 0.0 && a.fract() == 0.0 && b.fract() == 0.0)
             .then(|| entre(fun("arctan", entre(por(num(b), Exp::Var(x.into())), num(a))), num(a * b)))
     };
+    // 1/√(a²-x²)
+    let arcoseno = |u: &Exp| -> Option<Exp> {
+        let [c, m, k] = polinomio(u, x, &Entorno::default(), false)?[..] else { return None };
+        (m == 0.0 && k == -1.0 && c > 0.0 && c.sqrt().fract() == 0.0).then(|| fun("arcsin", entre(Exp::Var(x.into()), num(c.sqrt()))))
+    };
+    // sec², csc², 1/cos² y 1/sen²
+    let cuadrado = |f: &Exp| -> Option<Exp> {
+        let Exp::Fun(f, v) = f else { return None };
+        let q = |s: &str| fun(s, v[0].clone());
+        let g = match f.as_str() {
+            "sec" => q("tan"),
+            "csc" => Exp::Neg(Box::new(entre(num(1.0), q("tan")))),
+            _ => return None,
+        };
+        Some(entre(g, pendiente(&v[0])?))
+    };
     if !contiene(e, x) {
         return Some(por(e.clone(), Exp::Var(x.into())));
     }
@@ -191,14 +207,17 @@ pub(super) fn primitiva(e: &Exp, x: &str, mal: Option<Mal>) -> Option<Exp> {
         Exp::Bin('/', a, b) if !contiene(b, x) => p(a).map(|a| entre(a, *b.clone())),
         Exp::Bin('/', a, b) if !contiene(a, x) => {
             let q = match &**b {
-                Exp::Bin('^', u, k) => potencia(u, -literal(k)?),
-                Exp::Fun(f, v) if f == "sqrt" => potencia(&v[0], -0.5),
+                Exp::Bin('^', u, k) => potencia(u, -literal(k)?).or_else(|| match &**u {
+                    Exp::Fun(f, v) if literal(k) == Some(2.0) => cuadrado(&fun(match f.as_str() { "cos" => "sec", "sin" | "sen" => "csc", _ => return None }, v[0].clone())),
+                    _ => None,
+                }),
+                Exp::Fun(f, v) if f == "sqrt" => potencia(&v[0], -0.5).or_else(|| arcoseno(&v[0])),
                 Exp::Bin('*', k, u) if !contiene(k, x) => return p(&entre(entre(*a.clone(), *k.clone()), *u.clone())),
                 u => potencia(u, -1.0).or_else(|| arco(u)),
             };
             q.map(|q| por(*a.clone(), q))
         }
-        Exp::Bin('^', u, k) if !contiene(k, x) => literal(k).and_then(|k| potencia(u, k)),
+        Exp::Bin('^', u, k) if !contiene(k, x) => literal(k).and_then(|k| potencia(u, k).or_else(|| cuadrado(u).filter(|_| k == 2.0))),
         Exp::Bin('^', a, u) if !contiene(a, x) => match mal {
             Some(Mal::Exponencial) => Some(entre(bin('^', *a.clone(), bin('+', *u.clone(), num(1.0))), bin('+', *u.clone(), num(1.0)))),
             _ => {
@@ -213,6 +232,7 @@ pub(super) fn primitiva(e: &Exp, x: &str, mal: Option<Mal>) -> Option<Exp> {
                 "sin" | "sen" => por(num(-s), fun("cos", v[0].clone())),
                 "cos" => por(num(s), fun("sin", v[0].clone())),
                 "exp" => e.clone(),
+                "tan" | "tg" => por(num(-1.0), fun("ln", fun("abs", fun("cos", v[0].clone())))),
                 _ => return None,
             };
             Some(entre(g, pendiente(&v[0])?))

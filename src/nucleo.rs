@@ -92,8 +92,13 @@ fn corregir(app: &Nucleo, texto: &str, letra: bool, trazos: &[Trazo], env: &Ento
     // Una integral es larga y casi nunca se lee cuatro veces igual: basta que una coincida y que las demás
     // tampoco cuadren con lo que debía salir.
     let sale = |o: &Juicio| if let Juicio::Fallo(_, Some(s)) = o { Some(s.clone()) } else { None };
-    let mismo = if texto.starts_with('∫') && de_acuerdo > 0 && sale(&j).is_some() { otros.iter().filter(|o| sale(o) == sale(&j)).count() } else { de_acuerdo };
-    let seguro = !otros.contains(&Juicio::Bien) && mismo * 3 >= otros.len() * 2;
+    let (mismo, votos) = if texto.starts_with('∫') && de_acuerdo > 0 && sale(&j).is_some() {
+        // Una relectura sin sentido no dice nada, ni a favor ni en contra.
+        (otros.iter().filter(|o| sale(o) == sale(&j)).count(), otros.iter().filter(|o| !matches!(o, Juicio::NoSe | Juicio::Sigue)).count())
+    } else {
+        (de_acuerdo, otros.len())
+    };
+    let seguro = !otros.contains(&Juicio::Bien) && mismo * 3 >= votos * 2;
     Ok((if seguro { j } else { Juicio::NoSe }, paso))
 }
 
