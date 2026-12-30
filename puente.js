@@ -74,7 +74,11 @@ const puente = (() => {
   atiende.lector = () => pide('abrir');
   /** Sin el trabajador de servicio no hay modo sin conexión ni imágenes; la primera vez hay que cargar la página de nuevo. */
   atiende.listo = (async () => {
-    if (!navigator.serviceWorker) return; await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+    const sw = navigator.serviceWorker; if (!sw) return;
+    // La copia guardada abre al momento, pero es la anterior: al llegar la nueva se cambia sola, salvo que ya se esté usando.
+    let usada = !!location.hash; for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => usada = true, { once: true, capture: true });
+    if (sw.controller) sw.addEventListener('controllerchange', () => usada ? aviso(tr`Hay una versión nueva. Recarga la página para usarla.`, true) : location.reload());
+    await sw.register('sw.js'); await navigator.serviceWorker.ready;
     if (!navigator.serviceWorker.controller && !sessionStorage.recargada) { sessionStorage.recargada = 1; location.reload(); await new Promise(() => { }); }
   })().catch(e => console.warn(e));
   return atiende;
