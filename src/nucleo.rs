@@ -89,7 +89,11 @@ fn corregir(app: &Nucleo, texto: &str, letra: bool, trazos: &[Trazo], env: &Ento
         otros.extend(app.releer(&r.trazos)?.iter().map(|t| mira(texto, Some(&mate::corregir::corregir(t, true, env, aj, None).1))));
     }
     let de_acuerdo = otros.iter().filter(|o| **o == j).count();
-    let seguro = !otros.contains(&Juicio::Bien) && de_acuerdo * 3 >= otros.len() * 2;
+    // Una integral es larga y casi nunca se lee cuatro veces igual: basta que una coincida y que las demás
+    // tampoco cuadren con lo que debía salir.
+    let sale = |o: &Juicio| if let Juicio::Fallo(_, Some(s)) = o { Some(s.clone()) } else { None };
+    let mismo = if texto.starts_with('∫') && de_acuerdo > 0 && sale(&j).is_some() { otros.iter().filter(|o| sale(o) == sale(&j)).count() } else { de_acuerdo };
+    let seguro = !otros.contains(&Juicio::Bien) && mismo * 3 >= otros.len() * 2;
     Ok((if seguro { j } else { Juicio::NoSe }, paso))
 }
 

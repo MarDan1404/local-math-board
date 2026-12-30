@@ -172,6 +172,13 @@ pub(super) fn primitiva(e: &Exp, x: &str, mal: Option<Mal>) -> Option<Exp> {
             entre(elevar(u.clone(), k), if mal == Some(Mal::SinDividir) { a } else { por(num(k), a) })
         })
     };
+    // 1/(a²+b²x²), solo con a y b enteros.
+    let arco = |u: &Exp| -> Option<Exp> {
+        let [c, m, k] = polinomio(u, x, &Entorno::default(), false)?[..] else { return None };
+        let (a, b) = (c.sqrt(), k.sqrt());
+        (m == 0.0 && a > 0.0 && b > 0.0 && a.fract() == 0.0 && b.fract() == 0.0)
+            .then(|| entre(fun("arctan", entre(por(num(b), Exp::Var(x.into())), num(a))), num(a * b)))
+    };
     if !contiene(e, x) {
         return Some(por(e.clone(), Exp::Var(x.into())));
     }
@@ -187,7 +194,7 @@ pub(super) fn primitiva(e: &Exp, x: &str, mal: Option<Mal>) -> Option<Exp> {
                 Exp::Bin('^', u, k) => potencia(u, -literal(k)?),
                 Exp::Fun(f, v) if f == "sqrt" => potencia(&v[0], -0.5),
                 Exp::Bin('*', k, u) if !contiene(k, x) => return p(&entre(entre(*a.clone(), *k.clone()), *u.clone())),
-                u => potencia(u, -1.0),
+                u => potencia(u, -1.0).or_else(|| arco(u)),
             };
             q.map(|q| por(*a.clone(), q))
         }

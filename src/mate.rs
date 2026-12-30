@@ -345,7 +345,14 @@ pub fn en_vector(s: &str) -> String {
 
 /// Una x hecha con dos rayas es idéntica a × y casi a +: solo es signo si tiene algo a cada lado.
 pub fn arreglar(s: &str) -> String {
-    let c: Vec<char> = s.chars().collect();
+    // «i/4» sin otra i es un 1 con su rabito; con otra, puede ser el índice de una suma.
+    let ies = std::cell::Cell::new(0);
+    por_palabras(s, |c| {
+        ies.set(ies.get() + (c == 'i') as usize);
+        c
+    });
+    let uno = if ies.get() == 1 { s.replace("((i)/(", "((1)/(") } else { s.into() };
+    let c: Vec<char> = uno.chars().collect();
     let mut o = String::new();
     for (i, &x) in c.iter().enumerate() {
         let antes = o.chars().last().is_some_and(|a| a.is_alphanumeric() || ")°%!".contains(a));
@@ -2571,6 +2578,8 @@ mod pruebas {
         assert_eq!(arreglar("z=x^(+)y"), "z=x^(+)y");
         assert_eq!(arreglar("y=tan(t)"), "y=tan(x)");
         assert_eq!(arreglar("∫_2^(3)2*dt="), "∫_2^(3)2xdx=");
+        assert_eq!(arreglar("((i)/(4))sin(x)"), "((1)/(4))sin(x)");
+        assert_eq!(arreglar("((i)/(4))+i"), "((i)/(4))+i");
         assert_eq!(arreglar("2*d="), "2*d=");
         assert_eq!(arreglar("f(t)=t^(2)"), "f(t)=t^(2)");
         assert_eq!(condicion_a_mano("X≥Z").as_deref(), Some("x≥2"));

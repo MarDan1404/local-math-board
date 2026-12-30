@@ -115,7 +115,9 @@ pub fn agrupar(trazos: &[Trazo]) -> Vec<Grupo> {
             }
             let dentro = |c: &Caja, o: &Caja| c.cy() > o.y0 - 0.3 * h && c.cy() < o.y1 + 0.3 * h;
             // Una raya no pega por sí sola lo que tiene encima o debajo.
-            let raya_apilada = (rayas.contains(&i) || rayas.contains(&j)) && a.solape_x(b) > 0.0;
+            // El palo de un «+» sí va con su raya, por ancha que sea.
+            let cruza = |k: &Caja, c: &Caja| k.y0 < c.y0 - 0.1 * h && k.y1 > c.y1 + 0.1 * h;
+            let raya_apilada = (rayas.contains(&i) && !cruza(b, a) || rayas.contains(&j) && !cruza(a, b)) && a.solape_x(b) > 0.0;
             if igual(i, j) || !raya_apilada && (dentro(a, b) || dentro(b, a) || exponente(a, b, h) || exponente(b, a, h)) {
                 let (x, y) = (raiz(&mut p, i), raiz(&mut p, j));
                 p[x] = y;
@@ -267,7 +269,53 @@ pub fn agrupar(trazos: &[Trazo]) -> Vec<Grupo> {
             salida[k].llave = Some(Llave { antes, filas });
         }
     }
+    unir_por_igual(trazos, h, &mut salida);
     salida
+}
+
+/// Lo que sigue a un «=» en su renglón es su respuesta, aunque se deje un hueco grande:
+/// suelta, «4²-2=» parecería sin terminar y el 6 se perdería.
+fn unir_por_igual(trazos: &[Trazo], h: f32, grupos: &mut Vec<Grupo>) {
+    let sueltos = |g: &Grupo| g.filas.is_none() && g.llave.is_none();
+    let suyos = |g: &Grupo| g.trazos.iter().map(|&i| trazos[i].clone()).collect::<Vec<_>>();
+    loop {
+        let par = (0..grupos.len()).find_map(|a| {
+            let ga = &grupos[a];
+            // El vecino más cercano por la derecha que está a la altura de este.
+            let (b, gb) = grupos.iter().enumerate().filter(|(b, g)| {
+                let hueco = g.caja.x0 - ga.caja.x1;
+                *b != a && hueco > -0.3 * h && hueco < 3.0 * h && g.caja.x1 > ga.caja.x1 && g.caja.y0 < ga.caja.y1 && g.caja.y1 > ga.caja.y0
+            }).min_by(|x, y| x.1.caja.x0.total_cmp(&y.1.caja.x0))?;
+            if !sueltos(ga) || !sueltos(gb) {
+                return None;
+            }
+            let (ta, tb) = (suyos(ga), suyos(gb));
+            let frente = |e: &Caja, c: &Caja| e.cy() > c.y0 - 0.3 * h && e.cy() < c.y1 + 0.3 * h;
+            let cajas = |t: &[Trazo]| iguales(&t.iter().map(Caja::de).collect::<Vec<_>>());
+            let (ia, ib) = (cajas(&ta), cajas(&tb));
+            let acaba = acaba_en_igual(&ta).is_some() && ib.is_empty() && ia.iter().max_by(|p, q| p.x0.total_cmp(&q.x0)).is_some_and(|e| frente(e, &gb.caja));
+            let empieza = ib.iter().any(|e| e.x0 <= gb.caja.x0 + 1.0 && frente(e, &ga.caja));
+            // «x³/3   + 6x²»: tras la respuesta, otro término.
+            let sigue = !ia.is_empty() && ib.is_empty() && (signo_en_punta(&ta, true) || gb.caja.x0 - ga.caja.x1 < 2.0 * h && signo_en_punta(&tb, false));
+            (acaba || empieza || sigue).then_some((a, b))
+        });
+        let Some((a, b)) = par else { return };
+        let g = grupos.remove(b);
+        let a = &mut grupos[a - (b < a) as usize];
+        a.trazos.extend(g.trazos);
+        a.trazos.sort_unstable();
+        a.caja = a.caja.con(&g.caja);
+    }
+}
+
+/// Si en una punta (la derecha si `fin`) hay un «+» o un «-», que no es ni de un «=» ni de una fracción.
+fn signo_en_punta(trazos: &[Trazo], fin: bool) -> bool {
+    let cajas: Vec<Caja> = trazos.iter().map(Caja::de).collect();
+    let todo = juntar(&cajas, &(0..cajas.len()).collect::<Vec<_>>());
+    trazos.len() > 1 && cajas.iter().enumerate().any(|(i, c)| {
+        let punta = if fin { c.x1 > todo.x1 - 2.0 } else { c.x0 < todo.x0 + 2.0 };
+        punta && c.al() < 0.3 * c.an() && !cajas.iter().enumerate().any(|(j, o)| j != i && o.solape_x(c) > 0.3 * c.an().min(o.an().max(1.0)) && (o.y1 < c.y0 || o.y0 > c.y1))
+    })
 }
 
 /// Busca llaves «{» de uno o dos trazos con al menos dos filas a su derecha.
@@ -891,6 +939,21 @@ mod pruebas {
         assert_eq!(acaba_en_igual(&base), None);
         assert_eq!(acaba_en_igual(&[base, igual(180.0)].concat()), Some(2));
         assert_eq!(acaba_en_igual(&palabra(0.0, 0.0, 2)), None);
+    }
+
+    #[test]
+    fn respuesta_tras_un_hueco() {
+        let igual = |x: f32| vec![caja(x, 15.0, 26.0, 1.0), caja(x, 27.0, 26.0, 1.0)];
+        let mas = |x: f32| vec![caja(x, 20.0, 26.0, 1.0), caja(x + 12.0, 8.0, 1.0, 26.0)];
+        let n = |t: &[Vec<Trazo>]| agrupar(&t.concat()).len();
+        // Un solo trazo a 80 del «=», y el «=» lejos por los dos lados.
+        assert_eq!(n(&[palabra(0.0, 0.0, 3), igual(100.0), palabra(206.0, 0.0, 1)]), 1);
+        assert_eq!(n(&[palabra(0.0, 0.0, 3), igual(170.0), palabra(276.0, 0.0, 2)]), 1);
+        assert_eq!(n(&[palabra(0.0, 0.0, 3), igual(100.0), palabra(206.0, 0.0, 1), mas(290.0), palabra(376.0, 0.0, 1)]), 1);
+        // Otra cuenta al lado, otra columna u otro renglón siguen aparte.
+        assert_eq!(n(&[palabra(0.0, 0.0, 3), igual(100.0), palabra(206.0, 0.0, 2), igual(275.0)]), 2);
+        assert_eq!(n(&[palabra(0.0, 0.0, 3), igual(100.0), palabra(330.0, 0.0, 2)]), 2);
+        assert_eq!(n(&[palabra(0.0, 0.0, 3), igual(100.0), palabra(150.0, 75.0, 2)]), 2);
     }
 
     #[test]

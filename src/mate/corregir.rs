@@ -48,7 +48,7 @@ struct Mesa<'a> {
 pub fn corregir(texto: &str, letra: bool, env: &Entorno, aj: &Ajustes, arriba: Option<&Paso>) -> (Juicio, Paso) {
     // Una letra puede tener un valor de otro ejercicio: aquí es solo una letra.
     let m = Mesa { env: Entorno { v: HashMap::new(), f: env.f.clone() }, aj, letra };
-    let mut texto = normal(sin_anotacion(texto).unwrap_or(texto));
+    let mut texto = normal(sin_anotacion(texto).unwrap_or(texto).trim_end_matches(['.', ' ']));
     // «∫_x^(2)dx»: con la propia x de límite y nada dentro, es ∫x²dx con la x leída muy abajo.
     if let Some(r) = texto.strip_prefix("∫_") {
         let x = r.chars().next().unwrap_or(' ');
@@ -295,7 +295,16 @@ impl Mesa<'_> {
 
     /// «∫ f dx = F + C»: se deriva lo escrito y se mira si vuelve a salir f. Así vale cualquier forma de F.
     fn indefinida(&self, partes: &[String]) -> Juicio {
-        let c: Vec<char> = partes[0].trim_start_matches(['∫', ' ']).chars().filter(|c| !c.is_whitespace()).collect();
+        let mut c: Vec<char> = partes[0].trim_start_matches(['∫', ' ']).chars().filter(|c| !c.is_whitespace()).collect();
+        // «∫ dx/(16+x²)»: con la dx en el numerador, se lleva al final.
+        if !matches!(c[..], [.., 'd', v] if v.is_alphabetic()) {
+            let hay: Vec<usize> = (0..c.len().saturating_sub(2)).filter(|&i| c[i] == 'd' && c[i + 1].is_alphabetic() && c[i + 2] == ')').collect();
+            let [i] = hay[..] else { return Juicio::NoSe };
+            let v = c[i + 1];
+            let uno = i == 0 || c[i - 1] == '(';
+            c.splice(i..i + 2, uno.then_some('1'));
+            c.extend(['d', v]);
+        }
         let [cuerpo @ .., 'd', v] = &c[..] else { return Juicio::NoSe };
         let (x, cuerpo) = (v.to_lowercase().to_string(), cuerpo.iter().collect::<String>());
         let Some(f) = self.lado(if cuerpo.is_empty() { "1" } else { &cuerpo }).filter(|f| !integra(&f.e) && x.chars().all(char::is_alphabetic)) else { return Juicio::NoSe };
@@ -524,7 +533,7 @@ mod pruebas {
             "d/dx(ln(x))=1/x", "d/dx(√(x))=1/(2√(x))", "d/dx(√(x))=(1/2)x^(-1/2)", "d/dx(x/(x+1))=1/(x+1)^2", "d/dx(5)=0", "d/dx(3x)=3", "d/dx(tan(x))=1/cos(x)^2", "d/dx(tan(x))=1+tan(x)^2",
             "∫2x dx=x^2+C", "∫2x dx=x^2+5+C", "∫(x+1)dx=(x+1)^2/2+C", "∫(x+1)dx=x^2/2+x+C", "∫1/x dx=ln(x)+C", "∫1/x dx=ln|x|+C", "∫sin(x)dx=-cos(x)+C", "∫2sin(x)cos(x)dx=sin(x)^2+C",
             "∫2sin(x)cos(x)dx=-cos(x)^2+C", "∫e^(2x)dx=e^(2x)/2+C", "∫a x dx=a x^2/2+K", "∫x^2 dx=0.33x^3+C", "∫(x+1)dx=∫x dx+∫1dx=x^2/2+x+C", "∫_0^2 x^2 dx=8/3", "∫_0^2 x^2 dx=2.67",
-            "∫_0^∞ e^(-x)dx=1", "f(x)=(x+1)^2=x^2+2x+1",
+            "∫_0^∞ e^(-x)dx=1", "∫((dx)/(16+x^(2)))=∫((dx)/(4^(2)+x^(2)))=((1)/(4))arctan(((x)/(4)))+C", "∫((2xdx)/(x^2+1))=ln(x^2+1)+C", "f(x)=(x+1)^2=x^2+2x+1",
         ] {
             let j = juicio(&[t]);
             assert!(matches!(j, Juicio::Bien | Juicio::NoSe), "{t}: {j:?}");
@@ -581,6 +590,8 @@ mod pruebas {
         mal(&["∫sin(x)dx=cos(x)+C"], "Revisa el signo: la integral del seno es menos coseno, y la del coseno es seno.", "-cos(x)+C");
         mal(&["∫e^(2x)dx=e^(2x)+C"], "Falta dividir entre lo que multiplica a la x de dentro.", "e^(2x)/2+C");
         mal(&["∫(2x+3)dx=x^2+C"], "Al derivar tu resultado sale 2x, no lo que integrabas.", "x^2+3x+C");
+        mal(&["∫((dx)/(16+x^(2)))=∫((dx)/(4^(2)+x^(2)))=((1)/(4))arctan(((x)/(2)))+C"], "Al derivar tu resultado sale 1/(8(x^2/4+1)), no lo que integrabas.", "arctan(x/4)/4+C");
+        mal(&["∫(x^(2)+6x)dx=((x^(3))/(3))+6x^(2)+c."], "Al derivar tu resultado sale x^2+12x, no lo que integrabas.", "x^3/3+3x^2+C");
         assert_eq!(juicio(&["∫2x dx=x^2"]), Juicio::Nota("Falta la constante: + C.".into()));
     }
 
