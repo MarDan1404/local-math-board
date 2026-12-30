@@ -1352,7 +1352,7 @@ function soltar(e) {
     case 'zona': usarZona(a.z, e); break;
     case 'tinta': {
       limpiaViva(); const o = { id: nid(), t: 'trazo', p: a.p, ...estiloTrazo(), ...(a.fig && { fig: 1 }) };
-      if (util === 'laser') { laser.push({ o, t: performance.now() }); animaLaser(); } else { anadir(o); if (quimica()) acomodar(o.id); } break;
+      if (util === 'laser') { laser.push({ o, t: performance.now() }); animaLaser(); } else { anadir(o); if (quimica()) acomodar(o.id, a.recta); } break;
     }
     case 'marco': { if (marco) for (const o of doc.objetos) { const [c] = aLaVista([o]); if (c && c[0] >= marco[0] && c[1] >= marco[1] && c[2] <= marco[2] && c[3] <= marco[3]) ampliar(o).forEach(i => sel.add(i)); } break; }
     case 'figura': { const m = quieto || !marco ? [a.x - 70, a.y - 55, a.x + 70, a.y + 55] : marco, o = { id: nid(), t: 'figura', f: figura, x: m[0], y: m[1], w: Math.max(12, m[2] - m[0]), h: Math.max(12, m[3] - m[1]), c: color, texto: '' }; anadir(o); elegir('sel'); sel = new Set([o.id]); break; }
@@ -1813,8 +1813,15 @@ function caminoHex(v) {
   }
   return mejor;
 }
-/** Un trazo como enlaces: lista de [desde, hasta], el círculo del benceno como { c }, o null si no es parte de una molécula y se queda como está. */
-function enlacesDe(o) {
+/** El punto de una molécula del que sale una rama que empieza en `q`: un vértice con enlaces o, si no, la punta de un enlace que no va por el papel. */
+function unionHex(q) {
+  const v = verticesHex(centroHex(...q)).filter(conEnlace), w = v.length ? v : doc.objetos.filter(o => o.enl).flatMap(o => [[o.p[0], o.p[1]], o.p.slice(-3, -1)]);
+  const cerca = l => l.filter(a => dist(a, q) < LADO * .3).sort((a, b) => dist(a, q) - dist(b, q))[0]; return cerca(ramasHex().flat()) || cerca(w);
+}
+/** Los enlaces puestos a pulso, con `rama`: no van por el papel. */
+const ramasHex = () => doc.objetos.filter(o => o.enl && o.rama).map(o => [[o.p[0], o.p[1]], o.p.slice(-3, -1)]);
+/** Un trazo como enlaces: lista de [desde, hasta], el círculo del benceno como { c }, o null si no es parte de una molécula y se queda como está. Con el lápiz `quieto` al final, una rama conserva su ángulo y su largo. */
+function enlacesDe(o, quieto) {
   const q = []; for (let i = 0; i < o.p.length; i += 3) q.push([o.p[i], o.p[i + 1]]); if (q.length < 2) return null;
   const f = figuraDe(o.p);
   if (f && (f.curva || f.v.length === 6)) {
@@ -1827,18 +1834,23 @@ function enlacesDe(o) {
   }
   const v = esquinasDe(q), n = v.length - 1, largos = v.slice(1).map((a, i) => dist(a, v[i]) / LADO);
   if (n > 1) { const r = largos.every(l => l > .55 && l < 1.9) && caminoHex(v)?.r; return r ? r.slice(1).map((b, i) => [r[i], b]) : null; }
-  const [a, b] = v, l = largos[0]; if (l < .45 || l > 1.6 || q.some(p => distSeg(...p, a, b) > l * LADO * .12)) return null;
+  const [a, b] = v, l = largos[0]; if (l < .45 && !quieto || l > 1.6 && !quieto || q.some(p => distSeg(...p, a, b) > l * LADO * .12)) return null;
   // Un palo corto pegado a otros trazos sueltos es de una letra: la H de CH₃.
-  const k = caja(o); if (l < .75 && doc.objetos.some(p => { const c = p.t === 'trazo' && !p.fig && p.id !== o.id && caja(p); return c && c[0] - 8 < k[2] && c[2] + 8 > k[0] && c[1] - 8 < k[3] && c[3] + 8 > k[1]; })) return null;
+  const k = caja(o); if (!quieto && l < .75 && doc.objetos.some(p => { const c = p.t === 'trazo' && !p.fig && p.id !== o.id && caja(p); return c && c[0] - 8 < k[2] && c[2] + 8 > k[0] && c[1] - 8 < k[3] && c[3] + 8 > k[1]; })) return null;
   // Junto a un enlace y a lo largo de él: enlace doble o triple.
   const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c = centroHex(...m);
-  for (const [s, t] of anilloHex(c)) {
-    const x = (t[0] - s[0]) / LADO, y = (t[1] - s[1]) / LADO, dx = m[0] - (s[0] + t[0]) / 2, dy = m[1] - (s[1] + t[1]) / 2, fuera = dy * x - dx * y;
-    if (Math.abs(giro(Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(y, x))) > .42 || Math.abs(dx * x + dy * y) > LADO * .3 || Math.abs(fuera) > LADO * .35 || !hayEnlace(s, t)) continue;
+  if (l < 1.6) for (const [s, t] of [...anilloHex(c), ...ramasHex()]) {
+    const z = dist(s, t), x = (t[0] - s[0]) / z, y = (t[1] - s[1]) / z, dx = m[0] - (s[0] + t[0]) / 2, dy = m[1] - (s[1] + t[1]) / 2, fuera = dy * x - dx * y;
+    if (Math.abs(giro(Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(y, x))) > (quieto ? .2 : .42) || Math.abs(dx * x + dy * y) > LADO * .3 || Math.abs(fuera) > LADO * .35 || !hayEnlace(s, t)) continue;
     const d = [1, -1].map(u => u * (Math.sign(fuera) || 1) * LADO * .17).find(d => !hayEnlace(s, t, d)); if (!d) return null;
     return [[.16, .84].map(k => [s[0] + (t[0] - s[0]) * k - y * d, s[1] + (t[1] - s[1]) * k + x * d])];
   }
-  const w = l > .6 && caminoHex(v); if (!w) return null; const lejos = Math.max(...[0, 1].map(i => dist(v[i], w.r[i]))) / LADO;
+  // Un carbono puede llevar más enlaces que los tres del papel: la rama sostenida se queda donde está, y lo que sigue desde su punta también.
+  const [u, r] = [a, b].map(unionHex), punta = !quieto && l > .75 && l < 1.6 && ramasHex().flat().some(e => (u && dist(e, u) < 1 || r && dist(e, r) < 1) && !verticesHex(centroHex(...e)).some(k => dist(k, e) < 1));
+  if ((quieto || punta) && (u || r) && !(u && r && dist(u, r) < 1)) return Object.assign([[u || a, r || b]], { rama: 1 });
+  const w = l > .6 && caminoHex(v); if (!w) return null;
+  // Sale de una molécula sin lado libre por ahí: mejor a pulso que saltar a otro sitio del papel.
+  if (!w.unidos && l > .75 && (u || r) && !(u && r && dist(u, r) < 1)) return Object.assign([[u || a, r || b]], { rama: 1 }); const lejos = Math.max(...[0, 1].map(i => dist(v[i], w.r[i]))) / LADO;
   if (w.unidos) return lejos < .75 ? [w.r] : null;
   // El primero de una molécula: inclinado como el papel, vale en cualquier sitio; de pie puede ser un 1 o una barra, y tiene que caer sobre un lado.
   const tuerce = Math.abs(giro(Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(w.r[1][1] - w.r[0][1], w.r[1][0] - w.r[0][0])));
@@ -1846,15 +1858,15 @@ function enlacesDe(o) {
   return [w.r];
 }
 /** Sustituye el trazo recién hecho por sus enlaces, unidos en un grupo con la molécula que tocan. Deshacer devuelve antes el trazo tal como se dibujó. */
-function acomodar(id) {
-  const o = obj(id); if (!o || o.m || o.en) return; let ls = enlacesDe(o); if (!ls) return;
+function acomodar(id, quieto) {
+  const o = obj(id); if (!o || o.m || o.en) return; let ls = enlacesDe(o, quieto); if (!ls) return;
   const { p, fig, g: _, ...estilo } = o, m = tramo(p, p[0], p[1])[2], sueltos = doc.objetos.filter(q => q.t === 'trazo' && !q.fig && !q.m && q.id !== id).map(caja), red = v => Math.round(v * 100) / 100;
   // El enlace se para antes de la letra que ya ocupe su extremo.
   const hasta = (a, b) => { let k = 0; const en = () => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; while (k < .4 && sueltos.some(c => { const [x, y] = en(); return x > c[0] - 6 && x < c[2] + 6 && y > c[1] - 6 && y < c[3] + 6; })) k += .05; return en(); };
   const puntos = ls.c ? [Array.from({ length: 49 }, (_, i) => [red(ls.c[0] + LADO * .58 * Math.cos(i * Math.PI / 24)), red(ls.c[1] + LADO * .58 * Math.sin(i * Math.PI / 24)), m]).flat()]
     : ls.filter(([a, b]) => ls.length < 2 || !hayEnlace(a, b)).map(([a, b]) => tramo([...hasta(a, b).map(red), m], ...hasta(b, a)));
   const toques = ls.c ? verticesHex(ls.c) : ls.flat(), suyos = doc.objetos.filter(q => q.enl && toques.some(v => toca(q, ...v, LADO * .25))), g = suyos.find(q => q.g)?.g || nid(), gs = new Set(suyos.map(q => q.g).filter(Boolean)), s = new Set(suyos);
-  poner(doc.objetos.flatMap(q => q.id === id ? puntos.map(p => ({ ...estilo, id: nid(), p, fig: 1, enl: 1, g })) : s.has(q) || gs.has(q.g) ? [{ ...q, g }] : [q]));
+  poner(doc.objetos.flatMap(q => q.id === id ? puntos.map(p => ({ ...estilo, id: nid(), p, fig: 1, enl: 1, ...ls.rama && { rama: 1 }, g })) : s.has(q) || gs.has(q.g) ? [{ ...q, g }] : [q]));
 }
 /** Los trazos escritos junto a los enlaces `ms`, como CH₃ u OH: son del dibujo, no una cuenta. */
 function rotulos(ms = doc.objetos.filter(o => o.enl)) {
