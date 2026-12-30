@@ -76,6 +76,8 @@ header.con-barra{top:0;left:0;right:0;padding:4px 12px;background:var(--panel);b
 .tarjeta input[type=text],.panel input[type=text],.panel select,.tarjeta select,.panel textarea,.tarjeta textarea{width:100%;color:var(--texto);background:var(--papel);border:1px solid var(--linea);border-radius:8px;padding:7px 9px;font-size:14px}
 .tarjeta .error{color:#c4271c}
 .oscuro .tarjeta .error{color:#ff8a80}
+.tarjeta .error.corrige{color:#8a3fd1}
+.oscuro .tarjeta .error.corrige{color:#c98bff}
 .tarjeta .grande{font-size:20px;font-weight:600;overflow-wrap:anywhere}
 .fila{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .fila>.ex{flex:1;min-width:0}

@@ -26,7 +26,7 @@ fn fun(n: &str, a: Exp) -> Exp {
 pub(super) fn derivada(e: &Exp, x: &str, veces: u32, grados: bool) -> Result<Exp, String> {
     let mut d = simple(e);
     for _ in 0..veces {
-        d = simple(&derivar(&d, x, grados)?);
+        d = simple(&derivar(&d, x, grados, None)?);
         if texto(&d).len() > 20_000 {
             return Err("La derivada es demasiado larga".into());
         }
@@ -34,8 +34,24 @@ pub(super) fn derivada(e: &Exp, x: &str, veces: u32, grados: bool) -> Result<Exp
     Ok(Exp::Fun("@".into(), vec![d, e.clone()]))
 }
 
-fn derivar(e: &Exp, x: &str, grados: bool) -> Result<Exp, String> {
-    let d = |e: &Exp| derivar(e, x, grados);
+/// Un tropiezo típico al derivar o al integrar, hecho a propósito para reconocerlo en lo que escribe el usuario.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Mal {
+    Cadena,
+    Producto,
+    Cociente,
+    SinBajar,
+    SinFactor,
+    SinDividir,
+    Constante,
+    Coseno,
+    Exponencial,
+}
+
+pub(super) fn derivar(e: &Exp, x: &str, grados: bool, mal: Option<Mal>) -> Result<Exp, String> {
+    let d = |e: &Exp| derivar(e, x, grados, mal);
+    // La derivada de lo de dentro.
+    let dentro = |e: &Exp| if mal == Some(Mal::Cadena) { Ok(num(1.0)) } else { d(e) };
     if !contiene(e, x) {
         return Ok(num(0.0));
     }
@@ -45,17 +61,25 @@ fn derivar(e: &Exp, x: &str, grados: bool) -> Result<Exp, String> {
         Exp::Neg(a) => Exp::Neg(Box::new(d(a)?)),
         Exp::Porc(a) => Exp::Porc(Box::new(d(a)?)),
         Exp::Fact(_) | Exp::Conv(..) => return Err("No sé derivar esa operación".into()),
-        Exp::Bin(o @ ('+' | '-'), a, b) => bin(*o, d(a)?, d(b)?),
+        Exp::Bin(o @ ('+' | '-'), a, b) => {
+            let t = |e: &Exp| if mal == Some(Mal::Constante) && !contiene(e, x) { Ok(e.clone()) } else { d(e) };
+            bin(*o, t(a)?, t(b)?)
+        }
+        Exp::Bin('*', a, b) if mal == Some(Mal::Producto) && contiene(a, x) && contiene(b, x) => por(d(a)?, d(b)?),
         Exp::Bin('*', a, b) => bin('+', por(d(a)?, *b.clone()), por(*a.clone(), d(b)?)),
         Exp::Bin('/', a, b) if !contiene(b, x) => entre(d(a)?, *b.clone()),
+        Exp::Bin('/', a, b) if mal == Some(Mal::Cociente) && contiene(a, x) => entre(d(a)?, d(b)?),
         Exp::Bin('/', a, b) => entre(bin('-', por(d(a)?, *b.clone()), por(*a.clone(), d(b)?)), elevar(*b.clone(), 2.0)),
         Exp::Bin(_, a, b) if !contiene(b, x) => {
             let menos = literal(b).map_or_else(|| bin('-', *b.clone(), num(1.0)), |n| num(n - 1.0));
-            por(por(*b.clone(), bin('^', *a.clone(), menos)), d(a)?)
+            let menos = if mal == Some(Mal::SinBajar) { *b.clone() } else { menos };
+            let delante = if mal == Some(Mal::SinFactor) { num(1.0) } else { *b.clone() };
+            por(por(delante, bin('^', *a.clone(), menos)), dentro(a)?)
         }
+        Exp::Bin(_, a, b) if !contiene(a, x) && mal == Some(Mal::Exponencial) => por(*b.clone(), bin('^', *a.clone(), bin('-', *b.clone(), num(1.0)))),
         Exp::Bin(_, a, b) if !contiene(a, x) => {
             let ln = if matches!(&**a, Exp::Var(n) if n == "e") { num(1.0) } else { fun("ln", *a.clone()) };
-            por(por(ln, e.clone()), d(b)?)
+            por(por(ln, e.clone()), dentro(b)?)
         }
         Exp::Bin(_, a, b) => por(e.clone(), bin('+', por(d(b)?, fun("ln", *a.clone())), entre(por(*b.clone(), d(a)?), *a.clone()))),
         // En cada cambio de trozo la derivada queda sin definir: puede haber un salto o un pico.
@@ -86,7 +110,7 @@ fn derivar(e: &Exp, x: &str, grados: bool) -> Result<Exp, String> {
         }
         Exp::Fun(n, v) if n == "@" => d(&v[0])?,
         Exp::Fun(n, v) => {
-            let (u, du) = (v[0].clone(), d(&v[0])?);
+            let (u, du) = (v[0].clone(), dentro(&v[0])?);
             // En grados, el seno de x es el de x·π/180.
             let k = if grados && !con_simbolo(&u) { std::f64::consts::PI / 180.0 } else { 1.0 };
             let q = if grados { 180.0 / std::f64::consts::PI } else { 1.0 };
@@ -95,7 +119,7 @@ fn derivar(e: &Exp, x: &str, grados: bool) -> Result<Exp, String> {
             let uno_menos = || bin('-', num(1.0), elevar(u.clone(), 2.0));
             let fuera = match n.as_str() {
                 "sin" | "sen" => por(num(k), f("cos")),
-                "cos" => por(num(-k), f("sin")),
+                "cos" => por(num(if mal == Some(Mal::Coseno) { k } else { -k }), f("sin")),
                 "tan" | "tg" => por(num(k), elevar(f("sec"), 2.0)),
                 "sec" => por(num(k), por(f("sec"), f("tan"))),
                 "csc" => por(num(-k), por(f("csc"), f("cot"))),
@@ -127,6 +151,72 @@ fn derivar(e: &Exp, x: &str, grados: bool) -> Result<Exp, String> {
             };
             por(fuera, du)
         }
+    })
+}
+
+/// Una primitiva de las básicas: polinomios, potencias, 1/x, senos, cosenos y exponenciales de ax+b, y sus sumas.
+pub(super) fn primitiva(e: &Exp, x: &str, mal: Option<Mal>) -> Option<Exp> {
+    let p = |e: &Exp| primitiva(e, x, mal);
+    let n = |v: f64| Some(num(v));
+    // La «a» de ax+b, que pasa dividiendo.
+    let pendiente = |u: &Exp| -> Option<Exp> {
+        let a = simple(&derivar(u, x, false, None).ok()?);
+        (!contiene(&a, x)).then(|| if mal == Some(Mal::Cadena) { num(1.0) } else { a })
+    };
+    let potencia = |u: &Exp, k: f64| -> Option<Exp> {
+        let a = pendiente(u)?;
+        Some(if k == -1.0 {
+            entre(fun("ln", fun("abs", u.clone())), a)
+        } else {
+            let k = k + 1.0;
+            entre(elevar(u.clone(), k), if mal == Some(Mal::SinDividir) { a } else { por(num(k), a) })
+        })
+    };
+    if !contiene(e, x) {
+        return Some(por(e.clone(), Exp::Var(x.into())));
+    }
+    let directa = match e {
+        Exp::Var(_) => potencia(e, 1.0),
+        Exp::Neg(a) => Some(Exp::Neg(Box::new(p(a)?))),
+        Exp::Bin(o @ ('+' | '-'), a, b) => Some(bin(*o, p(a)?, p(b)?)),
+        Exp::Bin('*', a, b) if !contiene(a, x) => p(b).map(|b| por(*a.clone(), b)),
+        Exp::Bin('*', a, b) if !contiene(b, x) => p(a).map(|a| por(a, *b.clone())),
+        Exp::Bin('/', a, b) if !contiene(b, x) => p(a).map(|a| entre(a, *b.clone())),
+        Exp::Bin('/', a, b) if !contiene(a, x) => {
+            let q = match &**b {
+                Exp::Bin('^', u, k) => potencia(u, -literal(k)?),
+                Exp::Fun(f, v) if f == "sqrt" => potencia(&v[0], -0.5),
+                Exp::Bin('*', k, u) if !contiene(k, x) => return p(&entre(entre(*a.clone(), *k.clone()), *u.clone())),
+                u => potencia(u, -1.0),
+            };
+            q.map(|q| por(*a.clone(), q))
+        }
+        Exp::Bin('^', u, k) if !contiene(k, x) => literal(k).and_then(|k| potencia(u, k)),
+        Exp::Bin('^', a, u) if !contiene(a, x) => match mal {
+            Some(Mal::Exponencial) => Some(entre(bin('^', *a.clone(), bin('+', *u.clone(), num(1.0))), bin('+', *u.clone(), num(1.0)))),
+            _ => {
+                let ln = if matches!(&**a, Exp::Var(n) if n == "e") { n(1.0) } else { Some(fun("ln", *a.clone())) };
+                Some(entre(e.clone(), por(ln?, pendiente(u)?)))
+            }
+        },
+        Exp::Fun(f, v) if f == "sqrt" => potencia(&v[0], 0.5),
+        Exp::Fun(f, v) => {
+            let s = if mal == Some(Mal::Coseno) { -1.0 } else { 1.0 };
+            let g = match f.as_str() {
+                "sin" | "sen" => por(num(-s), fun("cos", v[0].clone())),
+                "cos" => por(num(s), fun("sin", v[0].clone())),
+                "exp" => e.clone(),
+                _ => return None,
+            };
+            Some(entre(g, pendiente(&v[0])?))
+        }
+        _ => None,
+    };
+    // x(x+1), (x²+1)²… se desarrollan antes.
+    directa.or_else(|| {
+        let c = polinomio(e, x, &Entorno::default(), false)?;
+        let v = c.iter().enumerate().filter(|(_, c)| **c != 0.0).map(|(i, c)| Some(por(num(*c), potencia(&Exp::Var(x.into()), i as f64)?)));
+        v.collect::<Option<Vec<_>>>()?.into_iter().rev().reduce(|a, b| bin('+', a, b))
     })
 }
 
@@ -542,7 +632,7 @@ fn poner(e: &Exp, nivel: u8) -> String {
 // ---------------------------------------------------------------- Ecuaciones
 
 /// Coeficientes de un polinomio en `x`, del término suelto al de mayor grado.
-fn polinomio(e: &Exp, x: &str, env: &Entorno, grados: bool) -> Option<Vec<f64>> {
+pub(super) fn polinomio(e: &Exp, x: &str, env: &Entorno, grados: bool) -> Option<Vec<f64>> {
     const TOPE: usize = 13;
     let p = |e: &Exp| polinomio(e, x, env, grados);
     let mult = |a: &[f64], b: &[f64]| {
@@ -638,14 +728,27 @@ fn raices(p: &[f64]) -> Vec<f64> {
     o
 }
 
+/// Las soluciones reales si la ecuación es un polinomio. Sin la letra, `None`.
+pub(super) fn raices_de(izq: &Exp, der: &Exp, x: &str, env: &Entorno) -> Option<Vec<f64>> {
+    let mut p = polinomio(&bin('-', izq.clone(), der.clone()), x, env, false)?;
+    recortar(&mut p);
+    (p.len() > 1 || p[0] != 0.0).then(|| raices(&p))
+}
+
+/// Quita los términos que se anulan salvo por el redondeo. Devuelve el mayor coeficiente.
+fn recortar(p: &mut Vec<f64>) -> f64 {
+    let grande = p.iter().fold(0.0f64, |m, c| m.max(c.abs()));
+    while p.len() > 1 && p.last().is_some_and(|c| c.abs() <= 1e-14 * grande) {
+        p.pop();
+    }
+    grande
+}
+
 /// Resuelve `izq = der` para `x`. Devuelve lo que se escribe junto a la ecuación, y también con fracciones si las hay.
 pub(super) fn resolver(izq: &Exp, der: &Exp, x: &str, env: &Entorno, grados: bool) -> Result<(String, Option<String>), String> {
     let g = bin('-', izq.clone(), der.clone());
     if let Some(mut p) = polinomio(&g, x, env, grados) {
-        let grande = p.iter().fold(0.0f64, |m, c| m.max(c.abs()));
-        while p.len() > 1 && p.last().is_some_and(|c| c.abs() <= 1e-14 * grande) {
-            p.pop();
-        }
+        let grande = recortar(&mut p);
         if p.len() == 1 {
             return Ok((if p[0].abs() <= 1e-14 * grande { "se cumple siempre" } else { "no tiene solución" }.into(), None));
         }
@@ -655,7 +758,7 @@ pub(super) fn resolver(izq: &Exp, der: &Exp, x: &str, env: &Entorno, grados: boo
     buscar(&g, x, env, grados)
 }
 
-fn escribir(x: &str, mut r: Vec<f64>, tope: usize) -> (String, Option<String>) {
+pub(super) fn escribir(x: &str, mut r: Vec<f64>, tope: usize) -> (String, Option<String>) {
     for v in &mut r {
         if v.abs() < 1e-12 {
             *v = 0.0;

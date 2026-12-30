@@ -26,10 +26,10 @@ impl Caja {
     pub fn al(&self) -> f32 {
         self.y1 - self.y0
     }
-    fn cy(&self) -> f32 {
+    pub fn cy(&self) -> f32 {
         (self.y0 + self.y1) / 2.0
     }
-    fn solape_x(&self, o: &Caja) -> f32 {
+    pub fn solape_x(&self, o: &Caja) -> f32 {
         self.x1.min(o.x1) - self.x0.max(o.x0)
     }
 }

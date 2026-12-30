@@ -28,6 +28,8 @@ Una nota al final de una ecuación, como `2x = 8 (÷2)`, `(·3)` o `x − 4 = 6 
 
 El primer botón de la barra, **Resolver**, apaga todo o solo una parte: operaciones, ecuaciones, integrales y derivadas, o el botón de insertar gráfica.
 
+En ese mismo panel está el **modo corrección** (tecla `K`), para practicar. La pizarra deja de dar las respuestas y revisa las tuyas: si algo está mal, lo subraya con una onda violeta y pone al lado lo que debía salir y por qué. Revisa cuentas, derivadas, integrales básicas y los pasos de una ecuación escritos uno debajo de otro. Acepta cualquier forma equivalente del resultado. Si no está segura de lo que has escrito, no dice nada. La ✕ del mensaje lo quita hasta que cambies la línea.
+
 Los resultados salen como fracción o en términos de π cuando el decimal sería largo: `2π+3π=` da `5π` y `1/3+1/3=` da `2/3`. Toca un resultado para verlo en decimal o en fracción; en **Ajustes > Forma de los resultados** se elige siempre una de las dos.
 
 Con letras sin valor, `=` opera la expresión: `3y-y=` da `2y`, `(x+1)^2=` da `x²+2x+1` y `x/2+x/3=` da `5x/6`. Si la letra ya tiene valor en la pizarra, sale el número.

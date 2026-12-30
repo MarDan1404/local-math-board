@@ -28,6 +28,9 @@ for (const f of ['mate.rs', 'mate/calculo.rs', 'curva.rs', 'estadistica.rs', 'nu
   for (const l of s.split('\n')) if (/Err\(|ok_or|avisos\.push/.test(l)) for (const [, t] of l.matchAll(/(?:Err\(|ok_or\(|format!\(|\{ )"((?:[^"\\]|\\.)+)"/g)) { const k = t.replace(/\{[^}]*\}/g, '{}'); if (/[a-z]{3}/i.test(k) && !MOTOR[k] && !DENTRO.includes(k) && !k.startsWith('\\n')) falla('aviso del motor sin traducir en', f + ':', k); }
 }
 
+// Lo que dice el modo corrección: sus frases son las únicas cadenas que acaban en punto.
+for (const [, t] of lee('src/mate/corregir.rs').split('#[cfg(test)]')[0].replace(/^\s*\/\/.*$/gm, '').matchAll(/"([^"\n]*[a-zC²}]\)?\.)"/g)) { const k = t.replace(/(\{[^}]*\})+/g, '{}'); if (!MOTOR[k]) falla('corrección sin traducir:', k); }
+
 // El enlace manda sobre lo elegido, y un idioma desconocido deja el español.
 const es = (a, b) => { if (a !== b) falla(a, 'no es', b); };
 es(abre('').IDIOMA, 'es'); es(abre('?lang=en', '{"idioma":"de"}').IDIOMA, 'en'); es(abre('?lang=xx', '{"idioma":"de"}').IDIOMA, 'de'); es(abre('?lang=toString').IDIOMA, 'es');

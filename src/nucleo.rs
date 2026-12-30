@@ -1,5 +1,6 @@
 //! De los trazos de una pizarra a sus cuentas. Lo comparten el programa de Windows y la versión web.
 use crate::letra::{Lector, Trazo};
+use crate::mate::corregir::{Juicio, Paso};
 use crate::mate::{self, Ajustes, Entorno};
 use crate::{tinta, Res};
 use serde_json::{json, Value};
@@ -10,6 +11,14 @@ pub struct Nucleo {
     pub lector: Result<Lector, String>,
     /// Lecturas ya hechas, por la forma exacta de los trazos.
     leidas: Mutex<HashMap<Vec<[i32; 2]>, String>>,
+    /// Las segundas lecturas del modo corrección.
+    otras: Mutex<HashMap<Vec<[i32; 2]>, Vec<String>>>,
+}
+
+/// Unos trazos por su forma, relativos al primer punto: mover una línea no obliga a leerla otra vez.
+fn clave(ts: &[Trazo]) -> Vec<[i32; 2]> {
+    let o = ts[0][0];
+    ts.iter().flat_map(|t| t.iter().map(|p| [(p[0] - o[0]).round() as i32, (p[1] - o[1]).round() as i32]).chain([[i32::MAX; 2]])).collect()
 }
 
 pub fn ajustes(v: &Value) -> Ajustes {
@@ -22,17 +31,13 @@ pub fn ajustes(v: &Value) -> Ajustes {
 
 impl Nucleo {
     pub fn new(lector: Result<Lector, String>) -> Self {
-        Self { lector, leidas: Mutex::default() }
+        Self { lector, leidas: Mutex::default(), otras: Mutex::default() }
     }
 
     fn leer(&self, trazos: &[Trazo], ids: &[usize]) -> Result<String, String> {
         let l = self.lector.as_ref().map_err(|e| format!("No se pudo abrir el lector de letra: {e}"))?;
         let ts: Vec<Trazo> = ids.iter().map(|&i| trazos[i].clone()).collect();
-        // Relativo al primer punto: mover una línea no obliga a leerla otra vez.
-        let o = ts[0][0];
-        let clave: Vec<[i32; 2]> = ts.iter()
-            .flat_map(|t| t.iter().map(|p| [(p[0] - o[0]).round() as i32, (p[1] - o[1]).round() as i32]).chain([[i32::MAX; 2]]))
-            .collect();
+        let clave = clave(&ts);
         if let Some(s) = self.leidas.lock().unwrap_or_else(|e| e.into_inner()).get(&clave) {
             return Ok(s.clone());
         }
@@ -40,6 +45,52 @@ impl Nucleo {
         self.leidas.lock().unwrap_or_else(|e| e.into_inner()).insert(clave, s.clone());
         Ok(s)
     }
+
+    fn releer(&self, ts: &[Trazo]) -> Result<Vec<String>, String> {
+        let l = self.lector.as_ref()?;
+        let clave = clave(ts);
+        if let Some(v) = self.otras.lock().unwrap_or_else(|e| e.into_inner()).get(&clave) {
+            return Ok(v.clone());
+        }
+        let v = l.otras(ts).map_err(|e| e.to_string())?;
+        self.otras.lock().unwrap_or_else(|e| e.into_inner()).insert(clave, v.clone());
+        Ok(v)
+    }
+}
+
+/// Un renglón ya mirado por el modo corrección. `trazos` va vacío si no hay duda de lo que pone.
+struct Renglon {
+    caja: tinta::Caja,
+    paso: Paso,
+    trazos: Vec<Trazo>,
+}
+
+/// El renglón que queda justo encima de `c`.
+fn encima<'a>(v: &'a [Renglon], c: &tinta::Caja, h: f32) -> Option<&'a Renglon> {
+    v.iter().filter(|r| {
+        let hueco = c.y0 - r.caja.y1;
+        r.caja.cy() < c.y0 && hueco < 2.0 * h.max(c.al().min(r.caja.al())) && r.caja.solape_x(c) > 0.3 * r.caja.an().min(c.an())
+    }).max_by(|a, b| a.caja.y1.total_cmp(&b.caja.y1))
+}
+
+/// Compara un renglón con lo que debía dar. A mano, solo dice que algo está mal si al leerlo de otras maneras lo sigue estando.
+fn corregir(app: &Nucleo, texto: &str, letra: bool, trazos: &[Trazo], env: &Entorno, aj: &Ajustes, arriba: Option<&Renglon>) -> Result<(Juicio, Paso), String> {
+    let (j, paso) = mate::corregir::corregir(texto, letra, env, aj, arriba.map(|r| &r.paso));
+    if !matches!(j, Juicio::Fallo(..) | Juicio::Nota(_)) {
+        return Ok((j, paso));
+    }
+    let mira = |t: &str, p: Option<&Paso>| mate::corregir::corregir(t, letra, env, aj, p).0;
+    let mut otros = vec![];
+    if !trazos.is_empty() {
+        otros.extend(app.releer(trazos)?.iter().map(|t| mira(t, arriba.map(|r| &r.paso))));
+    }
+    // Si el fallo depende del renglón de arriba, también puede ser ese el mal leído.
+    if let Some(r) = arriba.filter(|r| !r.trazos.is_empty() && mira(texto, None) != j) {
+        otros.extend(app.releer(&r.trazos)?.iter().map(|t| mira(texto, Some(&mate::corregir::corregir(t, true, env, aj, None).1))));
+    }
+    let de_acuerdo = otros.iter().filter(|o| **o == j).count();
+    let seguro = !otros.contains(&Juicio::Bien) && de_acuerdo * 3 >= otros.len() * 2;
+    Ok((if seguro { j } else { Juicio::NoSe }, paso))
 }
 
 /// Lee una llave fila a fila, como «f(x)={2x-1,x≥2;4x+5,x<2}»: el modelo solo sabe leer renglones.
@@ -96,13 +147,20 @@ pub fn hoja(app: &Nucleo, v: &Value) -> Res<Value> {
         i = f;
     }
 
+    let cajas: Vec<_> = trazos.iter().map(tinta::Caja::de).collect();
+    let altura = tinta::altura_tipica(&cajas);
+    let corrige = v["corregir"].as_bool().unwrap_or(false);
+    let mut renglones: Vec<Renglon> = vec![];
     let mut env = Entorno::default();
     let mut salida = vec![];
     for l in &ls {
         let mut r;
+        let mut suyos: Vec<Trazo> = vec![];
+        let mut segura = false;
         if let Some(t) = l.texto {
             r = mate::linea(t["texto"].as_str().unwrap_or(""), false, &mut env, &aj);
             r["ids"] = json!([t["id"]]);
+            segura = true;
         } else if let Some(g) = &l.grupo {
             let mut nombres: Vec<&str> = g.trazos.iter().map(|&i| ids[i]).collect();
             nombres.sort_unstable();
@@ -127,7 +185,7 @@ pub fn hoja(app: &Nucleo, v: &Value) -> Res<Value> {
                         None => app.leer(&trazos, &g.trazos)?,
                     },
                 };
-                let suyos: Vec<Trazo> = g.trazos.iter().map(|&i| trazos[i].clone()).collect();
+                suyos = g.trazos.iter().map(|&i| trazos[i].clone()).collect();
                 let elegido = &v["apilado"];
                 let filas = if g.llave.is_none() { tinta::combinatoria(&suyos) } else { None };
                 let mut otro = env.clone();
@@ -150,7 +208,12 @@ pub fn hoja(app: &Nucleo, v: &Value) -> Res<Value> {
                 if let Some((v, _)) = &filas {
                     r["alto"] = json!(v.iter().flatten().flatten().map(|t| tinta::Caja::de(t).al()).fold(0.0, f32::max));
                 }
+                segura = correccion.is_some();
                 if r["tipo"] == "nada" && !texto.contains('=') {
+                    if corrige {
+                        let paso = mate::corregir::corregir(&texto, true, &env, &aj, None).1;
+                        renglones.push(Renglon { caja: l.caja, paso, trazos: if segura { vec![] } else { suyos } });
+                    }
                     continue;
                 }
                 // Los signos del usuario, para escribir los resultados con su propia letra.
@@ -169,11 +232,32 @@ pub fn hoja(app: &Nucleo, v: &Value) -> Res<Value> {
         }
         else { continue }
         let c = l.caja;
+        if corrige {
+            let mut paso = Paso::default();
+            let leido = segura || !suyos.is_empty();
+            if segura {
+                suyos.clear();
+            }
+            if leido && r["dudoso"].is_null() && r["tipo"] != "duda" {
+                let j;
+                (j, paso) = corregir(app, r["texto"].as_str().unwrap_or(""), r["letra"] == true, &suyos, &env, &aj, encima(&renglones, &c, altura))?;
+                if j != Juicio::NoSe && r["tipo"] == "error" {
+                    // «∫2x dx = x²+C» solo se entiende aquí.
+                    r["tipo"] = json!("nada");
+                    r["mensaje"] = Value::Null;
+                }
+                match j {
+                    Juicio::Fallo(m, sale) => r["correccion"] = json!({"mensaje": m, "sale": sale}),
+                    Juicio::Nota(m) => r["correccion"] = json!({"mensaje": m, "nota": true}),
+                    _ => {}
+                }
+            }
+            renglones.push(Renglon { caja: c, paso, trazos: suyos });
+        }
         r["caja"] = json!([c.x0, c.y0, c.x1, c.y1]);
         salida.push(r);
     }
-    let cajas: Vec<_> = trazos.iter().map(tinta::Caja::de).collect();
-    Ok(json!({"lineas": salida, "altura": tinta::altura_tipica(&cajas)}))
+    Ok(json!({"lineas": salida, "altura": altura}))
 }
 
 #[cfg(test)]

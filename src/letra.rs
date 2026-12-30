@@ -389,6 +389,27 @@ impl Lector {
         Ok(mate::sensato(&texto).then_some(texto))
     }
 
+    /// Una sola lectura con uno de los encuadres. `ultimo`: cuántos «=» hay, si la línea acaba en uno.
+    fn una(&self, trazos: &[Trazo], (radio, margen, ancho): (f32, f32, f32), ultimo: Option<usize>) -> Result<(String, f32), Box<dyn Error>> {
+        let (latex, seguridad) = self.leer_imagen(&dibujar(trazos, radio, margen, ancho))?;
+        let mut texto = mate::arreglar(&mate::combinatoria_a_mano(&mate::latex_a_texto(&latex)));
+        // Con fracciones, el modelo a veces sigue escribiendo tras el último «=», donde el papel está vacío.
+        if let Some((k, _)) = ultimo.and_then(|n| texto.match_indices('=').nth(n - 1)) {
+            texto.truncate(k + 1);
+        }
+        Ok((texto, seguridad))
+    }
+
+    /// La misma línea leída de otras tres maneras: si no coinciden, no se sabe qué pone.
+    pub fn otras(&self, trazos: &[Trazo]) -> Result<Vec<String>, Box<dyn Error>> {
+        let barras = tinta::barras(trazos);
+        let (t, ultimo, puntos) = (barras.as_deref().unwrap_or(trazos), tinta::acaba_en_igual(trazos), tinta::puntos(trazos));
+        ENCUADRES[1..4].iter().map(|e| {
+            let s = self.una(t, *e, ultimo)?.0;
+            Ok(mate::repasar_puntos(&if barras.is_some() { s.replace(['[', ']'], "|") } else { s }, &puntos))
+        }).collect()
+    }
+
     /// El texto y si la lectura es de fiar.
     fn leer(&self, trazos: &[Trazo]) -> Result<(String, bool), Box<dyn Error>> {
         if let Some(t) = tinta::barras(trazos) {
@@ -413,17 +434,12 @@ impl Lector {
         let integral = tinta::integral(trazos).is_some();
         let factoriales = tinta::factoriales(trazos);
         let mut votos: Vec<(String, f32)> = vec![];
-        for (n, (radio, margen, ancho)) in ENCUADRES.into_iter().enumerate() {
+        for (n, encuadre) in ENCUADRES.into_iter().enumerate() {
             // El encuadre estrecho lee mejor las integrales y peor lo demás.
             if n == 1 && !votos[0].0.contains('∫') {
                 continue;
             }
-            let (latex, seguridad) = self.leer_imagen(&dibujar(trazos, radio, margen, ancho))?;
-            let mut texto = mate::arreglar(&mate::combinatoria_a_mano(&mate::latex_a_texto(&latex)));
-            // Con fracciones, el modelo a veces sigue escribiendo tras el último «=», donde el papel está vacío.
-            if let Some((k, _)) = ultimo.and_then(|n| texto.match_indices('=').nth(n - 1)) {
-                texto.truncate(k + 1);
-            }
+            let (texto, seguridad) = self.una(trazos, encuadre, ultimo)?;
             let sensato = mate::sensato(&texto) && texto.matches('!').count() >= factoriales && (!integral || texto.starts_with('∫')) && (texto.contains('=') == igual || texto.contains(['≤', '≥']));
             // Los paréntesis que añade la conversión y los signos partidos no cuentan como diferencia.
             let largo = texto.chars().filter(|c| !"()^".contains(*c)).count() as f32;

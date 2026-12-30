@@ -4,6 +4,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 mod calculo;
+pub mod corregir;
 
 /// Lo declarado hasta ahora en la hoja: variables y funciones.
 #[derive(Clone, Default)]
