@@ -84,6 +84,8 @@ const TEXTOS = {
   "Salió {}": ["You rolled {}", "Выпало {}", "Gewürfelt: {}", "Résultat : {}"],
 
   // ---- Matemáticas en la hoja
+  "Revisando…": ["Checking…", "Проверяю…", "Prüfe…", "Vérification…"],
+  "Sin revisar": ["Not checked", "Не проверено", "Nicht geprüft", "Non vérifié"],
   "Leyendo…": ["Reading…", "Чтение…", "Lese…", "Lecture…"],
   "Insertar gráfica 3D": ["Insert 3D graph", "Вставить 3D-график", "3D-Graph einfügen", "Insérer un graphique 3D"],
   "Insertar área": ["Insert area", "Вставить площадь", "Fläche einfügen", "Insérer l’aire"],
@@ -98,9 +100,7 @@ const TEXTOS = {
   "Copiar": ["Copy", "Копировать", "Kopieren", "Copier"],
   "Copiado": ["Copied", "Скопировано", "Kopiert", "Copié"],
   "No se pudo copiar": ["Couldn’t copy", "Не удалось скопировать", "Kopieren nicht möglich", "Impossible de copier"],
-  "En decimal": ["As a decimal", "Десятичной дробью", "Als Dezimalzahl", "En décimal"],
-  "En términos de π": ["In terms of π", "Через π", "Mit π", "En fonction de π"],
-  "En fracción": ["As a fraction", "Обычной дробью", "Als Bruch", "En fraction"],
+  "Respuesta en otro formato": ["Answer in another form", "Ответ в другом виде", "Antwort in anderer Form", "Réponse sous une autre forme"],
   "Añadir a la gráfica": ["Add to the graph", "Добавить на график", "Zum Graphen hinzufügen", "Ajouter au graphique"],
 
   // ---- Gráficas
@@ -320,7 +320,7 @@ const TEXTOS = {
   "Sugerirlos con un botón": ["Suggest them with a button", "Предлагать кнопкой", "Mit einem Knopf vorschlagen", "Les proposer avec un bouton"],
   "Forma de los resultados": ["Form of the results", "Вид результатов", "Form der Ergebnisse", "Forme des résultats"],
   "Automática": ["Automatic", "Автоматически", "Automatisch", "Automatique"],
-  "Fracción y π": ["Fraction and π", "Дробь и π", "Bruch und π", "Fraction et π"],
+  "Exacta": ["Exact", "Точная", "Exakt", "Exacte"],
   "Decimal": ["Decimal", "Десятичная", "Dezimal", "Décimale"],
   "Ángulos": ["Angles", "Углы", "Winkel", "Angles"],
   "Radianes": ["Radians", "Радианы", "Radiant", "Radians"],
@@ -334,6 +334,9 @@ const TEXTOS = {
   "Barra de herramientas": ["Toolbar", "Панель инструментов", "Werkzeugleiste", "Barre d’outils"],
   "Flotante": ["Floating", "Плавающая", "Schwebend", "Flottante"],
   "Arriba, junto al nombre": ["At the top, next to the name", "Вверху, рядом с названием", "Oben, neben dem Namen", "En haut, à côté du nom"],
+  "Prueba el modo química": ["Try chemistry mode", "Попробуйте режим «Химия»", "Chemiemodus ausprobieren", "Essayez le mode chimie"],
+  "Modo química activado": ["Chemistry mode on", "Режим «Химия» включён", "Chemiemodus aktiviert", "Mode chimie activé"],
+  "Lo que dibujes se acomoda a los hexágonos: benceno, ciclohexano, hexano…": ["What you draw snaps to the hexagons: benzene, cyclohexane, hexane…", "Рисунок выравнивается по шестиугольникам: бензол, циклогексан, гексан…", "Zeichnungen rasten an den Sechsecken ein: Benzol, Cyclohexan, Hexan…", "Vos dessins s’alignent sur les hexagones : benzène, cyclohexane, hexane…"],
   "Papel": ["Paper", "Бумага", "Papier", "Papier"],
   "Puntos": ["Dots", "Точки", "Punkte", "Points"],
   "Cuadrícula": ["Grid", "Клетка", "Kariert", "Quadrillage"],

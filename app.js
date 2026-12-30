@@ -26,6 +26,7 @@ const T = {
   // Más operaciones, «···», «Resolver» y el menú de lo elegido.
   plano: 'M3 12h18M12 3v18M5 19C7 8 10 8 12 12s5 4 7-7', mapa: 'M9 9.500h6v5H9zM3 3h5v4H3zM16 3h5v4h-5zM16 17h5v4h-5zM8 7l1.500 2.500M16 7l-1.500 2.500M14.500 14.500L16 17', dos: 'M3 8h13v11H3zM8 8V5h13v11h-5M6 12h7M6 15h4',
   dado: 'M4 4h16v16H4zM8.500 8.500h.01M15.500 8.500h.01M12 12h.01M8.500 15.500h.01M15.500 15.500h.01', moneda: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 6.500v11M14.500 9h-3.500a1.500 1.500 0 000 3h2a1.500 1.500 0 010 3H9.500', ruleta: 'M12 5a8 8 0 100 16 8 8 0 000-16zM12 5v16M4 13h16M6.300 7.300l11.400 11.400M17.700 7.300L6.300 18.700M10 1.500h4l-2 3z',
+  hexa: 'M12 2.500l8.200 4.750v9.500L12 21.500l-8.200-4.750v-9.500zM12 6.300l4.900 2.850M16.900 14.850L12 17.700M7.100 14.850v-5.700',
   crono: 'M12 6a7.500 7.500 0 100 15 7.500 7.500 0 000-15zM12 9.500v4l2.500 2M9.500 3h5M12 3v3', comb: 'M7 3C3 8 3 16 7 21M17 3c4 5 4 13 0 18M10 10V5.500M10 7.500c.5-2.500 4-2.500 4 0V10M10.500 13.500v6.500M14 15.500l-3.500 2.500 3.500 2', fact: 'M4 19v-9M4 13c1-4 8-4 8 1v5M18 4v10M18 18.500v.01',
   ecu: 'M3 8l7 8M10 8l-7 8M14 10h7M14 14h7', inte: 'M13 4.500c-1-2.300-4.200-2-4.200 1.800v11.400c0 3.800-3.200 4.100-4.300 1.800M16.200 4.300l2.300-1.800v6.500M18 15c-1.400 0-2.200 1.400-2.200 3.250s.8 3.250 2.200 3.250 2.200-1.400 2.200-3.250-.8-3.250-2.200-3.250', ejes: 'M3 9h18v6H3zM7 9v3M11 9v3M15 9v3M19 9v3',
   igualar: 'M5 8l2.500-2V18M15.500 8L18 6V18M12 9.500v.01M12 14.500v.01', centro: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 3v5M12 16v5M3 12h5M16 12h5', fundir: 'M9 6a6 6 0 100 12A6 6 0 009 6zM15 6a6 6 0 100 12 6 6 0 000-12z',
@@ -33,6 +34,7 @@ const T = {
   abre: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', rama: 'M3 12h7M14 6h-4v12h4M14 4h7v4h-7zM14 16h7v4h-7z', gira: 'M20 12a8 8 0 11-2.500-5.800M20 3v4h-4',
   voltea: 'M12 3v18M9 6L3 18h6zM15 6l6 12h-6z', junta: 'M4 4h10v10H4zM10 10h10v10H10z', separa: 'M3 3h7v7H3zM14 14h7v7h-7z',
   frente: 'M4 4h16M12 20V8M7 13l5-5 5 5', fondo: 'M4 20h16M12 4v12M7 11l5 5 5-5', marcap: 'M6 3h12v18l-6-5-6 5z',
+  forma: 'M2.500 13l2-1 3.500 7.500L12 5h9.500M14 11l5.500 7.500M19.500 11L14 18.500',
   exporta: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',
   graf: 'M4 3v17h17M7 15c3 0 4-9 7-9s3 6 6 6', mano: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
   nube: 'M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.2A4.5 4.5 0 0 0 7 18M12 16v-5M9.5 13l2.5-2.5 2.5 2.5', bajar: 'M12 4v11M7 10l5 5 5-5M5 20h14', carp: 'M3 6h6l2 2h10v11H3z', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7', sub: 'M6 15l6-6 6 6', baj: 'M6 9l6 6 6-6', pagM: 'M6 3h8l5 5v13H6zM12 11v6M9 14h6', asa: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
@@ -133,7 +135,8 @@ function toca(o, x, y, r) {
   return false;
 }
 const encontrar = (x, y, f = () => true) => { for (let i = doc.objetos.length; i--;) if (f(doc.objetos[i]) && toca(doc.objetos[i], x, y, 6 / cam.z)) return doc.objetos[i]; };
-function ampliar(o) { return o.g ? doc.objetos.filter(q => q.g === o.g).map(q => q.id) : [o.id]; }
+/** Lo que se elige con `o`: su grupo y, si es una molécula, lo escrito en ella. */
+function ampliar(o) { const os = o.g ? doc.objetos.filter(q => q.g === o.g) : [o]; return [...os.map(q => q.id), ...o.enl ? rotulos(os) : []]; }
 const cajaSel = () => { const os = [...sel].map(obj), v = aLaVista(os); return unirCajas(v.length ? v : os.map(caja)); };
 
 /** Aplica escala, giro y desplazamiento: q = (q-c)·e girado r, + c + d. */
@@ -198,7 +201,7 @@ function medir() {
 }
 function fondo(c, v) {
   if (conf.fondo === 'liso') return;
-  let p = { renglones: 48, puntos: 28, hexagonos: 28 }[conf.fondo] || 24;
+  let p = { renglones: 48, puntos: 28, hexagonos: quimica() ? LADO : 28 }[conf.fondo] || 24;
   while (p * cam.z < 11) p *= conf.fondo === 'cuadros' ? 5 : 2;
   c.strokeStyle = c.fillStyle = conf.oscuro ? '#ffffff' : '#000000';
   const x0 = Math.floor(v[0] / p) * p, y0 = Math.floor(v[1] / p) * p;
@@ -378,30 +381,42 @@ function asas(c) { const m = 6 / cam.z, g = 30 / cam.z; return [[c[0] - m, c[1] 
 
 // ---------------------------------------------------------------- Matemáticas en la hoja
 let relojCalc, calculando = false, pendiente = false;
+/** Modo corrección: los trazos ya revisados y las cajas de lo que se está revisando ahora. */
+let revisados = new Set(), revisando = [];
+const tocan = (a, b, dx = 0, dy = 0) => a[0] - dx < b[2] && a[2] + dx > b[0] && a[1] - dy < b[3] && a[3] + dy > b[1];
+const unir = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+/** Los trazos sin revisar, juntos por renglones y con la línea a la que se añaden. */
+function porRevisar(ids) {
+  let gs = []; const h = hoja.altura;
+  for (const i of ids) if (!revisados.has(i)) { let g = { c: caja(obj(i)), n: 1 }; const lejos = []; for (const q of gs) if (tocan(g.c, q.c, 3 * h, h * .4)) g = { c: unir(g.c, q.c), n: g.n + q.n }; else lejos.push(q); gs = [...lejos, g]; }
+  return gs.map(g => { const ls = hoja.lineas.filter(l => l.letra && tocan(l.caja, g.c, h, 0)); return { c: ls.reduce((c, l) => unir(c, l.caja), g.c), n: g.n + ls.length }; }).filter(g => g.n > 1).map(g => g.c);
+}
 function calcularLuego(ms = 450) { clearTimeout(relojCalc); relojCalc = setTimeout(calcular, ms); }
 async function calcular() {
   if (accion?.tipo === 'tinta') return calcularLuego();
   if (calculando) { pendiente = true; return; }
   calculando = true; const lento = setTimeout(() => $('#estado').textContent = tr`Leyendo…`, 500);
-  const v = vez;
+  const v = vez, corrigiendo = conf.corregir;
   try {
-    const trazos = doc.objetos.filter(o => o.t === 'trazo' && !o.m && !o.fig && aLaVista([o]).length).map(o => { const p = []; for (let i = 0; i < o.p.length; i += 3) p.push(o.p[i], o.p[i + 1]); return { id: o.id, p }; });
+    const escrito = rotulos(), trazos = doc.objetos.filter(o => o.t === 'trazo' && !o.m && !o.fig && !escrito.has(o.id) && aLaVista([o]).length).map(o => { const p = []; for (let i = 0; i < o.p.length; i += 3) p.push(o.p[i], o.p[i + 1]); return { id: o.id, p }; });
+    if (corrigiendo) { revisando = porRevisar(trazos.map(t => t.id)); pintar(); }
     const textos = [];
     for (const o of doc.objetos) {
       if (o.t === 'texto' && aLaVista([o]).length) { cx.font = `${o.tam}px ${LETRA}`; o.texto.split('\n').forEach((l, i) => { if (/[=<>≤≥∫]/.test(l)) textos.push({ id: o.id + ':' + i, x: o.x, y: o.y + i * linTexto(o.tam), w: cx.measureText(l).width, h: linTexto(o.tam), texto: l }); }); }
       if (o.t === 'grafica') o.ecs.forEach((e, i) => { if (e.manual) textos.push({ id: `ec:${o.id}:${i}`, x: 0, y: 1e8 + i * 100, w: 10, h: 50, texto: e.texto }); });
     }
-    const r = await pedir('/api/hoja', { trazos, textos, correcciones: doc.correcciones, apilado: doc.apilado, corregir: conf.corregir, grados: conf.grados, monedas: conf.monedas });
+    const r = await pedir('/api/hoja', { trazos, textos, correcciones: doc.correcciones, apilado: doc.apilado, corregir: corrigiendo, grados: conf.grados, monedas: conf.monedas });
     if (v !== vez) return;
-    hoja = r; enlazar(); aprender();
+    revisados = new Set(corrigiendo ? trazos.map(t => t.id) : []); hoja = r; enlazar(); aprender();
     if (!$('#ficha').hidden && ficha.clave) { const l = r.lineas.find(q => clave(q) === ficha.clave); l ? refrescaFicha(l) : cerrarFicha(); }
   } catch (e) { aviso(e.message); }
-  finally { clearTimeout(lento); calculando = false; if ($('#estado').textContent === tr`Leyendo…`) $('#estado').textContent = sucio ? tr`Guardando…` : tr`Guardado`; if (pendiente) { pendiente = false; calcular(); } pintar(); }
+  finally { clearTimeout(lento); calculando = false; if (!pendiente || v !== vez) revisando = []; if ($('#estado').textContent === tr`Leyendo…`) $('#estado').textContent = sucio ? tr`Guardando…` : tr`Guardado`; if (pendiente) { pendiente = false; calcular(); } pintar(); }
 }
 const clave = l => l.ids.join(',');
 /** Lo que se omite: unos trazos, o un texto tal como está. Si cambian, se vuelven a leer y a marcar. */
 const omision = l => l.letra ? clave(l) : clave(l) + ' ' + l.texto;
-const marcada = l => (l.tipo === 'error' || l.dudoso) && !doc.omitidas?.includes(omision(l));
+/** En el modo química no se marca lo que no se entiende: suele ser una fórmula, como C₆H₆. */
+const marcada = l => !quimica() && (l.tipo === 'error' || l.dudoso) && !doc.omitidas?.includes(omision(l));
 const corregida = l => conf.corregir && l.correccion && !doc.omitidas?.includes(omision(l));
 function omitir(l) { doc.omitidas = [...(doc.omitidas || []), omision(l)]; guardarLuego(); cerrarFicha(); pintar(); }
 /** Una línea se puede dibujar si trae una expresión; una integral con «=» trae además su resultado. */
@@ -518,13 +533,15 @@ function lugar(l) {
   return { x: x1 + h * .4, y: m + h * .5, h };
 }
 /** Lo que se escribe junto a la línea; la solución de una ecuación va tras una flecha para no pegarse a ella. */
+/** Un resultado con raíces, funciones o paréntesis no cabe en la letra seguida: se dibuja como fórmula. */
+const enFormula = l => l.exacta && /√|\p{L}\(|\)\/|\^\(/u.test(l.resultado);
 const rotulo = l => (l.clase === 'ec' ? '→ ' : '') + lindo(deMotor(l.resultado));
 /** Si el panel «Resolver» deja ver el resultado de esa línea. Corrigiendo, el resultado lo escribe quien practica. */
 const seResuelve = l => conf.resolver.todo && (l.tipo !== 'resultado' || !conf.corregir && conf.resolver[l.clase === 'ec' ? 'ecuaciones' : l.calculo ? 'calculo' : 'operaciones']);
-/** Decimal, o fracción y π. Sola, elige la exacta si hay π o el decimal es largo, salvo que la cuenta ya lleve decimales. */
+/** Decimal o exacta. Sola, elige la fracción o la π si la hay y el decimal es largo (con e, raíces o logaritmos hay que pedirla), salvo que la cuenta ya lleve decimales. */
 function enForma(l) {
   if (!l.exacto) return l;
-  const decimal = l.decimal ?? l.resultado, f = doc.formas?.[clave(l)] || conf.forma, larga = l.exacto.includes('π') || /\.\d{5}/.test(decimal);
+  const decimal = l.decimal ?? l.resultado, f = doc.formas?.[clave(l)] || conf.forma, larga = !(l.clase === 'ec' ? /√/ : /√|[a-z]/).test(l.exacto) && (l.exacto.includes('π') || /\.\d{5}/.test(decimal));
   const exacta = f === 'exacta' || f === 'auto' && larga && !/\d[.,]\d/.test(l.texto); return { ...l, decimal, exacta, resultado: exacta ? l.exacto : decimal };
 }
 /** Una integral con «=» y deslizadores vale lo que marque su gráfica; sin gráfica, lo que valga con todos en 1. */
@@ -545,38 +562,41 @@ function pintaMate(c) {
     if (editando && l.ids[0].startsWith(editando.id + ':')) continue;
     const p = lugar(l); if (!p) continue;
     const [x0, , x1, y1] = l.caja;
-    if (corregida(l)) malas.push(l);
+    if (corregida(l) && !revisando.some(c => tocan(c, l.caja))) malas.push(l);
+    else if (conf.corregir && l.sin_revisar && !(quimica() && l.tipo === 'error') && !doc.omitidas?.includes(omision(l)) && !revisando.some(c => tocan(c, l.caja)) && !espera(l, vivas, ahora)) zonas.push({ l, c: pastilla(c, l.caja, tr`Sin revisar`), ver: 1 });
     if (ve && marcada(l)) {
       c.strokeStyle = l.tipo === 'error' ? '#ff453a' : '#3b9dff'; c.lineWidth = 3; c.lineCap = 'round'; c.setLineDash([.1, 8]); c.beginPath(); c.moveTo(x0, y1 + 9); c.lineTo(x1, y1 + 9); c.stroke(); c.setLineDash([]);
       zonas.push({ l, c: [x0, y1, x1, y1 + 20], ver: 1 });
     }
     if (ve && l.tipo === 'duda' && conf.resolver.operaciones) { chip(c, l, tr`Vector`, p, 'vector'); const x = zonas.at(-1).c[2]; chip(c, l, tr`Combinatoria`, { ...p, x: x + 8 / cam.z }, 'combinatoria'); }
     if (l.tipo === 'resultado' && seResuelve(l)) {
-      const k = clave(l) + (l.vivo ? 'vivo' : l.resultado); vivas.add(k); if (!visto.has(k)) visto.set(k, ahora);
+      const q = clave(l) + (l.vivo ? 'vivo' : l.resultado); vivas.add(q); if (!visto.has(q)) visto.set(q, ahora);
       if (conf.resultados === 'sugerir' && !(doc.aceptadas || []).includes(clave(l))) { chip(c, l, tr`Resolver`, p, 'resolver'); continue; }
-      const f = lim((ahora - visto.get(k)) / 380, 0, 1); if (f < 1) animando = true;
+      const f = lim((ahora - visto.get(q)) / 380, 0, 1); if (f < 1) animando = true;
       c.save(); if (f < 1) { c.beginPath(); const n = l.componentes?.length || 0; c.rect(p.x - 5, p.y - p.h * (2 + n), f * (l.resultado.length + 1) * p.h, p.h * (3.4 + 2 * n)); c.clip(); }
       // Junto a una fracción escrita a mano hay sitio para otra igual de grande.
-      const apila = (l.exacta || l.algebra) && (l.texto.includes(')/(') ? 1 : .72), w = l.componentes ? columna(c, l.componentes, p, acento) : escribir(c, rotulo(l), p.x, p.y, p.h, acento, apila), alta = l.componentes ? p.h * .65 * l.componentes.length : apila && l.resultado.includes('/') ? p.h * (apila - .37) : 0; c.restore();
+      const apila = (l.exacta || l.algebra) && (l.texto.includes(')/(') ? 1 : .72), k = enFormula(l) && formula((l.clase === 'ec' ? '→ ' : '') + deMotor(l.resultado), p.h * 1.15, LETRA), w = l.componentes ? columna(c, l.componentes, p, acento) : k ? (c.fillStyle = c.strokeStyle = acento, k.pinta(c, p.x, p.y), k.w) : escribir(c, rotulo(l), p.x, p.y, p.h, acento, apila), alta = l.componentes ? p.h * .65 * l.componentes.length : k ? Math.max(0, k.a - p.h * 1.3, k.d - p.h * .5) : apila && l.resultado.includes('/') ? p.h * (apila - .37) : 0; c.restore();
       zonas.push({ l, c: [p.x - 4, p.y - p.h * 1.3 - alta, p.x + w + 4, p.y + p.h * .5 + alta], ver: 1 });
       p.x += w + p.h * .5;
     }
     if (ve && conf.resolver.graficas && dibujable(l) && !doc.objetos.some(o => o.t === 'grafica' && o.ecs.some(e => e.ids.some(i => l.ids.includes(i))))) chip(c, l, rotuloGrafica(l), p, 'graficar');
   }
   // Al final, para que los mensajes no tapen los botones de las demás líneas.
+  if (conf.corregir) for (const q of revisando) pastilla(c, q, tr`Revisando…`, true);
   for (const onda of [true, false]) for (const l of malas) corrige(c, l, vivas, ahora, onda);
   for (const k of visto.keys()) if (!vivas.has(k)) visto.delete(k);
   if (animando) pintar();
 }
 /** Fórmulas del motor («3x^2/2+C») como en un libro: fracciones apiladas, raíces y exponentes. Cada caja es { w, a, d, pinta(c, x, y) }: ancho, y lo que sube y baja desde la línea base. */
 const MATES = 'Cambria,"STIX Two Text","Times New Roman",serif', regla = document.createElement('canvas').getContext('2d');
-function letras(s, h, f = '', aire = 0) {
-  const fuente = `${f} ${h}px ${f.includes('px') ? '' : MATES}`; regla.font = fuente; const m = regla.measureText(s);
+function letrasDe(tipo, s, h, f = '', aire = 0) {
+  const fuente = `${f} ${h}px ${tipo}`; regla.font = fuente; const m = regla.measureText(s);
   return { w: m.width + 2 * aire, a: Math.max(.66 * h, m.actualBoundingBoxAscent), d: Math.max(.05 * h, m.actualBoundingBoxDescent), pinta(c, x, y) { c.font = fuente; c.fillText(s, x + aire, y); } };
 }
 const hilera = v => ({ w: v.reduce((s, k) => s + k.w, 0), a: Math.max(0, ...v.map(k => k.a)), d: Math.max(0, ...v.map(k => k.d)), pinta(c, x, y) { for (const k of v) { k.pinta(c, x, y); x += k.w; } } });
-function formula(s, h) {
-  const t = [...s.replaceAll('²', '^2').replaceAll('³', '^3')], OPS = '+-−±=≈≠≤≥<>→'; let i = 0, exp = 0;
+function formula(s, h, tipo = MATES) {
+  const letras = (...q) => letrasDe(tipo, ...q);
+  const t = [...s.replaceAll('²', '^2').replaceAll('³', '^3').replaceAll('sqrt(', '√(').replace(/(?<!\p{L})pi(?!\p{L})/gu, 'π').replaceAll('<=', '≤').replaceAll('>=', '≥')], OPS = '+-−±=≈≠≤≥<>→'; let i = 0, exp = 0;
   const raya = (c, g, pts) => { c.lineWidth = g; c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke(); };
   const entre = (k, h, barras) => {
     const e = .34 * h, a = k.a + .06 * h, d = k.d + .06 * h;
@@ -597,7 +617,12 @@ function formula(s, h) {
   function pieza(h) {
     while (t[i] === ' ') i++;
     const k = t[i], antes = t[i - 1] || ''; if (k === undefined) return hilera([]);
-    if (k === '(') { const q = grupo(h); return q.quebrado && t[i] !== '^' && !/\p{L}/u.test(antes) ? q : entre(q, h); }
+    if (k === '(') {
+      const a = i, q = grupo(h), suelta = /^[\d.\p{L}()]+$/u.test(t.slice(a, i).join('')) && !/\p{L}\(/u.test(t.slice(a, i).join(''));
+      // En un exponente, «(1)/(2)» es 1/2.
+      if (exp && suelta && (antes === '/' || t[i] === '/')) return pelada(q);
+      return q.quebrado && t[i] !== '^' && !/\p{L}/u.test(antes) ? q : entre(q, h);
+    }
     if (k === '√') { i++; return raiz(t[i] === '(' ? grupo(h) : pieza(h), h); }
     if (k === '|') { i++; const q = fila(h, '|'); i++; return entre(q, h, true); }
     if (/\d/.test(k)) return letras(sigue(/[\d.]/), h);
@@ -608,12 +633,13 @@ function formula(s, h) {
     i++; return letras(k, k === '∫' ? h * 1.35 : h);
   }
   function factor(h) {
-    let b = pieza(h);
+    // Los límites de una integral van uno sobre otro, y ahí las fracciones sí se apilan.
+    const inte = t[i] === '∫'; let b = pieza(h); const base = b;
     while (t[i] === '^' || t[i] === '_') {
-      const sube = t[i++] === '^', q = h * .7; exp++; let e;
+      const sube = t[i++] === '^', q = h * .7, antes = exp; exp = inte ? 0 : exp + 1; let e;
       if (t[i] === '(') e = grupo(q); else { const m = t[i] === '-' ? (i++, '−') : ''; e = letras(m + (/\d/.test(t[i] || '') ? sigue(/\d/) : t[i++] || ''), q, /\p{L}/u.test(t[i - 1] || '') ? 'italic' : ''); }
-      exp--; const base = b, y0 = sube ? -Math.max(.36 * h, b.a - .32 * h) : b.d + .12 * h;
-      b = { w: b.w + e.w + .06 * h, a: Math.max(b.a, e.a - y0), d: Math.max(b.d, e.d + y0), pinta(c, x, y) { base.pinta(c, x, y); e.pinta(c, x + base.w + .04 * h, y + y0); } };
+      exp = antes; const previa = b, x0 = inte ? base.w : b.w; if (inte) e = pelada(e); const y0 = inte ? sube ? -(base.a - .1 * h) : base.d + .25 * h : sube ? -Math.max(.36 * h, b.a - .32 * h) : b.d + .12 * h;
+      b = { w: Math.max(b.w, x0 + e.w + .06 * h), a: Math.max(b.a, e.a - y0), d: Math.max(b.d, e.d + y0), pinta(c, x, y) { previa.pinta(c, x, y); e.pinta(c, x + x0 + .04 * h, y + y0); } };
     }
     return b;
   }
@@ -644,10 +670,19 @@ function conFormulas(e, s, h) {
     c.scale(z, z); c.fillStyle = c.strokeStyle = getComputedStyle(e).color; k.pinta(c, 2, a); return q;
   }));
 }
+/** Mientras se escribe, «= 1» puede ser el principio de «= 15»: el mensaje espera un momento. */
+function espera(l, vivas, ahora) {
+  const k = 'corrige' + clave(l), ms = 900; vivas.add(k); if (!visto.has(k)) { visto.set(k, ahora); setTimeout(pintar, ms + 20); } return ahora - visto.get(k) < ms;
+}
+/** Un rótulo pequeño bajo el final de la línea. Devuelve su caja. */
+function pastilla(c, [x0, , x1, y1], t, viva) {
+  const u = 1 / cam.z, h = 22 * u; c.font = `${12 * u}px ${UI}`; const w = c.measureText(t).width + 16 * u, x = Math.max(x0, x1 - w), y = y1 + 8 * u;
+  c.fillStyle = conf.oscuro ? '#2b2433' : '#f8f1ff'; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill();
+  c.fillStyle = viva ? conf.oscuro ? '#c98bff' : '#8a3fd1' : conf.oscuro ? '#a1a1a8' : '#6b6b73'; c.fillText(t, x + 8 * u, y + 15.5 * u); return [x, y, x + w, y + h];
+}
 /** La corrección: una onda violeta bajo la línea y, donde no tape nada, un mensaje con lo que debía salir. */
 function corrige(c, l, vivas, ahora, onda) {
-  // Mientras se escribe, «= 1» puede ser el principio de «= 15».
-  const k = 'corrige' + clave(l), espera = 900; vivas.add(k); if (!visto.has(k)) { visto.set(k, ahora); setTimeout(pintar, espera + 20); } if (ahora - visto.get(k) < espera) return;
+  if (espera(l, vivas, ahora)) { if (onda && l.letra) pastilla(c, l.caja, tr`Revisando…`, true); return; }
   const { mensaje, sale, nota } = l.correccion, u = 1 / cam.z, [x0, y0, x1, y1] = l.caja, viola = conf.oscuro ? '#c98bff' : '#8a3fd1', gris = conf.oscuro ? '#a1a1a8' : '#6b6b73', m = 12 * u, equis = 28 * u;
   if (onda) {
     if (nota) return;
@@ -716,7 +751,7 @@ function abrirFicha(l, px, py) {
   ficha = { clave: clave(l), l, n: 0 };
   const f = $('#ficha'); f.hidden = false;
   f.innerHTML = `<div class="fila"><div class="grande ex"></div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><div class="error"></div>
-  <label>${tr`Leído como`}<input type="text" class="leido" spellcheck="false"></label><div class="nums fila"></div><div class="desliza" hidden><label>${tr`Desliza para cambiar el número`}<input type="range"></label></div><div class="acc fila"></div>`;
+  <label>${tr`Leído como`}<input type="text" class="leido" spellcheck="false"></label><div class="nums fila"></div><div class="lados angulo" role="group" aria-label="${tr`Ángulos`}" title="${tr`Cambia toda la pizarra`}" hidden></div><div class="desliza" hidden><label>${tr`Desliza para cambiar el número`}<input type="range"></label></div><div class="acc fila"></div>`;
   f.querySelector('.cerrar').onclick = cerrarFicha;
   const inp = f.querySelector('.leido');
   inp.onchange = () => cambiarLinea(ficha.l, inp.value.trim());
@@ -728,18 +763,23 @@ function abrirFicha(l, px, py) {
   if (l.tipo === 'variable' && ns.length) desliza(0);
   f.style.left = lim(px - 40, 12, innerWidth - 312) + 'px'; f.style.top = lim(py + 26, 60, Math.max(60, innerHeight - f.offsetHeight - 90)) + 'px';
 }
+/** Si la línea depende de medir en grados o radianes, también por una función definida en otra línea. Con «°» el ángulo ya lleva su unidad. */
+const TRIG = /(sin|sen|cos|tan|tg|sec|csc|cot)(?!h)/;
+const conAngulos = l => !l.texto.includes('°') && (TRIG.test(l.texto) || hoja.lineas.some(q => { const m = /^\s*(\p{L})\s*\(\s*\p{L}\s*\)\s*=/u.exec(q.texto); return m && q !== l && TRIG.test(q.texto) && new RegExp(m[1] + "'*\\(").test(l.texto); }));
 function refrescaFicha(l) {
   l = conValor(l); const mal = corregida(l); if (mal) l = { ...l, resultado: l.correccion.sale, exacto: undefined, valor: undefined };
   const f = $('#ficha'); ficha.l = l;
   f.querySelector('.grande').textContent = l.resultado && lindo(deMotor(l.resultado)) || (l.tipo === 'variable' ? `${l.nombre} = ${deMotor(l.valor)}` : l.clase === 'reg' ? tr`Desigualdad o curva` : l.clase === 'int' ? tr`Integral` : l.tipo === 'grafica' ? tr`Función` : tr`Operación`);
   f.querySelector('.error').classList.toggle('corrige', !!mal);
-  if (mal && l.resultado) conFormulas(f.querySelector('.grande'), `$${deMotor(l.resultado)}$`, 23);
+  if ((mal || l.exacta) && l.resultado) conFormulas(f.querySelector('.grande'), `$${deMotor(l.resultado)}$`, 23);
   if (mal) conFormulas(f.querySelector('.error'), deMotor(l.correccion.mensaje), 16); else f.querySelector('.error').textContent = deMotor(l.mensaje) || (l.dudoso ? tr`Había signos dudosos. Revisa cómo lo leí.` : '');
   const i = f.querySelector('.leido'); if (document.activeElement !== i) i.value = l.texto;
   const a = f.querySelector('.acc'); a.innerHTML = '';
   const b = (t, h, k = 'sec') => { const q = document.createElement('button'); q.className = k; q.textContent = t; q.onclick = h; a.append(q); };
   if (l.resultado || l.valor) b(tr`Copiar`, () => navigator.clipboard.writeText(deMotor(l.resultado || l.valor)).then(() => aviso(tr`Copiado`), () => aviso(tr`No se pudo copiar`)));
-  if (l.exacto) b(l.exacta ? tr`En decimal` : l.exacto.includes('π') ? tr`En términos de π` : tr`En fracción`, () => { doc.formas = { ...doc.formas, [clave(l)]: l.exacta ? 'decimal' : 'exacta' }; guardarLuego(); refrescaFicha(l); pintar(); });
+  if (l.exacto) { b('', () => { doc.formas = { ...doc.formas, [clave(l)]: l.exacta ? 'decimal' : 'exacta' }; guardarLuego(); refrescaFicha(l); pintar(); }, 'sec ic'); const q = a.lastChild; q.innerHTML = ico('forma'); q.title = tr`Respuesta en otro formato`; q.setAttribute('aria-label', q.title); }
+  const g = f.querySelector('.angulo'); g.hidden = !conAngulos(l);
+  g.replaceChildren(...[[false, tr`Radianes`], [true, tr`Grados`]].map(([v, t]) => { const q = document.createElement('button'); q.textContent = t; q.setAttribute('aria-pressed', conf.grados === v); q.onclick = () => { if (conf.grados === v) return; conf.grados = v; guardaConf(); if (!$('#ajustes').hidden) panelAjustes(); calcularLuego(0); }; return q; }));
   if (mal || marcada(l)) b(tr`Omitir`, () => omitir(l));
   if (l.apilada && doc.apilado) { const q = doc.apilado === 'vector'; b(q ? tr`Es una combinatoria` : tr`Es un vector`, () => { cerrarFicha(); apilar(q ? 'combinatoria' : 'vector'); }); a.lastChild.title = tr`Cambia toda la pizarra`; }
   if (dibujable(l)) {
@@ -806,6 +846,10 @@ const lindo = t => bonito(t).replace(/([_^])(?:\((-?\d+)\)|(-?\d+)(?![\d.]))/g, 
 function nombresEjes(o) { const e = o.ecs.find(e => e.ejes), [a, b] = !e ? ['x', 'y'] : e.nombre === 'x' ? ['x', e.ejes[0]] : [e.ejes[0], e.nombre]; return [o.nx || a, o.ny || b]; }
 /** Cada cuánto va una marca y cada cuántas lleva número, para que no se pisen. Sin `paso`, o si no caben, automático. */
 function marcas(rango, largo, paso, hueco) { const s = paso / rango * largo; if (!(s >= 4)) return [pasoEje(rango * 420 / largo), 1]; return [paso, hueco > s ? pasoEje(hueco / s * 6) : 1]; }
+/** La ecuación de una gráfica escrita como en un libro, con lo que vale o lo que le pasa. */
+function rotuloEc(e, vale, er, cabe) {
+  const k = formulaEn(e.texto + vale, e.clase === 'prob' ? 20 : 18, cabe); return er ? hilera([k, letrasDe(UI, ' · ' + er, 13)]) : k;
+}
 function pintaGrafica(c, todo) {
   c.fillStyle = conf.oscuro ? '#262628' : '#ffffff'; redondo(c, todo, 12); c.fill(); c.strokeStyle = conf.oscuro ? '#55555a' : '#cfcfd4'; c.lineWidth = 1.2; c.stroke(); c.clip();
   const o = plano(todo); pintaPar(c, todo); c.beginPath(); c.rect(o.x, o.y, o.w, o.h); c.clip();
@@ -831,7 +875,11 @@ function pintaGrafica(c, todo) {
     c.lineWidth = 2.2; for (const [a, b, lleno] of m.puntos || []) { c.beginPath(); c.arc(...L([a, b]), 4.5, 0, 7); c.fillStyle = lleno ? e.c : conf.oscuro ? '#262628' : '#ffffff'; c.fill(); c.stroke(); }
     c.globalAlpha = 1;
   });
-  let fila = 0; o.ecs.forEach((e, i) => { if (e.oculta || e.sinTexto) return; const m = ms[i], er = deMotor(e.error || m?.error), s = lindo(e.texto) + (er ? ' · ' + er : ['int', 'prob'].includes(e.clase) && m?.valor !== undefined ? (e.texto.endsWith('=') ? ' ' : ' = ') + cifra(m.valor) : ''); c.font = `${e.clase === 'prob' ? '600 15' : 13}px ${UI}`; const a = c.measureText(s).width; c.fillStyle = conf.oscuro ? '#262628dd' : '#ffffffdd'; c.fillRect(x + 8, y + h - 26 - fila * 20, a + 8, 19); c.fillStyle = e.c; c.fillText(s, x + 12, y + h - 12 - fila++ * 20); });
+  let pie = y + h - 8; o.ecs.forEach((e, i) => {
+    if (e.oculta || e.sinTexto) return; const m = ms[i], er = deMotor(e.error || m?.error), l = hoja.lineas.find(q => q.exacto && q.ids.some(k => e.ids.includes(k))), q = l && enForma(l);
+    const vale = !er && ['int', 'prob'].includes(e.clase) && m?.valor !== undefined ? (e.texto.endsWith('=') ? '' : ' = ') + (q?.exacta ? q.exacto : cifra(m.valor)) : '', k = rotuloEc(e, vale, er, w - 24);
+    pie -= k.a + k.d + 6; c.fillStyle = conf.oscuro ? '#262628dd' : '#ffffffdd'; c.fillRect(x + 8, pie, k.w + 8, k.a + k.d + 4); c.fillStyle = c.strokeStyle = e.c; k.pinta(c, x + 12, pie + 2 + k.a);
+  });
   if (encima?.id === o.id) {
     const mx = v.x0 + (encima.x - x) / w * (v.x1 - v.x0); let mejor = null;
     o.ecs.forEach((e, i) => { const m = ms[i]; if (!m?.y?.length || m.inv) return; const q = m.y[Math.round((mx - m.q.x0) / (m.q.x1 - m.q.x0) * (m.y.length - 1))]; if (q == null) return; const d = Math.abs(Y(q) - encima.y); if (d < 22 / cam.z && (!mejor || d < mejor.d)) mejor = { d, q, c: e.c }; });
@@ -925,7 +973,7 @@ function pinta3D(c, o) {
   lin([-1, 1, -1], [1.1, 1, -1], `${ej[0]} ${cifra(v.x1)}`, cifra(v.x0)); lin([1, 1, -1], [1, -1.1, -1], `${ej[1]} ${cifra(v.y1)}`); lin([-1, 1, -1], [-1, 1, 1.15], `${o.ecs[0]?.nombre || 'z'} ${cifra(+z1.toPrecision(3))}`); c.globalAlpha = 1;
   caras.sort((a, b) => a.d - b.d); c.lineWidth = .6;
   for (const f of caras) { c.beginPath(); f.p.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = f.f; c.fill(); c.strokeStyle = '#0003'; c.stroke(); }
-  o.ecs.forEach((e, i) => { if (e.oculta || e.sinTexto) return; c.font = `13px ${UI}`; c.fillStyle = e.c; c.fillText(lindo(e.texto) + (e.error ? ' · ' + deMotor(e.error) : ''), o.x + 12, o.y + 20 + i * 18); });
+  let alto = o.y + 8; for (const e of o.ecs) { if (e.oculta || e.sinTexto) continue; const k = rotuloEc(e, '', deMotor(e.error), o.w - 24); c.fillStyle = c.strokeStyle = e.c; k.pinta(c, o.x + 12, alto + k.a); alto += k.a + k.d + 6; }
 }
 function vista(o, como, conHito) {
   let v = { ...o.v }; const k = plano(o).h / o.w;
@@ -940,7 +988,7 @@ function vista(o, como, conHito) {
       return pedir('/api/grafica', { clase: e.clase, expr: e.expr, ejes: e.ejes, vars, funs: e.funs, letra: e.letra, grados: conf.grados, monedas: conf.monedas, x0: -10, x1: 10, n: 400 }).then(r => {
         if (r.vista) return parche(o.id, { v: r.vista }, conHito);
         const zona = r.area?.filter(Boolean); if (zona?.length) { const a = zona[0][0], b = zona[zona.length - 1][0], m = Math.abs(b - a) * .4 || 1; v.x0 = Math.min(a, b, 0) - m; v.x1 = Math.max(a, b, 0) + m; }
-        const t = (zona?.length ? zona.map(q => q[1]) : r.y.filter(q => q !== null)).sort((a, b) => a - b); if (t.length) { let a = t[Math.floor(t.length * .05)], b = t[Math.ceil(t.length * .95) - 1]; if (zona?.length) { a = t[0]; b = t[t.length - 1]; } if (a > 0) a = 0; if (b < 0) b = 0; const m = Math.max((b - a) * .15, zona?.length ? (b - a) * .25 || .5 : 1); v.y0 = a - m; v.y1 = b + m; } if (obj(o.id)) parche(o.id, { v }, conHito);
+        const t = (zona?.length ? zona.map(q => q[1]) : r.y.filter(q => q !== null)).sort((a, b) => a - b); if (t.length) { let a = t[Math.floor(t.length * .05)], b = t[Math.ceil(t.length * .95) - 1]; if (zona?.length) { a = t[0]; b = t[t.length - 1]; } if (a > 0) a = 0; if (b < 0) b = 0; const m = Math.max((b - a) * .15, zona?.length ? (b - a) * .25 || .5 : 1); v.y0 = a - m * (zona?.length ? 1.45 : 1); v.y1 = b + m; } if (obj(o.id)) parche(o.id, { v }, conHito);
       }, e => aviso(e.message));
     }
   }
@@ -1172,7 +1220,7 @@ lienzo.addEventListener('pointermove', e => {
     case 'par': return moverPar(a.q, x, y);
     case 'marco': case 'figura': case 'recorte': marco = [Math.min(a.x, x), Math.min(a.y, y), Math.max(a.x, x), Math.max(a.y, y)]; if (a.tipo === 'figura' && e.shiftKey) { const l = Math.max(marco[2] - marco[0], marco[3] - marco[1]); marco[2] = marco[0] + l; marco[3] = marco[1] + l; } return pintar();
     case 'flecha': cv.setTransform(1, 0, 0, 1, 0, 0); limpiaViva(); mundoViva(); pintaObjeto(cv, { t: 'flecha', a: { x: a.x, y: a.y }, b: { x, y }, c: color, w: 3 }); return;
-    case 'mover': if (Math.hypot(e.clientX - a.px, e.clientY - a.py) > 4 || mat) { mat = { cx: 0, cy: 0, dx, dy }; $('#contexto').hidden = true; pintar(); } return;
+    case 'mover': if (Math.hypot(e.clientX - a.px, e.clientY - a.py) > 4 || mat) { const [u, v] = quimica() && [...sel].some(i => obj(i)?.enl) ? centroHex(dx, dy) : [dx, dy]; mat = { cx: 0, cy: 0, dx: u, dy: v }; $('#contexto').hidden = true; pintar(); } return;
     case 'girar': { const mx = (a.c[0] + a.c[2]) / 2, my = (a.c[1] + a.c[3]) / 2; let r = Math.atan2(y - my, x - mx) + Math.PI / 2; const g = Math.PI / 4, q = Math.round(r / g) * g; if (Math.abs(q - r) < .07) r = q; mat = { cx: mx, cy: my, dx: 0, dy: 0, r }; return pintar(); }
     case 'escalar': {
       const c = a.c, X = a.i === 0 || a.i === 3, Y = a.i < 2, fx = X ? c[2] : c[0], fy = Y ? c[3] : c[1], u = obj([...sel][0]);
@@ -1304,7 +1352,7 @@ function soltar(e) {
     case 'zona': usarZona(a.z, e); break;
     case 'tinta': {
       limpiaViva(); const o = { id: nid(), t: 'trazo', p: a.p, ...estiloTrazo(), ...(a.fig && { fig: 1 }) };
-      if (util === 'laser') { laser.push({ o, t: performance.now() }); animaLaser(); } else anadir(o); break;
+      if (util === 'laser') { laser.push({ o, t: performance.now() }); animaLaser(); } else { anadir(o); if (quimica()) acomodar(o.id); } break;
     }
     case 'marco': { if (marco) for (const o of doc.objetos) { const [c] = aLaVista([o]); if (c && c[0] >= marco[0] && c[1] >= marco[1] && c[2] <= marco[2] && c[3] <= marco[3]) ampliar(o).forEach(i => sel.add(i)); } break; }
     case 'figura': { const m = quieto || !marco ? [a.x - 70, a.y - 55, a.x + 70, a.y + 55] : marco, o = { id: nid(), t: 'figura', f: figura, x: m[0], y: m[1], w: Math.max(12, m[2] - m[0]), h: Math.max(12, m[3] - m[1]), c: color, texto: '' }; anadir(o); elegir('sel'); sel = new Set([o.id]); break; }
@@ -1415,7 +1463,7 @@ function menuSel() {
   const c = cajaSel(), [x, y] = aPant((c[0] + c[2]) / 2, c[1]), [, y2] = aPant(0, c[3]), w = m.offsetWidth, h = m.offsetHeight; m.style.left = lim(x - w / 2, 12, innerWidth - w - 12) + 'px'; m.style.top = (y - h - 48 > 54 ? y - h - 48 : lim(y2 + 18, 54, innerHeight - h - 84)) + 'px';
 }
 // ---------------------------------------------------------------- El nombre de cada icono
-const CON_ROTULO = '#paleta [title],#opciones [title],#contexto [title],header [title]', rotuloIcono = document.createElement('div');
+const CON_ROTULO = '#paleta [title],#opciones [title],#contexto [title],header [title],#ficha [title]', rotuloIcono = document.createElement('div');
 rotuloIcono.id = 'rotulo'; rotuloIcono.hidden = true; rotuloIcono.setAttribute('aria-hidden', 'true'); document.body.append(rotuloIcono);
 let conRotulo = null, relojRotulo, largo = false;
 function quitaRotulo() { clearTimeout(relojRotulo); if (conRotulo) conRotulo.title ||= conRotulo.dataset.titulo; conRotulo = null; rotuloIcono.hidden = true; }
@@ -1434,7 +1482,8 @@ document.addEventListener('click', e => { if (largo) { largo = false; e.preventD
 document.addEventListener('contextmenu', e => { if (largo || e.pointerType === 'touch' && e.target.closest?.(CON_ROTULO)) e.preventDefault(); });
 function quitarSel() { if (!sel.size) return; poner(doc.objetos.filter(o => !sel.has(o.id) && !sel.has(o.en) && !(o.t === 'flecha' && [o.a.id, o.b.id].some(i => sel.has(i))))); sel.clear(); cerrarFicha(); menuSel(); }
 function pegarObjetos(os, en) {
-  const ids = new Map(os.map(o => [o.id, nid()])), gs = new Map(), c = unirCajas(os.map(caja)), dx = en ? en[0] - (c[0] + c[2]) / 2 : 24, dy = en ? en[1] - (c[1] + c[3]) / 2 : 24;
+  const ids = new Map(os.map(o => [o.id, nid()])), gs = new Map(), c = unirCajas(os.map(caja)), d = en ? [en[0] - (c[0] + c[2]) / 2, en[1] - (c[1] + c[3]) / 2] : [24, 24],
+    [dx, dy] = !quimica() || !os.some(o => o.enl) ? d : en ? centroHex(...d) : [ANCHO, 0];
   const punta = e => ({ x: e.x, y: e.y, ...(ids.has(e.id) ? { id: ids.get(e.id) } : {}) });
   const n = os.map(o => { const q = transformar(o.t === 'flecha' ? { ...o, a: punta(o.a), b: punta(o.b) } : o, { cx: 0, cy: 0, dx, dy }); q.id = ids.get(o.id); q.en = ids.get(o.en); if (o.g) { if (!gs.has(o.g)) gs.set(o.g, nid()); q.g = gs.get(o.g); } if (o.padre) q.padre = ids.get(o.padre) || o.padre; if (o.t === 'grafica') q.ecs = o.ecs.map((e, i) => e.manual ? { ...e, ids: [`ec:${q.id}:${i}`] } : { ...e, ids: e.ids.map(k => ids.get(k) || k) }); return q; });
   anadir(...n); elegir('sel'); sel = new Set(n.filter(o => !o.en).map(o => o.id)); menuSel(); pintar();
@@ -1523,6 +1572,9 @@ function hacerPdf(ps) {
 const aUrl = b => new Promise((s, n) => { const f = new FileReader(); f.onload = () => s(f.result); f.onerror = () => n(f.error); f.readAsDataURL(b); });
 /** Un punto que dejó el lápiz al apoyarse no es un dibujo. */
 const roce = o => { const c = caja(o); return Math.max(c[2] - c[0], c[3] - c[1]) < 12; };
+/** «(e-1)/2» y «√(3)/2» como «((a)/(b))», que en LaTeX es una fracción. */
+const TROZO = '(?:[\\d\\p{L}^_·]|√?\\((?:[^()]|\\([^()]*\\))*\\))+', QUEBRADO = new RegExp(`(${TROZO})/(${TROZO})`, 'gu'), sinPar = t => /^\((?:[^()]|\([^()]*\))*\)$/.test(t) ? t.slice(1, -1) : t;
+const enQuebrados = t => t.replace(QUEBRADO, (q, a, b) => `((${sinPar(a)})/(${sinPar(b)}))`);
 /** Lo que hay en la pizarra abierta, en orden de lectura, para pasarlo a LaTeX. */
 function paraLatex(n) {
   const foto = (os, max, m) => claro(() => imagenDe(os, max, m)).toDataURL('image/png'), enPlano = o => !!(o.en && obj(o.en)), v = [], usados = new Set(), graficas = []; let dibujo = false;
@@ -1531,7 +1583,7 @@ function paraLatex(n) {
     // Lo dibujado en un plano ya sale en la imagen del plano.
     if (os.length && os.every(enPlano)) continue;
     // Lo que no se entiende o se leyó con dudas va como se escribió.
-    v.push([l.caja[1], (l.tipo === 'error' || l.tipo === 'duda' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.exacta || l.algebra ? l.resultado.replace(/([\d\p{L}^_]+)\/(?:\(([\d\p{L}^_]+)\)|([\d\p{L}^_]+))/gu, (q, a, b, c) => `((${a})/(${b || c}))`) : l.resultado : null }, l.ids]);
+    v.push([l.caja[1], (l.tipo === 'error' || l.tipo === 'duda' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.exacta || l.algebra ? enQuebrados(l.resultado) : l.resultado : null }, l.ids]);
   }
   const mete = (y, x) => { const i = v.findIndex(q => q[0] > y); v.splice(i < 0 ? v.length : i, 0, [y, x]); };
   for (const o of doc.objetos) {
@@ -1715,24 +1767,124 @@ function tira() {
   boton(p, tr`Añadir página`, () => nuevaPagina()).className = 'sec'; p.scrollTop = y; p.querySelector('[aria-current]').scrollIntoView({ block: 'nearest' });
 }
 
+// ---------------------------------------------------------------- Modo química
+// Sobre el papel hexagonal, los trazos se acomodan a los lados de los hexágonos. Cada lado es un enlace, un trazo recto marcado con `enl`.
+// shortcut: solo hay enlaces a 120°, los del papel; el ciclopentano o el ciclobutano se quedan como se dibujan. Harían falta otras plantillas.
+/** El lado del hexágono con el modo puesto: el doble que el del papel, para que el dibujo sea mayor que la letra y siga cayendo sobre él sin el modo. */
+const LADO = 56, ANCHO = LADO * Math.sqrt(3);
+const quimica = () => !!conf.quimica && conf.fondo === 'hexagonos';
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/** El centro del hexágono en el que cae (x, y). */
+function centroHex(x, y) {
+  const j = Math.round(y / LADO / 1.5);
+  return [j - 1, j, j + 1].map(j => [(Math.round(x / ANCHO - (j & 1) / 2) + (j & 1) / 2) * ANCHO, j * 1.5 * LADO]).reduce((a, b) => dist(b, [x, y]) < dist(a, [x, y]) ? b : a);
+}
+const verticesHex = c => [0, 1, 2, 3, 4, 5].map(k => [c[0] + LADO * Math.sin(k * Math.PI / 3), c[1] - LADO * Math.cos(k * Math.PI / 3)]);
+/** Los tres vértices unidos a `v` por un lado. */
+function vecinosHex(v) { const s = dist(centroHex(v[0], v[1] + LADO), [v[0], v[1] + LADO]) < 1 ? 1 : -1; return [[0, -LADO], [ANCHO / 2, LADO / 2], [-ANCHO / 2, LADO / 2]].map(d => [v[0] + s * d[0], v[1] + s * d[1]]); }
+/** Si ya hay un enlace de `a` a `b`, apartado `d` hacia su derecha. */
+function hayEnlace(a, b, d = 0) {
+  const l = dist(a, b), nx = -(b[1] - a[1]) / l * d, ny = (b[0] - a[0]) / l * d;
+  return [.4, .5, .6].every(k => doc.objetos.some(o => o.enl && toca(o, a[0] + (b[0] - a[0]) * k + nx, a[1] + (b[1] - a[1]) * k + ny, 1)));
+}
+const anilloHex = c => verticesHex(c).map((v, i, t) => [v, t[(i + 1) % 6]]);
+const conEnlace = v => vecinosHex(v).some(w => hayEnlace(v, w));
+/** Las esquinas del trazo: sus extremos y donde dobla de verdad, sin los ganchos de las puntas. */
+function esquinasDe(q) {
+  const parte = (i, j) => { let m = 0, z = LADO * .18; for (let k = i + 1; k < j; k++) { const d = distSeg(...q[k], q[i], q[j]); if (d > z) { z = d; m = k; } } return m ? [...parte(i, m), ...parte(m, j)] : [q[i]]; };
+  const v = [...parte(0, q.length - 1), q[q.length - 1]];
+  for (let i = 0; i < v.length - 1 && v.length > 2;) if (dist(v[i], v[i + 1]) >= LADO * .3) i++; else if (!i) v.shift(); else if (i === v.length - 2) { v.pop(); break; } else v.splice(i, 2, [(v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2]);
+  return v;
+}
+/** Los vértices del papel por los que pasa mejor la línea de esquinas `v`, un lado por tramo, o null. */
+function caminoHex(v) {
+  const n = v.length - 1, media = t => [0, 1].map(i => t.reduce((s, a) => s + a[i], 0) / t.length), m = media(v), c = centroHex(...v[0]); let mejor = null, z = 1 / 0;
+  const salidas = [c, ...[0, 1, 2, 3, 4, 5].map(k => [c[0] + ANCHO * Math.cos(k * Math.PI / 3), c[1] + ANCHO * Math.sin(k * Math.PI / 3)])].flatMap(verticesHex);
+  for (const s of salidas) {
+    const r = [s];
+    for (let i = 0; i < n; i++) {
+      const an = Math.atan2(v[i + 1][1] - v[i][1], v[i + 1][0] - v[i][0]), gira = w => Math.abs(Math.atan2(Math.sin(an - Math.atan2(w[1] - r[i][1], w[0] - r[i][0])), Math.cos(an - Math.atan2(w[1] - r[i][1], w[0] - r[i][0]))));
+      const w = vecinosHex(r[i]).reduce((a, b) => gira(b) < gira(a) ? b : a); if (gira(w) > (n > 1 ? .52 : .42) || i && dist(w, r[i - 1]) < 1) break; r.push(w);
+    }
+    if (r.length <= n) continue;
+    // Seguir desde lo ya dibujado pesa más que caer en el sitio exacto.
+    const unidos = [0, n].filter(i => dist(v[i], r[i]) < LADO * .5 && conEnlace(r[i])).length, e = dist(media(r), m) ** 2 - unidos * LADO ** 2;
+    if (e < z - 1e-6) { z = e; mejor = { r, unidos }; }
+  }
+  return mejor;
+}
+/** Un trazo como enlaces: lista de [desde, hasta], el círculo del benceno como { c }, o null si no es parte de una molécula y se queda como está. */
+function enlacesDe(o) {
+  const q = []; for (let i = 0; i < o.p.length; i += 3) q.push([o.p[i], o.p[i + 1]]); if (q.length < 2) return null;
+  const f = figuraDe(o.p);
+  if (f && (f.curva || f.v.length === 6)) {
+    const m = [0, 1].map(i => f.v.reduce((s, a) => s + a[i], 0) / f.v.length), r = f.v.reduce((s, a) => s + dist(a, m), 0) / f.v.length / LADO, c = centroHex(...m), lleno = c => anilloHex(c).every(l => hayEnlace(...l));
+    if (f.curva && r > .3 && r < .95 && dist(c, m) < LADO * .45 && lleno(c)) return { c };
+    if (!f.curva && r > .55 && r < 1.9) {
+      const libre = [c, ...[0, 1, 2, 3, 4, 5].map(k => [c[0] + ANCHO * Math.cos(k * Math.PI / 3), c[1] + ANCHO * Math.sin(k * Math.PI / 3)])].filter(k => !lleno(k)).sort((a, b) => dist(a, m) - dist(b, m))[0];
+      return libre && dist(libre, m) < LADO * 1.2 ? anilloHex(libre) : null;
+    }
+  }
+  const v = esquinasDe(q), n = v.length - 1, largos = v.slice(1).map((a, i) => dist(a, v[i]) / LADO);
+  if (n > 1) { const r = largos.every(l => l > .55 && l < 1.9) && caminoHex(v)?.r; return r ? r.slice(1).map((b, i) => [r[i], b]) : null; }
+  const [a, b] = v, l = largos[0]; if (l < .45 || l > 1.6 || q.some(p => distSeg(...p, a, b) > l * LADO * .12)) return null;
+  // Un palo corto pegado a otros trazos sueltos es de una letra: la H de CH₃.
+  const k = caja(o); if (l < .75 && doc.objetos.some(p => { const c = p.t === 'trazo' && !p.fig && p.id !== o.id && caja(p); return c && c[0] - 8 < k[2] && c[2] + 8 > k[0] && c[1] - 8 < k[3] && c[3] + 8 > k[1]; })) return null;
+  // Junto a un enlace y a lo largo de él: enlace doble o triple.
+  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c = centroHex(...m);
+  for (const [s, t] of anilloHex(c)) {
+    const x = (t[0] - s[0]) / LADO, y = (t[1] - s[1]) / LADO, dx = m[0] - (s[0] + t[0]) / 2, dy = m[1] - (s[1] + t[1]) / 2, fuera = dy * x - dx * y;
+    if (Math.abs(giro(Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(y, x))) > .42 || Math.abs(dx * x + dy * y) > LADO * .3 || Math.abs(fuera) > LADO * .35 || !hayEnlace(s, t)) continue;
+    const d = [1, -1].map(u => u * (Math.sign(fuera) || 1) * LADO * .17).find(d => !hayEnlace(s, t, d)); if (!d) return null;
+    return [[.16, .84].map(k => [s[0] + (t[0] - s[0]) * k - y * d, s[1] + (t[1] - s[1]) * k + x * d])];
+  }
+  const w = l > .6 && caminoHex(v); if (!w) return null; const lejos = Math.max(...[0, 1].map(i => dist(v[i], w.r[i]))) / LADO;
+  if (w.unidos) return lejos < .75 ? [w.r] : null;
+  // El primero de una molécula: inclinado como el papel, vale en cualquier sitio; de pie puede ser un 1 o una barra, y tiene que caer sobre un lado.
+  const tuerce = Math.abs(giro(Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(w.r[1][1] - w.r[0][1], w.r[1][0] - w.r[0][0])));
+  if (l < .75 || tuerce > .24 || lejos > (Math.abs(w.r[0][0] - w.r[1][0]) > 1 ? 1.2 : .45)) return null;
+  return [w.r];
+}
+/** Sustituye el trazo recién hecho por sus enlaces, unidos en un grupo con la molécula que tocan. Deshacer devuelve antes el trazo tal como se dibujó. */
+function acomodar(id) {
+  const o = obj(id); if (!o || o.m || o.en) return; let ls = enlacesDe(o); if (!ls) return;
+  const { p, fig, g: _, ...estilo } = o, m = tramo(p, p[0], p[1])[2], sueltos = doc.objetos.filter(q => q.t === 'trazo' && !q.fig && !q.m && q.id !== id).map(caja), red = v => Math.round(v * 100) / 100;
+  // El enlace se para antes de la letra que ya ocupe su extremo.
+  const hasta = (a, b) => { let k = 0; const en = () => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; while (k < .4 && sueltos.some(c => { const [x, y] = en(); return x > c[0] - 6 && x < c[2] + 6 && y > c[1] - 6 && y < c[3] + 6; })) k += .05; return en(); };
+  const puntos = ls.c ? [Array.from({ length: 49 }, (_, i) => [red(ls.c[0] + LADO * .58 * Math.cos(i * Math.PI / 24)), red(ls.c[1] + LADO * .58 * Math.sin(i * Math.PI / 24)), m]).flat()]
+    : ls.filter(([a, b]) => ls.length < 2 || !hayEnlace(a, b)).map(([a, b]) => tramo([...hasta(a, b).map(red), m], ...hasta(b, a)));
+  const toques = ls.c ? verticesHex(ls.c) : ls.flat(), suyos = doc.objetos.filter(q => q.enl && toques.some(v => toca(q, ...v, LADO * .25))), g = suyos.find(q => q.g)?.g || nid(), gs = new Set(suyos.map(q => q.g).filter(Boolean)), s = new Set(suyos);
+  poner(doc.objetos.flatMap(q => q.id === id ? puntos.map(p => ({ ...estilo, id: nid(), p, fig: 1, enl: 1, g })) : s.has(q) || gs.has(q.g) ? [{ ...q, g }] : [q]));
+}
+/** Los trazos escritos junto a los enlaces `ms`, como CH₃ u OH: son del dibujo, no una cuenta. */
+function rotulos(ms = doc.objetos.filter(o => o.enl)) {
+  const r = new Set(), frente = ms.map(o => [caja(o), LADO * .5]);
+  let quedan = frente.length ? doc.objetos.filter(o => { const c = o.t === 'trazo' && !o.fig && !o.m && caja(o); return c && Math.max(c[2] - c[0], c[3] - c[1]) < LADO * 1.5; }) : [];
+  while (frente.length && quedan.length) { const [c, d] = frente.pop(); quedan = quedan.filter(o => { const k = caja(o); if (k[0] - d > c[2] || k[2] + d < c[0] || k[1] - d > c[3] || k[3] + d < c[1]) return true; r.add(o.id); frente.push([k, LADO * .25]); return false; }); }
+  return r;
+}
+
 // ---------------------------------------------------------------- Ajustes
 function tema() { document.documentElement.classList.toggle('oscuro', conf.oscuro); pintar(); }
 function panelAjustes() {
   const p = $('#ajustes'); p.hidden = false; p.innerHTML = `<div class="fila"><h2>${tr`Ajustes`}</h2><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div>
   <label>${tr`Idioma`}<select class="idioma">${Object.entries(IDIOMAS).map(([k, t]) => `<option value="${k}" lang="${k}">${t}</option>`).join('')}</select></label>
   <label>${tr`Resultados`}<select data-k="resultados"><option value="insertar">${tr`Escribirlos solos`}</option><option value="sugerir">${tr`Sugerirlos con un botón`}</option></select></label>
-  <label>${tr`Forma de los resultados`}<select data-k="forma"><option value="auto">${tr`Automática`}</option><option value="exacta">${tr`Fracción y π`}</option><option value="decimal">${tr`Decimal`}</option></select></label>
+  <label>${tr`Forma de los resultados`}<select data-k="forma"><option value="auto">${tr`Automática`}</option><option value="exacta">${tr`Exacta`}</option><option value="decimal">${tr`Decimal`}</option></select></label>
   <label>${tr`Ángulos`}<select data-k="grados"><option value="false">${tr`Radianes`}</option><option value="true">${tr`Grados`}</option></select></label>
   <label>${tr`Letra de los resultados`}<select data-k="miLetra"><option value="true">${tr`La mía`}</option><option value="false">${tr`Letra manuscrita`}</option></select></label>
   <label>${tr`Tema`}<select data-k="oscuro"><option value="true">${tr`Oscuro`}</option><option value="false">${tr`Claro`}</option></select></label>
   <label>${tr`Barra de herramientas`}<select data-k="arriba"><option value="false">${tr`Flotante`}</option><option value="true">${tr`Arriba, junto al nombre`}</option></select></label>
   <label>${tr`Papel`}<select data-k="fondo"><option value="puntos">${tr`Puntos`}</option><option value="cuadros">${tr`Cuadrícula`}</option><option value="renglones">${tr`Renglones`}</option><option value="hexagonos">${tr`Hexágonos (química)`}</option><option value="liso">${tr`Liso`}</option></select></label>
+  <button class="sec quim">${ico('hexa')}<span><b></b><small>${tr`Lo que dibujes se acomoda a los hexágonos: benceno, ciclohexano, hexano…`}</small></span></button>
   <h3>${tr`Trazos`}</h3><label>${tr`Tipo de trazo`}<select data-k="tipo">${Object.entries(TIPOS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
   ${[['lapiz', tr`Tres grosores para escribir`], ['marca', tr`Tres grosores del resaltador`]].map(([k, t]) => `<label>${t}<span class="tres" data-g="${k}">${[tr`Pequeño`, tr`Mediano`, tr`Grande`].map(n => `<input type="number" min="0.5" max="120" step="0.5" aria-label="${n}" title="${n}">`).join('')}</span></label>`).join('')}
   <h3>${tr`Atajos`}</h3><details class="atajos"><summary>${tr`Combinaciones de teclas`}</summary><div></div></details>
   <button class="sec olvidar">${tr`Olvidar mi letra`}</button><h3>${tr`Monedas`}</h3><div class="mon"></div><button class="sec tasas">${tr`Actualizar tipos de cambio`}</button><h3>${tr`Exportar`}</h3><div class="fila"><button class="sec docu">${tr`PDF o LaTeX`}</button><button class="sec png" title="${tr`Solo la página abierta`}">${tr`Imagen PNG`}</button><button class="sec pdf" title="${tr`Solo la página abierta`}">${tr`Imprimir`}</button></div>`;
   p.querySelector('.cerrar').onclick = () => p.hidden = true; listaAtajos(p.querySelector('.atajos div'));
-  for (const s of p.querySelectorAll('select[data-k]')) { s.value = String(conf[s.dataset.k]); s.onchange = () => { conf[s.dataset.k] = s.value === 'true' ? true : s.value === 'false' ? false : s.value; guardaConf(); tema(); paleta(); if (!$('#opciones').hidden) opciones(); calcularLuego(0); }; }
+  const h = p.querySelector('.quim'), quim = () => { h.hidden = conf.fondo !== 'hexagonos'; h.setAttribute('aria-pressed', !!conf.quimica); h.querySelector('b').textContent = conf.quimica ? tr`Modo química activado` : tr`Prueba el modo química`; }; quim();
+  h.onclick = () => { conf.quimica = !conf.quimica; guardaConf(); quim(); pintar(); calcularLuego(0); };
+  for (const s of p.querySelectorAll('select[data-k]')) { s.value = String(conf[s.dataset.k]); s.onchange = () => { conf[s.dataset.k] = s.value === 'true' ? true : s.value === 'false' ? false : s.value; guardaConf(); tema(); paleta(); quim(); if (!$('#opciones').hidden) opciones(); calcularLuego(0); }; }
   // Los textos se ponen al cargar la página: cambiar de idioma la abre otra vez, sin el idioma que trajera el enlace.
   const i = p.querySelector('.idioma'); i.value = IDIOMA; i.onchange = async () => { if (!await guardar()) return i.value = IDIOMA; conf.idioma = i.value; guardaConf(); location.href = location.pathname; };
   for (const d of p.querySelectorAll('.tres')) {
@@ -1792,7 +1944,7 @@ function panelResolver() {
   o.append(document.createElement('hr')); boton(o, conAtajo(tr`Modo corrección`, 'corregir'), () => { corregir(); panelResolver(); }, { ico: 'corrige', pulsado: conf.corregir });
 }
 /** Avisa junto a lo que esté mal en vez de dar las respuestas. */
-function corregir() { conf.corregir = !conf.corregir; guardaConf(); cerrarFicha(); paleta(); pintar(); calcularLuego(0); aviso(conf.corregir ? tr`Modo corrección activado` : tr`Modo corrección apagado`); }
+function corregir() { conf.corregir = !conf.corregir; revisados.clear(); revisando = []; guardaConf(); cerrarFicha(); paleta(); pintar(); calcularLuego(0); aviso(conf.corregir ? tr`Modo corrección activado` : tr`Modo corrección apagado`); }
 function elegir(u) { util = u; if (u !== 'sel') { sel.clear(); } menuSel(); paleta(); pintar(); }
 /** Una onda pintada con ese tipo de trazo, como icono. */
 function muestraTrazo(k) {

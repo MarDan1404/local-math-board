@@ -1,5 +1,5 @@
 // Guarda la página para abrirla sin internet, sirve las imágenes de las pizarras y da permiso para usar varios núcleos.
-const VERSION = '4784604f7aaf', PAGINA = ["idioma.js","app.js","cuenta.js","estilo.css","icono.svg","puente.js","obrero.js","nube.js","navegador.wasm","index.html","modelo/tokenizer.json","ort/ort.webgpu.min.js"], BASE = new URL('./', location.href).href, CASA = 'pagina-' + VERSION, MODELO = 'modelo-515adaced8b5';
+const VERSION = '05e744521108', PAGINA = ["idioma.js","app.js","cuenta.js","estilo.css","icono.svg","puente.js","obrero.js","nube.js","navegador.wasm","index.html","modelo/tokenizer.json","ort/ort.webgpu.min.js"], BASE = new URL('./', location.href).href, CASA = 'pagina-' + VERSION, MODELO = 'modelo-515adaced8b5';
 const pesado = u => /\/(modelo|ort)\//.test(u);
 addEventListener('install', e => e.waitUntil((async () => { const c = await caches.open(CASA); await c.addAll(PAGINA.map(f => new Request(BASE + f, { cache: 'reload' }))); await skipWaiting(); })()));
 addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k !== CASA && k !== MODELO) await caches.delete(k); await clients.claim(); })()));
