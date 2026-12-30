@@ -21,7 +21,7 @@ const T = {
   aju: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5', x: 'M6 6l12 12M18 6L6 18', bas: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   dup: 'M8 8h12v12H8zM4 16V4h12', libre: 'M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M8 15v4',
   g0: 'M5 12h14', g1: 'M5 12h14', g2: 'M6 12h12',
-  auto: 'M4 10h11M4 16h11M19 3v6M16 6h6', autoNo: 'M5 9h14M5 15h14M5 20L19 4',
+  corrige: 'M4 9l5 5L20 3M3 20c1.500-2.500 3-2.500 4.500 0s3 2.500 4.500 0 3-2.500 4.500 0 3 2.500 4.500 0', auto: 'M4 10h11M4 16h11M19 3v6M16 6h6', autoNo: 'M5 9h14M5 15h14M5 20L19 4',
   estad: 'M3 20h18M3 17c5 0 5-12 9-12s4 12 9 12M12 5v15',
   // Más operaciones, «···», «Resolver» y el menú de lo elegido.
   plano: 'M3 12h18M12 3v18M5 19C7 8 10 8 12 12s5 4 7-7', mapa: 'M9 9.500h6v5H9zM3 3h5v4H3zM16 3h5v4h-5zM16 17h5v4h-5zM8 7l1.500 2.500M16 7l-1.500 2.500M14.500 14.500L16 17', dos: 'M3 8h13v11H3zM8 8V5h13v11h-5M6 12h7M6 15h4',
@@ -40,7 +40,7 @@ const T = {
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${T[n]}"/></svg>`;
 
 // ---------------------------------------------------------------- Estado
-const conf = Object.assign({ forma: 'auto', oscuro: true, arriba: false, fondo: 'puntos', resultados: 'insertar', resolver: { todo: true, operaciones: true, ecuaciones: true, calculo: true, graficas: true }, grados: false, miLetra: true, tipo: 'pluma', grosores: { lapiz: [2, 3, 5], marca: [12, 18, 30] }, libre: { lapiz: 8, marca: 45 }, cual: { lapiz: 1, marca: 1 }, colorMarca: MARCAS[0], monedas: {}, fechaMonedas: '' },
+const conf = Object.assign({ forma: 'auto', oscuro: true, arriba: false, fondo: 'puntos', resultados: 'insertar', resolver: { todo: true, operaciones: true, ecuaciones: true, calculo: true, graficas: true }, corregir: false, grados: false, miLetra: true, tipo: 'pluma', grosores: { lapiz: [2, 3, 5], marca: [12, 18, 30] }, libre: { lapiz: 8, marca: 45 }, cual: { lapiz: 1, marca: 1 }, colorMarca: MARCAS[0], monedas: {}, fechaMonedas: '' },
   JSON.parse(localStorage.conf || '{}'));
 let glifos = JSON.parse(localStorage.glifos || '{}');
 let doc = { id: '', nombre: '', carpeta: '', objetos: [], correcciones: {} };
@@ -391,7 +391,7 @@ async function calcular() {
       if (o.t === 'texto' && aLaVista([o]).length) { cx.font = `${o.tam}px ${LETRA}`; o.texto.split('\n').forEach((l, i) => { if (/[=<>≤≥∫]/.test(l)) textos.push({ id: o.id + ':' + i, x: o.x, y: o.y + i * linTexto(o.tam), w: cx.measureText(l).width, h: linTexto(o.tam), texto: l }); }); }
       if (o.t === 'grafica') o.ecs.forEach((e, i) => { if (e.manual) textos.push({ id: `ec:${o.id}:${i}`, x: 0, y: 1e8 + i * 100, w: 10, h: 50, texto: e.texto }); });
     }
-    const r = await pedir('/api/hoja', { trazos, textos, correcciones: doc.correcciones, apilado: doc.apilado, grados: conf.grados, monedas: conf.monedas });
+    const r = await pedir('/api/hoja', { trazos, textos, correcciones: doc.correcciones, apilado: doc.apilado, corregir: conf.corregir, grados: conf.grados, monedas: conf.monedas });
     if (v !== vez) return;
     hoja = r; enlazar(); aprender();
     if (!$('#ficha').hidden && ficha.clave) { const l = r.lineas.find(q => clave(q) === ficha.clave); l ? refrescaFicha(l) : cerrarFicha(); }
@@ -402,6 +402,8 @@ const clave = l => l.ids.join(',');
 /** Lo que se omite: unos trazos, o un texto tal como está. Si cambian, se vuelven a leer y a marcar. */
 const omision = l => l.letra ? clave(l) : clave(l) + ' ' + l.texto;
 const marcada = l => (l.tipo === 'error' || l.dudoso) && !doc.omitidas?.includes(omision(l));
+const corregida = l => conf.corregir && l.correccion && !doc.omitidas?.includes(omision(l));
+function omitir(l) { doc.omitidas = [...(doc.omitidas || []), omision(l)]; guardarLuego(); cerrarFicha(); pintar(); }
 /** Una línea se puede dibujar si trae una expresión; una integral con «=» trae además su resultado. */
 const dibujable = l => l.expr !== undefined;
 const DATOS = ['clase', 'expr', 'ejes', 'par', 'vars', 'funs', 'nombre'];
@@ -517,8 +519,8 @@ function lugar(l) {
 }
 /** Lo que se escribe junto a la línea; la solución de una ecuación va tras una flecha para no pegarse a ella. */
 const rotulo = l => (l.clase === 'ec' ? '→ ' : '') + lindo(deMotor(l.resultado));
-/** Si el panel «Resolver» deja ver el resultado de esa línea. */
-const seResuelve = l => conf.resolver.todo && (l.tipo !== 'resultado' || conf.resolver[l.clase === 'ec' ? 'ecuaciones' : l.calculo ? 'calculo' : 'operaciones']);
+/** Si el panel «Resolver» deja ver el resultado de esa línea. Corrigiendo, el resultado lo escribe quien practica. */
+const seResuelve = l => conf.resolver.todo && (l.tipo !== 'resultado' || !conf.corregir && conf.resolver[l.clase === 'ec' ? 'ecuaciones' : l.calculo ? 'calculo' : 'operaciones']);
 /** Decimal, o fracción y π. Sola, elige la exacta si hay π o el decimal es largo, salvo que la cuenta ya lleve decimales. */
 function enForma(l) {
   if (!l.exacto) return l;
@@ -535,7 +537,7 @@ function conValor(l) {
 /** Si el resultado de la línea se ve escrito en la pizarra. */
 const sale = l => l.tipo === 'resultado' && seResuelve(l) && (conf.resultados !== 'sugerir' || (doc.aceptadas || []).includes(clave(l)));
 function pintaMate(c) {
-  zonas = []; if (!conf.resolver.todo) return;
+  zonas = []; const ve = conf.resolver.todo; if (!ve && !conf.corregir) return; const malas = [];
   const acento = conf.oscuro ? '#ffb340' : '#c96a00', ahora = performance.now(); let animando = false; const vivas = new Set();
   for (let l of hoja.lineas) {
     if (l.ids[0].startsWith('ec:') || l.ids.some(i => sel.has(i.split(':')[0]) && mat) || l.ids.some(i => !obj(i.split(':')[0]))) continue;
@@ -543,11 +545,12 @@ function pintaMate(c) {
     if (editando && l.ids[0].startsWith(editando.id + ':')) continue;
     const p = lugar(l); if (!p) continue;
     const [x0, , x1, y1] = l.caja;
-    if (marcada(l)) {
+    if (corregida(l)) malas.push(l);
+    if (ve && marcada(l)) {
       c.strokeStyle = l.tipo === 'error' ? '#ff453a' : '#3b9dff'; c.lineWidth = 3; c.lineCap = 'round'; c.setLineDash([.1, 8]); c.beginPath(); c.moveTo(x0, y1 + 9); c.lineTo(x1, y1 + 9); c.stroke(); c.setLineDash([]);
       zonas.push({ l, c: [x0, y1, x1, y1 + 20], ver: 1 });
     }
-    if (l.tipo === 'duda' && conf.resolver.operaciones) { chip(c, l, tr`Vector`, p, 'vector'); const x = zonas.at(-1).c[2]; chip(c, l, tr`Combinatoria`, { ...p, x: x + 8 / cam.z }, 'combinatoria'); }
+    if (ve && l.tipo === 'duda' && conf.resolver.operaciones) { chip(c, l, tr`Vector`, p, 'vector'); const x = zonas.at(-1).c[2]; chip(c, l, tr`Combinatoria`, { ...p, x: x + 8 / cam.z }, 'combinatoria'); }
     if (l.tipo === 'resultado' && seResuelve(l)) {
       const k = clave(l) + (l.vivo ? 'vivo' : l.resultado); vivas.add(k); if (!visto.has(k)) visto.set(k, ahora);
       if (conf.resultados === 'sugerir' && !(doc.aceptadas || []).includes(clave(l))) { chip(c, l, tr`Resolver`, p, 'resolver'); continue; }
@@ -558,10 +561,40 @@ function pintaMate(c) {
       zonas.push({ l, c: [p.x - 4, p.y - p.h * 1.3 - alta, p.x + w + 4, p.y + p.h * .5 + alta], ver: 1 });
       p.x += w + p.h * .5;
     }
-    if (conf.resolver.graficas && dibujable(l) && !doc.objetos.some(o => o.t === 'grafica' && o.ecs.some(e => e.ids.some(i => l.ids.includes(i))))) chip(c, l, rotuloGrafica(l), p, 'graficar');
+    if (ve && conf.resolver.graficas && dibujable(l) && !doc.objetos.some(o => o.t === 'grafica' && o.ecs.some(e => e.ids.some(i => l.ids.includes(i))))) chip(c, l, rotuloGrafica(l), p, 'graficar');
   }
+  // Al final, para que los mensajes no tapen los botones de las demás líneas.
+  for (const l of malas) corrige(c, l, vivas, ahora);
   for (const k of visto.keys()) if (!vivas.has(k)) visto.delete(k);
   if (animando) pintar();
+}
+/** La corrección: una onda violeta bajo la línea y, donde no tape nada, un mensaje con lo que debía salir. */
+function corrige(c, l, vivas, ahora) {
+  // Mientras se escribe, «= 1» puede ser el principio de «= 15».
+  const k = 'corrige' + clave(l), espera = 900; vivas.add(k); if (!visto.has(k)) { visto.set(k, ahora); setTimeout(pintar, espera + 20); } if (ahora - visto.get(k) < espera) return;
+  const { mensaje, sale, nota } = l.correccion, u = 1 / cam.z, [x0, y0, x1, y1] = l.caja, viola = conf.oscuro ? '#c98bff' : '#8a3fd1', gris = conf.oscuro ? '#a1a1a8' : '#6b6b73', m = 12 * u, equis = 28 * u;
+  if (!nota) {
+    c.strokeStyle = viola; c.lineWidth = 2.5; c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (let x = x0; x <= x1; x += 2) c.lineTo(x, y1 + 10 + Math.sin((x - x0) * .45) * 3); c.stroke();
+    zonas.push({ l, c: [x0, y1, x1, y1 + 20], ver: 1 });
+  }
+  const grande = `600 ${17 * u}px ${UI}`, normal = `${13 * u}px ${UI}`, filas = [], cabe = 240 * u, mide = t => c.measureText(t).width;
+  const partir = (t, f, alto, col) => { c.font = f; let r = ''; for (const p of t.split(' ')) { if (r && mide(r + ' ' + p) > cabe) { filas.push([r, f, alto, col]); r = p; } else r = r ? r + ' ' + p : p; } filas.push([r, f, alto, col]); };
+  if (sale) partir((/ = /.test(sale) ? '' : '= ') + lindo(deMotor(sale)), grande, 24 * u, viola);
+  partir(deMotor(mensaje), normal, 18 * u, nota ? gris : tinta('auto'));
+  const v = [...aMundo(0, 60), ...aMundo(innerWidth, innerHeight)]; if (x1 < v[0] || x0 > v[2] || y1 < v[1] || y0 > v[3]) return;
+  let w, h, b = coloca(); if (b[1] > y1 + 22 + 48 * u) { const t = lindo(l.texto); filas.unshift([t.length > 32 ? `${t.slice(0, 31)}…` : t, normal, 18 * u, gris]); b = coloca(); }
+  /** De los sitios de alrededor, el primero que menos tapa y se ve entero. Si queda lejos, el mensaje repite de qué línea habla. */
+  function coloca() {
+    w = Math.max(...filas.map(([t, f]) => (c.font = f, mide(t)))) + 2 * m + equis; h = filas.reduce((s, f) => s + f[2], 0) + 1.4 * m;
+    const cajas = [...aLaVista(doc.objetos), ...zonas.map(z => z.c)], paso = 24 * u, lado = x1 + 18 * u, medio = (y0 + y1 - h) / 2, abajo = y1 + 22, dentro = x => Math.max(v[0] + 8 * u, Math.min(x, v[2] - w - 8 * u));
+    const sitios = [[lado, medio], [dentro(x0), abajo], [dentro(x0), y0 - h - 10 * u], [x0 - w - 18 * u, medio]]; for (let i = 1; i < 21; i++) { if (i < 6) sitios.push([lado, medio + i * paso], [lado, medio - i * paso]); sitios.push([dentro(x0), abajo + i * paso], [dentro(x1 - w), abajo + i * paso]); }
+    let b, peor = 1 / 0; for (const [x, y] of sitios) { const q = [x, y, x + w, y + h], n = cajas.filter(k => k[0] < q[2] && k[2] > x && k[1] < q[3] && k[3] > y).length + (x >= v[0] && q[2] <= v[2] && y >= v[1] && q[3] <= v[3] ? 0 : 1.5); if (n < peor) { peor = n; b = q; } }
+    return b;
+  }
+  c.fillStyle = conf.oscuro ? '#2b2433' : '#f8f1ff'; c.strokeStyle = nota ? gris : viola; c.lineWidth = 1.2 * u; c.beginPath(); c.roundRect(b[0], b[1], w, h, 10 * u); c.fill(); c.stroke();
+  let y = b[1] + .7 * m; for (const [t, f, alto, col] of filas) { c.font = f; c.fillStyle = col; c.fillText(t, b[0] + m, y + alto * .74); y += alto; }
+  const ex = b[2] - 16 * u, ey = b[1] + 16 * u, r = 4 * u; c.strokeStyle = gris; c.lineWidth = 1.6 * u; c.lineCap = 'round'; c.beginPath(); c.moveTo(ex - r, ey - r); c.lineTo(ex + r, ey + r); c.moveTo(ex + r, ey - r); c.lineTo(ex - r, ey + r); c.stroke();
+  zonas.push({ l, c: b, ver: 1 }, { l, c: [b[2] - 32 * u, b[1], b[2], b[1] + 32 * u], hace: 'omitir' });
 }
 /** Un vector, en columna y entre paréntesis como se escribe a mano. Devuelve su ancho. */
 function columna(c, v, { x, y, h }, color) {
@@ -587,6 +620,7 @@ function apilar(que) { doc.apilado = que; cambio(); calcularLuego(0); }
 function usarZona(z, e) {
   if (z.hace === 'graficar') return doc.objetos.some(o => o.t === 'grafica' && o.ecs.some(q => q.ids.some(i => z.l.ids.includes(i)))) || graficar(z.l);
   if (z.hace === 'resolver') { doc.aceptadas = [...(doc.aceptadas || []), clave(z.l)]; guardarLuego(); return pintar(); }
+  if (z.hace === 'omitir') return omitir(z.l);
   if (z.hace) return apilar(z.hace);
   abrirFicha(z.l, e.clientX, e.clientY);
 }
@@ -612,16 +646,17 @@ function abrirFicha(l, px, py) {
   f.style.left = lim(px - 40, 12, innerWidth - 312) + 'px'; f.style.top = lim(py + 26, 60, Math.max(60, innerHeight - f.offsetHeight - 90)) + 'px';
 }
 function refrescaFicha(l) {
-  l = conValor(l);
+  l = conValor(l); const mal = corregida(l); if (mal) l = { ...l, resultado: l.correccion.sale, exacto: undefined, valor: undefined };
   const f = $('#ficha'); ficha.l = l;
   f.querySelector('.grande').textContent = l.resultado && lindo(deMotor(l.resultado)) || (l.tipo === 'variable' ? `${l.nombre} = ${deMotor(l.valor)}` : l.clase === 'reg' ? tr`Desigualdad o curva` : l.clase === 'int' ? tr`Integral` : l.tipo === 'grafica' ? tr`Función` : tr`Operación`);
-  f.querySelector('.error').textContent = deMotor(l.mensaje) || (l.dudoso ? tr`Había signos dudosos. Revisa cómo lo leí.` : '');
+  f.querySelector('.error').classList.toggle('corrige', !!mal);
+  f.querySelector('.error').textContent = mal ? deMotor(l.correccion.mensaje) : deMotor(l.mensaje) || (l.dudoso ? tr`Había signos dudosos. Revisa cómo lo leí.` : '');
   const i = f.querySelector('.leido'); if (document.activeElement !== i) i.value = l.texto;
   const a = f.querySelector('.acc'); a.innerHTML = '';
   const b = (t, h, k = 'sec') => { const q = document.createElement('button'); q.className = k; q.textContent = t; q.onclick = h; a.append(q); };
   if (l.resultado || l.valor) b(tr`Copiar`, () => navigator.clipboard.writeText(deMotor(l.resultado || l.valor)).then(() => aviso(tr`Copiado`), () => aviso(tr`No se pudo copiar`)));
   if (l.exacto) b(l.exacta ? tr`En decimal` : l.exacto.includes('π') ? tr`En términos de π` : tr`En fracción`, () => { doc.formas = { ...doc.formas, [clave(l)]: l.exacta ? 'decimal' : 'exacta' }; guardarLuego(); refrescaFicha(l); pintar(); });
-  if (marcada(l)) b(tr`Omitir`, () => { doc.omitidas = [...(doc.omitidas || []), omision(l)]; guardarLuego(); cerrarFicha(); pintar(); });
+  if (mal || marcada(l)) b(tr`Omitir`, () => omitir(l));
   if (l.apilada && doc.apilado) { const q = doc.apilado === 'vector'; b(q ? tr`Es una combinatoria` : tr`Es un vector`, () => { cerrarFicha(); apilar(q ? 'combinatoria' : 'vector'); }); a.lastChild.title = tr`Cambia toda la pizarra`; }
   if (dibujable(l)) {
     b(rotuloGrafica(l), () => graficar(l), 'pri');
@@ -1662,7 +1697,7 @@ function agarre() {
   };
   return b;
 }
-function paleta() { for (const [b, id, t] of [['#b-deshacer', 'deshacer', tr`Deshacer`], ['#b-rehacer', 'rehacer', tr`Rehacer`], ['#b-menos', 'alejar', tr`Alejar`], ['#b-mas', 'acercar', tr`Acercar`], ['#b-zoom', 'todo', tr`Ver todo`]]) $(b).title = conAtajo(t, id); const p = $('#paleta'); p.innerHTML = ''; if (!conf.arriba) p.append(agarre()); for (const u of UTILES) { if (!u) { p.append(document.createElement('hr')); continue; } const b = document.createElement('button'); const no = u[0] === 'resolver' && !conf.resolver.todo, t = (n => ACCIONES[u[0]] ? conAtajo(n, u[0]) : n)(no ? tr`Resolver, desactivado` : u[2]); b.innerHTML = ico(no ? 'autoNo' : u[1]); b.title = t; b.dataset.u = u[0]; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', util === u[0]); b.onclick = () => u[0] === 'foto' ? $('#archivo').click() : u[0] === 'mas' ? mas() : u[0] === 'masop' ? masOperaciones() : u[0] === 'resolver' ? ($('#opciones').hidden || $('#opciones').dataset.mas !== 'resolver' ? panelResolver() : $('#opciones').hidden = true) : util === u[0] && !$('#opciones').hidden ? $('#opciones').hidden = true : (elegir(u[0]), opciones()); p.append(b); } colocarBarra(); }
+function paleta() { for (const [b, id, t] of [['#b-deshacer', 'deshacer', tr`Deshacer`], ['#b-rehacer', 'rehacer', tr`Rehacer`], ['#b-menos', 'alejar', tr`Alejar`], ['#b-mas', 'acercar', tr`Acercar`], ['#b-zoom', 'todo', tr`Ver todo`]]) $(b).title = conAtajo(t, id); const p = $('#paleta'); p.innerHTML = ''; if (!conf.arriba) p.append(agarre()); for (const u of UTILES) { if (!u) { p.append(document.createElement('hr')); continue; } const b = document.createElement('button'); const si = u[0] === 'resolver' && conf.corregir, no = !si && u[0] === 'resolver' && !conf.resolver.todo, t = (n => ACCIONES[u[0]] ? conAtajo(n, u[0]) : n)(si ? tr`Resolver, corrigiendo` : no ? tr`Resolver, desactivado` : u[2]); b.innerHTML = ico(si ? 'corrige' : no ? 'autoNo' : u[1]); b.title = t; b.dataset.u = u[0]; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', util === u[0]); b.onclick = () => u[0] === 'foto' ? $('#archivo').click() : u[0] === 'mas' ? mas() : u[0] === 'masop' ? masOperaciones() : u[0] === 'resolver' ? ($('#opciones').hidden || $('#opciones').dataset.mas !== 'resolver' ? panelResolver() : $('#opciones').hidden = true) : util === u[0] && !$('#opciones').hidden ? $('#opciones').hidden = true : (elegir(u[0]), opciones()); p.append(b); } colocarBarra(); }
 /** Qué se resuelve solo y qué no: para explicar un ejercicio sin que la respuesta estorbe. */
 function panelResolver() {
   const o = $('#opciones'), v = conf.resolver; o.innerHTML = ''; o.hidden = false; o.dataset.mas = 'resolver';
@@ -1670,7 +1705,10 @@ function panelResolver() {
     const b = boton(o, t, () => { conf.resolver = { ...v, [k]: !v[k] }; guardaConf(); cerrarFicha(); paleta(); panelResolver(); pintar(); }, { ico: i, pulsado: v[k] && v.todo });
     b.disabled = k !== 'todo' && !v.todo; if (k === 'todo') o.append(document.createElement('hr'));
   }
+  o.append(document.createElement('hr')); boton(o, conAtajo(tr`Modo corrección`, 'corregir'), () => { corregir(); panelResolver(); }, { ico: 'corrige', pulsado: conf.corregir });
 }
+/** Avisa junto a lo que esté mal en vez de dar las respuestas. */
+function corregir() { conf.corregir = !conf.corregir; guardaConf(); cerrarFicha(); paleta(); pintar(); calcularLuego(0); aviso(conf.corregir ? tr`Modo corrección activado` : tr`Modo corrección apagado`); }
 function elegir(u) { util = u; if (u !== 'sel') { sel.clear(); } menuSel(); paleta(); pintar(); }
 /** Una onda pintada con ese tipo de trazo, como icono. */
 function muestraTrazo(k) {
@@ -1718,6 +1756,7 @@ const ACCIONES = {
   fino: [tr`Trazo pequeño`, '1', () => grosorAtajo(0)], medio: [tr`Trazo mediano`, '2', () => grosorAtajo(1)], grueso: [tr`Trazo grande`, '3', () => grosorAtajo(2)],
   color: [tr`Color siguiente`, 'C', () => { const m = util === 'marca', l = m ? MARCAS : PLUMAS, s = l[(l.indexOf(m ? conf.colorMarca : color) + 1) % l.length]; ponColor(s); }],
   resolver: [tr`Activar o apagar Resolver`, 'R', () => { conf.resolver = { ...conf.resolver, todo: !conf.resolver.todo }; guardaConf(); cerrarFicha(); paleta(); pintar(); aviso(conf.resolver.todo ? tr`Resolver activado` : tr`Resolver apagado`); }],
+  corregir: [tr`Activar o apagar el modo corrección`, 'K', corregir],
   acercar: [tr`Acercar`, 'Ctrl++', () => zoom(1.25)], alejar: [tr`Alejar`, 'Ctrl+-', () => zoom(.8)], todo: [tr`Ver todo`, 'Ctrl+0', () => verTodo()],
   duplicar: [tr`Duplicar la selección`, 'Ctrl+D', () => sel.size && pegarObjetos(elegidos())], elegirTodo: [tr`Seleccionar todo`, 'Ctrl+A', () => { elegir('sel'); sel = new Set(doc.objetos.map(o => o.id)); menuSel(); pintar(); }],
   guardar: [tr`Guardar ahora`, 'Ctrl+S', () => guardar()], documento: [tr`Guardar en PDF, imagen o LaTeX`, 'Shift+D', () => panelDocumento()], nueva: [tr`Pizarra nueva`, 'Shift+N', () => nueva(doc.carpeta)],
