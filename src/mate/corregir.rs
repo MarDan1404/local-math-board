@@ -7,6 +7,8 @@ use super::*;
 pub enum Juicio {
     /// No se puede asegurar nada.
     NoSe,
+    /// Parece mal, pero a mano no se lee con seguridad.
+    Duda,
     /// Bien, o entendido y sin terminar.
     Bien,
     /// Una integral que se entiende, pero sin nada escrito que se pueda comprobar.

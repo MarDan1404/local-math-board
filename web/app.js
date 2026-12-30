@@ -380,25 +380,36 @@ function asas(c) { const m = 6 / cam.z, g = 30 / cam.z; return [[c[0] - m, c[1] 
 
 // ---------------------------------------------------------------- Matemáticas en la hoja
 let relojCalc, calculando = false, pendiente = false;
+/** Modo corrección: los trazos ya revisados y las cajas de lo que se está revisando ahora. */
+let revisados = new Set(), revisando = [];
+const tocan = (a, b, dx = 0, dy = 0) => a[0] - dx < b[2] && a[2] + dx > b[0] && a[1] - dy < b[3] && a[3] + dy > b[1];
+const unir = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+/** Los trazos sin revisar, juntos por renglones y con la línea a la que se añaden. */
+function porRevisar(ids) {
+  let gs = []; const h = hoja.altura;
+  for (const i of ids) if (!revisados.has(i)) { let g = { c: caja(obj(i)), n: 1 }; const lejos = []; for (const q of gs) if (tocan(g.c, q.c, 3 * h, h * .4)) g = { c: unir(g.c, q.c), n: g.n + q.n }; else lejos.push(q); gs = [...lejos, g]; }
+  return gs.map(g => { const ls = hoja.lineas.filter(l => l.letra && tocan(l.caja, g.c, h, 0)); return { c: ls.reduce((c, l) => unir(c, l.caja), g.c), n: g.n + ls.length }; }).filter(g => g.n > 1).map(g => g.c);
+}
 function calcularLuego(ms = 450) { clearTimeout(relojCalc); relojCalc = setTimeout(calcular, ms); }
 async function calcular() {
   if (accion?.tipo === 'tinta') return calcularLuego();
   if (calculando) { pendiente = true; return; }
   calculando = true; const lento = setTimeout(() => $('#estado').textContent = tr`Leyendo…`, 500);
-  const v = vez;
+  const v = vez, corrigiendo = conf.corregir;
   try {
     const escrito = rotulos(), trazos = doc.objetos.filter(o => o.t === 'trazo' && !o.m && !o.fig && !escrito.has(o.id) && aLaVista([o]).length).map(o => { const p = []; for (let i = 0; i < o.p.length; i += 3) p.push(o.p[i], o.p[i + 1]); return { id: o.id, p }; });
+    if (corrigiendo) { revisando = porRevisar(trazos.map(t => t.id)); pintar(); }
     const textos = [];
     for (const o of doc.objetos) {
       if (o.t === 'texto' && aLaVista([o]).length) { cx.font = `${o.tam}px ${LETRA}`; o.texto.split('\n').forEach((l, i) => { if (/[=<>≤≥∫]/.test(l)) textos.push({ id: o.id + ':' + i, x: o.x, y: o.y + i * linTexto(o.tam), w: cx.measureText(l).width, h: linTexto(o.tam), texto: l }); }); }
       if (o.t === 'grafica') o.ecs.forEach((e, i) => { if (e.manual) textos.push({ id: `ec:${o.id}:${i}`, x: 0, y: 1e8 + i * 100, w: 10, h: 50, texto: e.texto }); });
     }
-    const r = await pedir('/api/hoja', { trazos, textos, correcciones: doc.correcciones, apilado: doc.apilado, corregir: conf.corregir, grados: conf.grados, monedas: conf.monedas });
+    const r = await pedir('/api/hoja', { trazos, textos, correcciones: doc.correcciones, apilado: doc.apilado, corregir: corrigiendo, grados: conf.grados, monedas: conf.monedas });
     if (v !== vez) return;
-    hoja = r; enlazar(); aprender();
+    revisados = new Set(corrigiendo ? trazos.map(t => t.id) : []); hoja = r; enlazar(); aprender();
     if (!$('#ficha').hidden && ficha.clave) { const l = r.lineas.find(q => clave(q) === ficha.clave); l ? refrescaFicha(l) : cerrarFicha(); }
   } catch (e) { aviso(e.message); }
-  finally { clearTimeout(lento); calculando = false; if ($('#estado').textContent === tr`Leyendo…`) $('#estado').textContent = sucio ? tr`Guardando…` : tr`Guardado`; if (pendiente) { pendiente = false; calcular(); } pintar(); }
+  finally { clearTimeout(lento); calculando = false; if (!pendiente || v !== vez) revisando = []; if ($('#estado').textContent === tr`Leyendo…`) $('#estado').textContent = sucio ? tr`Guardando…` : tr`Guardado`; if (pendiente) { pendiente = false; calcular(); } pintar(); }
 }
 const clave = l => l.ids.join(',');
 /** Lo que se omite: unos trazos, o un texto tal como está. Si cambian, se vuelven a leer y a marcar. */
@@ -548,7 +559,8 @@ function pintaMate(c) {
     if (editando && l.ids[0].startsWith(editando.id + ':')) continue;
     const p = lugar(l); if (!p) continue;
     const [x0, , x1, y1] = l.caja;
-    if (corregida(l)) malas.push(l);
+    if (corregida(l) && !revisando.some(c => tocan(c, l.caja))) malas.push(l);
+    else if (conf.corregir && l.sin_revisar && !(quimica() && l.tipo === 'error') && !doc.omitidas?.includes(omision(l)) && !revisando.some(c => tocan(c, l.caja)) && !espera(l, vivas, ahora)) zonas.push({ l, c: pastilla(c, l.caja, tr`Sin revisar`), ver: 1 });
     if (ve && marcada(l)) {
       c.strokeStyle = l.tipo === 'error' ? '#ff453a' : '#3b9dff'; c.lineWidth = 3; c.lineCap = 'round'; c.setLineDash([.1, 8]); c.beginPath(); c.moveTo(x0, y1 + 9); c.lineTo(x1, y1 + 9); c.stroke(); c.setLineDash([]);
       zonas.push({ l, c: [x0, y1, x1, y1 + 20], ver: 1 });
@@ -567,6 +579,7 @@ function pintaMate(c) {
     if (ve && conf.resolver.graficas && dibujable(l) && !doc.objetos.some(o => o.t === 'grafica' && o.ecs.some(e => e.ids.some(i => l.ids.includes(i))))) chip(c, l, rotuloGrafica(l), p, 'graficar');
   }
   // Al final, para que los mensajes no tapen los botones de las demás líneas.
+  if (conf.corregir) for (const q of revisando) pastilla(c, q, tr`Revisando…`, true);
   for (const onda of [true, false]) for (const l of malas) corrige(c, l, vivas, ahora, onda);
   for (const k of visto.keys()) if (!vivas.has(k)) visto.delete(k);
   if (animando) pintar();
@@ -647,10 +660,19 @@ function conFormulas(e, s, h) {
     c.scale(z, z); c.fillStyle = c.strokeStyle = getComputedStyle(e).color; k.pinta(c, 2, a); return q;
   }));
 }
+/** Mientras se escribe, «= 1» puede ser el principio de «= 15»: el mensaje espera un momento. */
+function espera(l, vivas, ahora) {
+  const k = 'corrige' + clave(l), ms = 900; vivas.add(k); if (!visto.has(k)) { visto.set(k, ahora); setTimeout(pintar, ms + 20); } return ahora - visto.get(k) < ms;
+}
+/** Un rótulo pequeño bajo el final de la línea. Devuelve su caja. */
+function pastilla(c, [x0, , x1, y1], t, viva) {
+  const u = 1 / cam.z, h = 22 * u; c.font = `${12 * u}px ${UI}`; const w = c.measureText(t).width + 16 * u, x = Math.max(x0, x1 - w), y = y1 + 8 * u;
+  c.fillStyle = conf.oscuro ? '#2b2433' : '#f8f1ff'; c.beginPath(); c.roundRect(x, y, w, h, h / 2); c.fill();
+  c.fillStyle = viva ? conf.oscuro ? '#c98bff' : '#8a3fd1' : conf.oscuro ? '#a1a1a8' : '#6b6b73'; c.fillText(t, x + 8 * u, y + 15.5 * u); return [x, y, x + w, y + h];
+}
 /** La corrección: una onda violeta bajo la línea y, donde no tape nada, un mensaje con lo que debía salir. */
 function corrige(c, l, vivas, ahora, onda) {
-  // Mientras se escribe, «= 1» puede ser el principio de «= 15».
-  const k = 'corrige' + clave(l), espera = 900; vivas.add(k); if (!visto.has(k)) { visto.set(k, ahora); setTimeout(pintar, espera + 20); } if (ahora - visto.get(k) < espera) return;
+  if (espera(l, vivas, ahora)) { if (onda && l.letra) pastilla(c, l.caja, tr`Revisando…`, true); return; }
   const { mensaje, sale, nota } = l.correccion, u = 1 / cam.z, [x0, y0, x1, y1] = l.caja, viola = conf.oscuro ? '#c98bff' : '#8a3fd1', gris = conf.oscuro ? '#a1a1a8' : '#6b6b73', m = 12 * u, equis = 28 * u;
   if (onda) {
     if (nota) return;
@@ -1896,7 +1918,7 @@ function panelResolver() {
   o.append(document.createElement('hr')); boton(o, conAtajo(tr`Modo corrección`, 'corregir'), () => { corregir(); panelResolver(); }, { ico: 'corrige', pulsado: conf.corregir });
 }
 /** Avisa junto a lo que esté mal en vez de dar las respuestas. */
-function corregir() { conf.corregir = !conf.corregir; guardaConf(); cerrarFicha(); paleta(); pintar(); calcularLuego(0); aviso(conf.corregir ? tr`Modo corrección activado` : tr`Modo corrección apagado`); }
+function corregir() { conf.corregir = !conf.corregir; revisados.clear(); revisando = []; guardaConf(); cerrarFicha(); paleta(); pintar(); calcularLuego(0); aviso(conf.corregir ? tr`Modo corrección activado` : tr`Modo corrección apagado`); }
 function elegir(u) { util = u; if (u !== 'sel') { sel.clear(); } menuSel(); paleta(); pintar(); }
 /** Una onda pintada con ese tipo de trazo, como icono. */
 function muestraTrazo(k) {
