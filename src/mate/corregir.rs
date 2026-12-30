@@ -101,6 +101,13 @@ pub fn corregir(texto: &str, letra: bool, env: &Entorno, aj: &Ajustes, arriba: O
     // Nadie empieza una cuenta por «1 = 2-√2»: a mano, ese 1 es una letra mal leída.
     let suelto = letra && !sigue && cuenta.len() > 1 && cuenta[0].chars().all(|c| c.is_ascii_digit() || c == '.');
     let mut j = if integral { m.indefinida(cuenta) } else if suelto { Juicio::NoSe } else { m.cadena(cuenta, sigue || partes.len() > 2) };
+    // A mano se deriva siempre en radianes, aunque la pizarra mida en grados: sin(x)' es cos(x), sin π/180.
+    if aj.grados && matches!(j, Juicio::Fallo(..)) {
+        let r = Mesa { env: m.env.clone(), aj: &Ajustes { grados: false, monedas: aj.monedas.clone() }, letra };
+        if r.lado(&cuenta[0]).is_some_and(|l| deriva(&l.e)) {
+            j = r.cadena(cuenta, sigue || partes.len() > 2);
+        }
+    }
     if let Some((mut nueva, cierra)) = ec {
         if j == Juicio::NoSe {
             j = previa.map_or(Juicio::NoSe, |p| m.sale_de(p, &nueva, cierra));
@@ -528,7 +535,10 @@ mod pruebas {
 
     /// Lo que se dice del último renglón, con los anteriores justo encima.
     fn juicio(ls: &[&str]) -> Juicio {
-        let aj = Ajustes { grados: false, monedas: HashMap::new() };
+        juicio_en(ls, false)
+    }
+    fn juicio_en(ls: &[&str], grados: bool) -> Juicio {
+        let aj = Ajustes { grados, monedas: HashMap::new() };
         let (mut env, mut paso, mut j) = (Entorno::default(), Paso::default(), Juicio::NoSe);
         for l in ls {
             linea(l, false, &mut env, &aj);
@@ -537,9 +547,11 @@ mod pruebas {
         j
     }
     fn mal(ls: &[&str], m: &str, sale: &str) {
-        match juicio(ls) {
-            Juicio::Fallo(a, b) => assert_eq!((a.as_str(), b.as_deref()), (m, Some(sale)), "{ls:?}"),
-            j => panic!("{ls:?}: {j:?}"),
+        for grados in [false, true] {
+            match juicio_en(ls, grados) {
+                Juicio::Fallo(a, b) => assert_eq!((a.as_str(), b.as_deref()), (m, Some(sale)), "{ls:?} en grados {grados}"),
+                j => panic!("{ls:?} en grados {grados}: {j:?}"),
+            }
         }
     }
 
@@ -554,8 +566,10 @@ mod pruebas {
             "∫2sin(x)cos(x)dx=-cos(x)^2+C", "∫e^(2x)dx=e^(2x)/2+C", "∫a x dx=a x^2/2+K", "∫x^2 dx=0.33x^3+C", "∫(x+1)dx=∫x dx+∫1dx=x^2/2+x+C", "∫_0^2 x^2 dx=8/3", "∫_0^2 x^2 dx=2.67",
             "∫_0^∞ e^(-x)dx=1", "∫((dx)/(16+x^(2)))=∫((dx)/(4^(2)+x^(2)))=((1)/(4))arctan(((x)/(4)))+C", "∫((2xdx)/(x^2+1))=ln(x^2+1)+C", "∫1/√(9-x^2)dx=arcsin(x/3)+C", "∫1/cos(x)^2 dx=tan(x)+C", "∫sec(x)^2 dx=tan(x)+C", "∫tan(x)dx=-ln|cos(x)|+C", "∫tan(x)dx=ln|sec(x)|+C", "∫3^x dx=3^x/ln(3)+C", "f(x)=(x+1)^2=x^2+2x+1",
         ] {
-            let j = juicio(&[t]);
-            assert!(matches!(j, Juicio::Bien | Juicio::NoSe | Juicio::Sigue), "{t}: {j:?}");
+            for grados in [false, true] {
+                let j = juicio_en(&[t], grados);
+                assert!(matches!(j, Juicio::Bien | Juicio::NoSe | Juicio::Sigue), "{t} en grados {grados}: {j:?}");
+            }
         }
         let aj = Ajustes { grados: false, monedas: HashMap::new() };
         assert_eq!(corregir("1=2-√(2)", true, &Entorno::default(), &aj, None).0, Juicio::NoSe);
@@ -567,10 +581,12 @@ mod pruebas {
             &["2x+3=7"][..], &["(x+1)^2=x^2+5"], &["f(x)=x^3-3x", "f'(x)=0"], &["f(x)=x^3-3x", "f'(x)=9"], &["x=5", "2x+1=12"], &["2+3="], &["d/dx(x^2)="], &["∫2x dx"], &["∫2x dx="],
             &["y=2x+1"], &["x+2=5", "x+3=9"], &["x+2=5", "x-3=5"], &["2x=4", "3x=9", "x=3"], &["3x+12=6", "3x+2=8"], &["2x+3=7", "2x=4", "x=2", "3x=9", "x=3"], &["x^2=4", "x=2", "x=-2"], &["x^2=4", "x=-2"],
             &["(x-2)(x-3)=0", "x-2=0", "x=2"], &["x^2-5x+6=0", "(x-2)(x-3)=0", "x=2", "x=3"], &["3x=1", "x=0.33"], &["3x=2", "x=0.67"], &["2x+3=7", "2x=7-3=4", "x=4/2=2"], &["2x+3=x+7", "2x-x=7-3", "x=4"],
-            &["3(x+1)=9", "3x+3=9", "3x=6"], &["2x+y=3", "x=3"], &["(x+1)^2", "=x^2+2x+1"], &["d/dx(x^2)", "=2x"], &["f(x)=x^2", "f(2)=4"], &["y=x^2", "dy/dx=2x"], &["x>2"], &["(1;2)+(3;4)=(4;6)"],
+            &["3(x+1)=9", "3x+3=9", "3x=6"], &["2x+y=3", "x=3"], &["(x+1)^2", "=x^2+2x+1"], &["d/dx(x^2)", "=2x"], &["f(x)=x^2", "f(2)=4"], &["f(x)=sin(x)", "f'(x)=cos(x)"], &["y=x^2", "dy/dx=2x"], &["x>2"], &["(1;2)+(3;4)=(4;6)"],
         ] {
-            let j = juicio(ls);
-            assert!(matches!(j, Juicio::Bien | Juicio::NoSe | Juicio::Sigue), "{ls:?}: {j:?}");
+            for grados in [false, true] {
+                let j = juicio_en(ls, grados);
+                assert!(matches!(j, Juicio::Bien | Juicio::NoSe | Juicio::Sigue), "{ls:?} en grados {grados}: {j:?}");
+            }
         }
     }
 
