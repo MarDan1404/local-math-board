@@ -1790,7 +1790,11 @@ function enlacesDe(o) {
     const d = [1, -1].map(u => u * (Math.sign(fuera) || 1) * LADO * .17).find(d => !hayEnlace(s, t, d)); if (!d) return null;
     return [[.16, .84].map(k => [s[0] + (t[0] - s[0]) * k - y * d, s[1] + (t[1] - s[1]) * k + x * d])];
   }
-  const w = l > .6 && caminoHex(v); if (!w || l < .75 && !w.unidos || [0, 1].some(i => dist(v[i], w.r[i]) > LADO * (w.unidos ? .75 : .45))) return null;
+  const w = l > .6 && caminoHex(v); if (!w) return null; const lejos = Math.max(...[0, 1].map(i => dist(v[i], w.r[i]))) / LADO;
+  if (w.unidos) return lejos < .75 ? [w.r] : null;
+  // El primero de una molécula: inclinado como el papel, vale en cualquier sitio; de pie puede ser un 1 o una barra, y tiene que caer sobre un lado.
+  const tuerce = Math.abs(giro(Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(w.r[1][1] - w.r[0][1], w.r[1][0] - w.r[0][0])));
+  if (l < .75 || tuerce > .24 || lejos > (Math.abs(w.r[0][0] - w.r[1][0]) > 1 ? 1.2 : .45)) return null;
   return [w.r];
 }
 /** Sustituye el trazo recién hecho por sus enlaces, unidos en un grupo con la molécula que tocan. Deshacer devuelve antes el trazo tal como se dibujó. */
