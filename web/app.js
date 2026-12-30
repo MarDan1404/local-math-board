@@ -582,7 +582,7 @@ function corrige(c, l, vivas, ahora) {
   if (sale) partir((/ = /.test(sale) ? '' : '= ') + lindo(deMotor(sale)), grande, 24 * u, viola);
   partir(deMotor(mensaje), normal, 18 * u, nota ? gris : tinta('auto'));
   const v = [...aMundo(0, 60), ...aMundo(innerWidth, innerHeight)]; if (x1 < v[0] || x0 > v[2] || y1 < v[1] || y0 > v[3]) return;
-  let w, h, b = coloca(); if (b[1] > y1 + 22 + 48 * u) { const t = lindo(l.texto); filas.unshift([t.length > 32 ? t.slice(0, 31) + '…' : t, normal, 18 * u, gris]); b = coloca(); }
+  let w, h, b = coloca(); if (b[1] > y1 + 22 + 48 * u) { const t = lindo(l.texto); filas.unshift([t.length > 32 ? `${t.slice(0, 31)}…` : t, normal, 18 * u, gris]); b = coloca(); }
   /** De los sitios de alrededor, el primero que menos tapa y se ve entero. Si queda lejos, el mensaje repite de qué línea habla. */
   function coloca() {
     w = Math.max(...filas.map(([t, f]) => (c.font = f, mide(t)))) + 2 * m + equis; h = filas.reduce((s, f) => s + f[2], 0) + 1.4 * m;
