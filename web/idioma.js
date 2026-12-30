@@ -84,6 +84,8 @@ const TEXTOS = {
   "Salió {}": ["You rolled {}", "Выпало {}", "Gewürfelt: {}", "Résultat : {}"],
 
   // ---- Matemáticas en la hoja
+  "Revisando…": ["Checking…", "Проверяю…", "Prüfe…", "Vérification…"],
+  "Sin revisar": ["Not checked", "Не проверено", "Nicht geprüft", "Non vérifié"],
   "Leyendo…": ["Reading…", "Чтение…", "Lese…", "Lecture…"],
   "Insertar gráfica 3D": ["Insert 3D graph", "Вставить 3D-график", "3D-Graph einfügen", "Insérer un graphique 3D"],
   "Insertar área": ["Insert area", "Вставить площадь", "Fläche einfügen", "Insérer l’aire"],

@@ -99,7 +99,7 @@ fn corregir(app: &Nucleo, texto: &str, letra: bool, trazos: &[Trazo], env: &Ento
         (de_acuerdo, otros.len())
     };
     let seguro = !otros.contains(&Juicio::Bien) && mismo * 3 >= votos * 2;
-    Ok((if seguro { j } else { Juicio::NoSe }, paso))
+    Ok((if seguro { j } else { Juicio::Duda }, paso))
 }
 
 /// Lee una llave fila a fila, como «f(x)={2x-1,x≥2;4x+5,x<2}»: el modelo solo sabe leer renglones.
@@ -250,7 +250,13 @@ pub fn hoja(app: &Nucleo, v: &Value) -> Res<Value> {
             if leido && r["dudoso"].is_null() && r["tipo"] != "duda" {
                 let j;
                 (j, paso) = corregir(app, r["texto"].as_str().unwrap_or(""), r["letra"] == true, &suyos, &env, &aj, encima(&renglones, &c, altura))?;
-                if j != Juicio::NoSe && r["tipo"] == "error" {
+                // Callar no es dar por bueno: si había una respuesta que mirar, se dice que no se pudo.
+                let texto = r["texto"].as_str().unwrap_or("");
+                let respuesta = texto.rsplit_once('=').is_some_and(|(_, d)| !d.trim().is_empty());
+                if j == Juicio::Duda || j == Juicio::NoSe && respuesta && (texto.starts_with('∫') || r["tipo"] == "error") {
+                    r["sin_revisar"] = json!(true);
+                }
+                if !matches!(j, Juicio::NoSe | Juicio::Duda) && r["tipo"] == "error" {
                     // «∫2x dx = x²+C» solo se entiende aquí.
                     r["tipo"] = json!("nada");
                     r["mensaje"] = Value::Null;
