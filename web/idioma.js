@@ -98,9 +98,7 @@ const TEXTOS = {
   "Copiar": ["Copy", "Копировать", "Kopieren", "Copier"],
   "Copiado": ["Copied", "Скопировано", "Kopiert", "Copié"],
   "No se pudo copiar": ["Couldn’t copy", "Не удалось скопировать", "Kopieren nicht möglich", "Impossible de copier"],
-  "En decimal": ["As a decimal", "Десятичной дробью", "Als Dezimalzahl", "En décimal"],
-  "En términos de π": ["In terms of π", "Через π", "Mit π", "En fonction de π"],
-  "En fracción": ["As a fraction", "Обычной дробью", "Als Bruch", "En fraction"],
+  "Respuesta en otro formato": ["Answer in another form", "Ответ в другом виде", "Antwort in anderer Form", "Réponse sous une autre forme"],
   "Añadir a la gráfica": ["Add to the graph", "Добавить на график", "Zum Graphen hinzufügen", "Ajouter au graphique"],
 
   // ---- Gráficas
@@ -320,7 +318,7 @@ const TEXTOS = {
   "Sugerirlos con un botón": ["Suggest them with a button", "Предлагать кнопкой", "Mit einem Knopf vorschlagen", "Les proposer avec un bouton"],
   "Forma de los resultados": ["Form of the results", "Вид результатов", "Form der Ergebnisse", "Forme des résultats"],
   "Automática": ["Automatic", "Автоматически", "Automatisch", "Automatique"],
-  "Fracción y π": ["Fraction and π", "Дробь и π", "Bruch und π", "Fraction et π"],
+  "Exacta": ["Exact", "Точная", "Exakt", "Exacte"],
   "Decimal": ["Decimal", "Десятичная", "Dezimal", "Décimale"],
   "Ángulos": ["Angles", "Углы", "Winkel", "Angles"],
   "Radianes": ["Radians", "Радианы", "Radiant", "Radians"],

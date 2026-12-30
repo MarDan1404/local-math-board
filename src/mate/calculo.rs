@@ -272,6 +272,7 @@ fn fraccion(v: f64) -> Option<(f64, f64)> {
 // ---------------------------------------------------------------- Forma exacta
 
 /// Letras, y π, con su exponente. Vacío es un número suelto.
+/// Al operar solo números también son «letras» e, «√(2)», «ln(3)», «e^(π)» o «sin(1)».
 type Mono = BTreeMap<String, i32>;
 /// Fracciones por monomios: 2πr+1/3 es {π·r: 2/1, 1: 1/3}. Vacío es 0.
 type Exacta = BTreeMap<Mono, (i128, i128)>;
@@ -280,6 +281,7 @@ type Exacta = BTreeMap<Mono, (i128, i128)>;
 fn juntar(v: impl IntoIterator<Item = (Mono, i128, i128)>) -> Option<Exacta> {
     let mut o = Exacta::new();
     for (k, n, d) in v {
+        let (k, n, d) = radicales(k, n, d)?;
         let (a, b) = o.get(&k).copied().unwrap_or((0, 1));
         let (n, d) = (a.checked_mul(d)?.checked_add(n.checked_mul(b)?)?, b.checked_mul(d)?);
         let (mut x, mut y) = (n.abs(), d.abs());
@@ -295,6 +297,128 @@ fn juntar(v: impl IntoIterator<Item = (Mono, i128, i128)>) -> Option<Exacta> {
         }
     }
     Some(o)
+}
+
+/// √2·√6 es 2√3, 1/√2 es √2/2 y √e·√e es e: así lo que vale lo mismo se escribe igual y se puede juntar.
+fn radicales(mut m: Mono, mut n: i128, mut d: i128) -> Option<(Mono, i128, i128)> {
+    if let Some(k) = m.remove("√(e)") {
+        let k = k + 2 * m.remove("e").unwrap_or(0);
+        m.extend([("e".to_string(), k / 2), ("√(e)".to_string(), k % 2)].into_iter().filter(|(_, k)| *k != 0));
+    }
+    let mut dentro = 1i128;
+    for (l, k) in m.clone() {
+        let Some(q) = l.strip_prefix("√(").and_then(|l| l.strip_suffix(')')?.parse::<i128>().ok()) else { continue };
+        m.remove(&l);
+        // √q^k = q^(k/2), y si k es impar queda una √q arriba.
+        let entero = q.checked_pow(k.div_euclid(2).unsigned_abs())?;
+        if k < 0 { d = d.checked_mul(entero)? } else { n = n.checked_mul(entero)? }
+        if k.rem_euclid(2) == 1 {
+            dentro = dentro.checked_mul(q)?;
+        }
+    }
+    let (fuera, dentro) = cuadrados(dentro)?;
+    if dentro > 1 {
+        m.insert(format!("√({dentro})"), 1);
+    }
+    Some((m, n.checked_mul(fuera)?, d))
+}
+
+/// 72 es 6²·2: (6, 2).
+fn cuadrados(mut n: i128) -> Option<(i128, i128)> {
+    if n > 10_000_000_000 {
+        return None;
+    }
+    let (mut fuera, mut f) = (1, 2);
+    while f * f <= n {
+        if n % (f * f) == 0 {
+            n /= f * f;
+            fuera *= f;
+        } else {
+            f += 1;
+        }
+    }
+    Some((fuera, n))
+}
+
+/// La raíz de un número positivo sin letras.
+fn raiz(a: &Exacta) -> Option<Exacta> {
+    let (n, d) = suelto(a).filter(|f| f.0 >= 0)?;
+    juntar([(Mono::from([(format!("√({})", n.checked_mul(d)?), 1)]), (n != 0) as i128, d)])
+}
+
+/// Si es una fracción sin letras, la fracción.
+fn suelto(a: &Exacta) -> Option<(i128, i128)> {
+    if a.is_empty() { return Some((0, 1)) }
+    a.get(&Mono::new()).copied().filter(|_| a.len() == 1)
+}
+
+/// ln(12) es 2ln(2)+ln(3): por primos, para que ln(12)-ln(3) se reduzca.
+fn logaritmo(a: &Exacta) -> Option<Exacta> {
+    let (m, (n, d)) = match a.len() {
+        1 => a.iter().next()?,
+        0 => return None,
+        _ => return letra(&format!("ln({})", texto_exacto(a, false))),
+    };
+    if *n <= 0 || n.max(d) > &1_000_000 {
+        return None;
+    }
+    let mut v = vec![];
+    let mut primos = |mut n: i128, a: i128, b: i128| {
+        let mut f = 2;
+        while n > 1 {
+            if f * f > n { f = n }
+            while n % f == 0 {
+                n /= f;
+                v.push((Mono::from([(format!("ln({f})"), 1)]), a, b));
+            }
+            f += 1;
+        }
+    };
+    primos(*n, 1, 1);
+    primos(*d, -1, 1);
+    for (l, k) in m {
+        match (l.as_str(), l.strip_prefix("√(").and_then(|l| l.strip_suffix(')'))) {
+            ("e", _) => v.push((Mono::new(), *k as i128, 1)),
+            (_, Some("e")) => v.push((Mono::new(), *k as i128, 2)),
+            (_, Some(q)) => v.extend(logaritmo(&racional(q.parse().ok()?, 1)?)?.into_iter().map(|(m, f)| (m, f.0 * *k as i128, f.1 * 2))),
+            ("π", _) => v.push((Mono::from([("ln(π)".into(), 1)]), *k as i128, 1)),
+            _ => return None,
+        }
+    }
+    juntar(v)
+}
+
+/// e elevado a algo exacto: e^(2+ln3) es 3e².
+fn exponencial(a: &Exacta) -> Option<Exacta> {
+    let mut o = racional(1, 1)?;
+    for (m, &(n, d)) in a {
+        let ln = m.keys().next().filter(|l| m.len() == 1 && m[*l] == 1 && d == 1).and_then(|l| l.strip_prefix("ln(")?.strip_suffix(')')?.parse::<i128>().ok());
+        let (l, k) = match (m.is_empty(), d, ln) {
+            (true, 1, _) => ("e".to_string(), n),
+            (true, 2, _) => ("√(e)".to_string(), n),
+            (_, _, Some(p)) => {
+                let q = p.checked_pow(u32::try_from(n.unsigned_abs()).ok()?)?;
+                o = multiplicar(&o, &if n > 0 { racional(q, 1)? } else { racional(1, q)? })?;
+                continue;
+            }
+            _ => (format!("e^({})", texto_exacto(&Exacta::from([(m.clone(), (n.abs(), d))]), false)), n.signum()),
+        };
+        o = multiplicar(&o, &juntar([(Mono::from([(l, i32::try_from(k).ok().filter(|k| k.abs() <= 1000)?)]), 1, 1)])?)?;
+    }
+    Some(o)
+}
+
+/// Seno, coseno y tangente de los ángulos con valor exacto; de los demás números, tal cual.
+fn trigonometrica(f: &str, a: &Exacta, v: f64, en_grados: bool) -> Option<Exacta> {
+    let pi = Mono::from([("π".to_string(), 1)]);
+    let vuelta = if en_grados { suelto(a).and_then(|(n, d)| racional(n, d.checked_mul(180)?)).and_then(|r| suelto(&r)) } else { a.get(&pi).copied().filter(|_| a.len() == 1).or(a.is_empty().then_some((0, 1))) };
+    match vuelta {
+        // En los múltiplos de π/6 y de π/4 el cuadrado es siempre una fracción sencilla.
+        Some((_, 1 | 2 | 3 | 4 | 6)) => multiplicar(&raiz(&reconocer(v * v)?)?, &racional(if v < 0.0 { -1 } else { 1 }, 1)?),
+        Some(_) => None,
+        None if !a.keys().any(|m| m.contains_key("π")) && matches!(f, "sin" | "cos" | "tan") => letra(&format!("{f}({})", texto_exacto(a, false))),
+        None => None,
+    }
 }
 
 fn racional(n: i128, d: i128) -> Option<Exacta> {
@@ -339,8 +463,47 @@ fn reconocer(v: f64) -> Option<Exacta> {
     (n != 0 || v == 0.0).then_some(r)
 }
 
-fn exacta(e: &Exp, env: &Entorno, grados: bool) -> Option<Exacta> {
-    let ex = |e: &Exp| exacta(e, env, grados);
+/// Con `numeros`, también con e, raíces, logaritmos y ángulos conocidos, e integrando por su primitiva.
+fn exacta(e: &Exp, env: &Entorno, grados: bool, numeros: bool) -> Option<Exacta> {
+    let ex = |e: &Exp| exacta(e, env, grados, numeros);
+    let medida = || valor(e, env, grados).ok().filter(|c| c.d == SIN && c.u.is_none()).map(|c| c.v);
+    if numeros {
+        let r = match e {
+            Exp::Var(n) if n == "e" && !env.v.contains_key(n) => letra("e"),
+            Exp::Bin('^', a, b) if matches!(&**a, Exp::Var(n) if n == "e" && !env.v.contains_key(n)) => ex(b).and_then(|b| exponencial(&b)),
+            Exp::Bin('^', a, b) => ex(b).and_then(|b| suelto(&b)).filter(|b| b.1 == 2 && b.0.abs() <= 64).and_then(|(n, _)| {
+                let r = raiz(&ex(a)?)?;
+                let r = if n < 0 { invertir(&r)? } else { r };
+                (0..n.abs()).try_fold(racional(1, 1)?, |s, _| multiplicar(&s, &r))
+            }),
+            Exp::Fun(f, v) => match f.as_str() {
+                "@" => ex(&v[0]),
+                "exp" => ex(&v[0]).and_then(|a| exponencial(&a)),
+                "ln" => ex(&v[0]).and_then(|a| logaritmo(&a)),
+                "sqrt" => ex(&v[0]).and_then(|a| raiz(&a)),
+                "abs" => ex(&v[0]).and_then(|a| if valor(&v[0], env, grados).ok()?.v < 0.0 { multiplicar(&a, &racional(-1, 1)?) } else { Some(a) }),
+                "sin" | "sen" | "cos" | "tan" | "tg" | "sec" | "csc" | "cot" => {
+                    let f = match f.as_str() { "sen" => "sin", "tg" => "tan", f => f };
+                    ex(&v[0]).and_then(|a| trigonometrica(f, &a, medida()?, grados && !con_simbolo(&v[0])))
+                }
+                "atan" | "arctan" if !grados => medida().and_then(reconocer).or_else(|| letra(&format!("arctan({})", texto_exacto(&ex(&v[0])?, false)))),
+                _ => None,
+            },
+            // La primitiva vale en radianes; en grados, una integral con senos no se simplifica.
+            Exp::Int(a, b, f, x) if !(grados && angular(f)) => amplia(f, x, 4).and_then(|p| {
+                let en = |l: &Exp| {
+                    let mut p = p.clone();
+                    cambiar(&mut p, x, l).ok()?;
+                    exacta(&p, env, false, true)
+                };
+                juntar(en(b)?.into_iter().map(|(m, f)| (m, f.0, f.1)).chain(en(a)?.into_iter().map(|(m, f)| (m, -f.0, f.1))))
+            }),
+            _ => None,
+        };
+        if r.is_some() {
+            return r;
+        }
+    }
     match e {
         Exp::Val(c) if c.d == SIN && c.v == PI / 180.0 => multiplicar(&racional(1, 180)?, &letra("π")?),
         // 0.25 se guarda tal como se escribió: 25/100.
@@ -366,8 +529,129 @@ fn exacta(e: &Exp, env: &Entorno, grados: bool) -> Option<Exacta> {
             }
             (0..n.abs()).try_fold(racional(1, 1)?, |s, _| multiplicar(&s, &a))
         }
-        e => valor(e, env, grados).ok().filter(|c| c.d == SIN && c.u.is_none()).and_then(|c| reconocer(c.v)),
+        _ => medida().and_then(reconocer),
     }
+}
+
+/// Si el resultado depende de medir en grados o en radianes.
+fn angular(e: &Exp) -> bool {
+    let trig = |n: &str| matches!(n.trim_start_matches("arc"), "sin" | "sen" | "cos" | "tan" | "tg" | "sec" | "csc" | "cot" | "asin" | "acos" | "atan");
+    matches!(e, Exp::Fun(n, _) if trig(n)) || hijos(e).into_iter().any(angular)
+}
+
+/// Una primitiva también por sustitución o por partes. Lo que sale se compara después con el área calculada.
+fn amplia(e: &Exp, x: &str, prof: usize) -> Option<Exp> {
+    let e = &simple(e);
+    if let Some(p) = primitiva(e, x, None) {
+        return Some(p);
+    }
+    if prof == 0 || texto(e).len() > 300 {
+        return None;
+    }
+    let p = |e: &Exp| amplia(e, x, prof - 1);
+    match e {
+        Exp::Neg(a) => return Some(Exp::Neg(Box::new(amplia(a, x, prof)?))),
+        Exp::Bin(o @ ('+' | '-'), a, b) => return Some(bin(*o, amplia(a, x, prof)?, amplia(b, x, prof)?)),
+        Exp::Bin('^', a, b) if literal(b) == Some(2.0) => if let Exp::Fun(f, v) = &**a {
+            // sen² = (1-cos 2x)/2
+            let s = match f.as_str() { "sin" | "sen" => '-', "cos" => '+', _ => ' ' };
+            if s != ' ' {
+                return p(&entre(bin(s, num(1.0), fun("cos", por(num(2.0), v[0].clone()))), num(2.0)));
+            }
+        },
+        _ => {}
+    }
+    // Sustitución: si al dividir entre u' solo queda u.
+    let mut us = vec![];
+    fn partes(e: &Exp, x: &str, o: &mut Vec<Exp>) {
+        for h in hijos(e) {
+            partes(h, x, o);
+        }
+        if contiene(e, x) && !matches!(e, Exp::Var(_)) && !o.contains(e) {
+            o.push(e.clone());
+        }
+    }
+    partes(e, x, &mut us);
+    let nueva = format!("u#{prof}");
+    for u in &us {
+        let Ok(du) = derivar(u, x, false, None) else { continue };
+        let mut q = simple(&entre(e.clone(), simple(&du)));
+        reemplazar(&mut q, u, &Exp::Var(nueva.clone()));
+        if !contiene(&q, x) {
+            if let Some(mut r) = amplia(&q, &nueva, prof - 1) {
+                cambiar(&mut r, &nueva, u).ok()?;
+                return Some(r);
+            }
+        }
+    }
+    // Por partes: el logaritmo o el polinomio se deriva y lo demás se integra.
+    let mut fs = vec![];
+    fn factores(e: &Exp, arriba: bool, o: &mut Vec<Exp>) {
+        match e {
+            Exp::Bin('*', a, b) => { factores(a, arriba, o); factores(b, arriba, o) }
+            Exp::Bin('/', a, b) => { factores(a, arriba, o); factores(b, !arriba, o) }
+            e => o.push(if arriba { e.clone() } else { entre(num(1.0), e.clone()) }),
+        }
+    }
+    factores(e, true, &mut fs);
+    let log = |f: &Exp| matches!(f, Exp::Fun(n, _) if matches!(n.as_str(), "ln" | "atan" | "arctan"));
+    let (u, dv): (Vec<Exp>, Vec<Exp>) = if fs.iter().any(log) { fs.into_iter().partition(log) } else { fs.into_iter().partition(|f| polinomio(f, x, &Entorno::default(), false).is_some()) };
+    let junta = |v: Vec<Exp>| v.into_iter().reduce(por).unwrap_or_else(|| num(1.0));
+    let (u, v) = (junta(u), p(&junta(dv))?);
+    if !contiene(&u, x) {
+        return None;
+    }
+    let resto = p(&por(derivar(&u, x, false, None).ok()?, v.clone()))?;
+    Some(bin('-', por(u, v), resto))
+}
+
+fn reemplazar(e: &mut Exp, viejo: &Exp, nuevo: &Exp) {
+    if e == viejo {
+        *e = nuevo.clone();
+        return;
+    }
+    match e {
+        Exp::Neg(a) | Exp::Fact(a) | Exp::Porc(a) => reemplazar(a, viejo, nuevo),
+        Exp::Bin(_, a, b) => { reemplazar(a, viejo, nuevo); reemplazar(b, viejo, nuevo) }
+        Exp::Fun(_, v) => v.iter_mut().for_each(|a| reemplazar(a, viejo, nuevo)),
+        _ => {}
+    }
+}
+
+/// ln(3)-ln(2) se escribe ln(3/2).
+fn juntar_logaritmos(r: Exacta) -> Exacta {
+    let primo = |m: &Mono| m.iter().next().filter(|(_, k)| m.len() == 1 && **k == 1).and_then(|(l, _)| l.strip_prefix("ln(")?.strip_suffix(')')?.parse::<i128>().ok());
+    let (l, mut o): (Exacta, Exacta) = r.clone().into_iter().partition(|(m, _)| primo(m).is_some());
+    let junto = || {
+        let mcd = |mut a: i128, mut b: i128| { while b != 0 { (a, b) = (b, a % b) } a };
+        let d = l.values().try_fold(1i128, |s, f| s.checked_mul(f.1 / mcd(s, f.1)))?;
+        let g = l.values().fold(0, |s, f| mcd(s, f.0.abs() * (d / f.1)));
+        let (mut a, mut b) = (1i128, 1i128);
+        for (m, f) in &l {
+            let k = f.0 * (d / f.1) / g;
+            let q = primo(m)?.checked_pow(u32::try_from(k.unsigned_abs()).ok()?)?;
+            if k > 0 { a = a.checked_mul(q)? } else { b = b.checked_mul(q)? }
+        }
+        let s = if a < b { (a, b) = (b, a); -g } else { g };
+        (a <= 1000 && b <= 1000).then(|| (Mono::from([(if b == 1 { format!("ln({a})") } else { format!("ln({a}/{b})") }, 1)]), (s, d)))
+    };
+    match if l.len() > 1 { junto() } else { None } {
+        Some((m, (s, d))) => {
+            if let Some(q) = juntar([(m, s, d)]) { o.extend(q) }
+            o
+        }
+        None => r,
+    }
+}
+
+/// Un número exacto ya escrito, con un solo denominador si es el de todos: (e-1)/2.
+fn texto_numero(r: Exacta) -> String {
+    let r = juntar_logaritmos(r);
+    let d = r.values().next().map_or(1, |f| f.1);
+    if r.len() > 1 && d > 1 && r.values().all(|f| f.1 == d) && r.keys().any(|m| m.keys().any(|l| l != "π")) {
+        return format!("({})/{d}", texto_exacto(&r.into_iter().map(|(m, f)| (m, (f.0, 1))).collect(), false));
+    }
+    texto_exacto(&r, false)
 }
 
 /// Con `decimal`, los números van con coma y no como fracción: 0.7x y no 7x/10.
@@ -375,9 +659,15 @@ fn texto_exacto(e: &Exacta, decimal: bool) -> String {
     // De mayor a menor grado, y dentro del grado por orden de letras: x²+xy+y²+x+1.
     let mut v: Vec<_> = e.iter().collect();
     v.sort_by_cached_key(|(m, _)| {
-        let l = m.iter().filter(|(l, _)| *l != "π");
+        let l = m.iter().filter(|(l, _)| *l != "π" && !l.starts_with('√'));
         (-l.clone().map(|(_, k)| k).sum::<i32>(), l.map(|(l, k)| l.repeat(k.unsigned_abs() as usize)).collect::<String>(), -m.get("π").unwrap_or(&0))
     });
+    // Entre números, mejor «1-√2» que «-√2+1».
+    if v.first().is_some_and(|(_, f)| f.0 < 0) && e.keys().all(|m| m.keys().all(|l| l == "π" || l == "e" || l.contains('('))) {
+        if let Some(i) = v.iter().position(|(_, f)| f.0 > 0) {
+            v[..=i].rotate_right(1);
+        }
+    }
     let mut s = String::new();
     for (m, (n, d)) in v {
         let letras = |signo: i32| {
@@ -385,7 +675,7 @@ fn texto_exacto(e: &Exacta, decimal: bool) -> String {
             // π va delante de las letras: 2πr.
             for (l, k) in m.iter().filter(|(l, _)| *l == "π").chain(m.iter().filter(|(l, _)| *l != "π")).filter(|(_, k)| *k * signo > 0) {
                 let larga = |t: &str| t.chars().count() > 1 && !t.contains('_');
-                o += if !o.is_empty() && (larga(l) || larga(&o) && m.keys().any(|l| larga(l))) { "·" } else { "" };
+                o += if !o.is_empty() && !l.starts_with('√') && (larga(l) || larga(&o) && m.keys().any(|l| larga(l))) { "·" } else { "" };
                 o += l;
                 if k.abs() > 1 {
                     o += &format!("^{}", k.abs());
@@ -410,30 +700,39 @@ fn texto_exacto(e: &Exacta, decimal: bool) -> String {
 
 /// Sin lo que cambia al pasar una cuenta a limpio, para saber si `t` dice algo nuevo.
 fn pelado(t: &str) -> String {
-    t.replace("pi", "π").replace(['(', ')', ' ', '*', '·'], "")
+    t.replace("pi", "π").replace("sqrt", "√").replace(['(', ')', ' ', '*', '·'], "")
 }
 
-/// El resultado `v` como fracción o en términos de π, si dice algo que el decimal o la propia cuenta no digan.
+/// El resultado `v` en forma exacta (fracción, π, e, raíces, logaritmos), si dice algo que el decimal o la propia cuenta no digan.
 pub(super) fn exacto(e: &Exp, expr: &str, v: f64, env: &Entorno, grados: bool) -> Option<String> {
-    let propia = if matches!(e, Exp::Int(..) | Exp::Fun(..)) { None } else { exacta(e, env, grados) };
-    let r = propia.or_else(|| reconocer(v))?;
-    let n: f64 = r.iter().map(|(m, f)| f.0 as f64 / f.1 as f64 * PI.powi(m.get("π").copied().unwrap_or(0))).sum();
-    let t = texto_exacto(&r, false);
-    ((n - v).abs() <= 1e-9 * (1.0 + v.abs()) && t.contains(['/', 'π']) && r.values().all(|f| f.1 < 10_000) && pelado(&t) != pelado(expr)).then_some(t)
+    let r = exacta(e, env, grados, true).or_else(|| reconocer(v))?;
+    if r.values().any(|f| f.1 >= 10_000) {
+        return None;
+    }
+    let t = texto_numero(r);
+    // Fuera de una integral, volver a escribir sin(1) no aporta nada.
+    let repite = !integra(e) && ["sin(", "cos(", "tan("].iter().any(|f| t.contains(f));
+    if repite || t.trim_start_matches('-').chars().all(|c| c.is_ascii_digit()) || signos(&t) == signos(expr) {
+        return None;
+    }
+    // Lo que se va a enseñar se vuelve a leer y a calcular: si no da lo mismo que la cuenta, no se ofrece.
+    let n = cuanto(&t, &Ajustes { grados: grados && !integra(e), monedas: Default::default() }).ok()?;
+    ((n - v).abs() <= 1e-9 * (1.0 + v.abs())).then_some(t)
+}
+
+/// Los signos de una cuenta, en cualquier orden: cambiar solo el orden, «2+x» por «x+2», no es un resultado.
+fn signos(t: &str) -> Vec<char> {
+    let mut c: Vec<char> = pelado(t).replace('+', "").chars().collect();
+    c.sort_unstable();
+    c
 }
 
 /// Una cuenta con letras sin valor, ya operada: 3y-y es 2y. `None` si no hay nada que juntar.
 pub(super) fn algebra(e: &Exp, expr: &str, env: &Entorno, grados: bool) -> Option<String> {
-    let t = match exacta(e, env, grados) {
+    let t = match exacta(e, env, grados, false) {
         Some(r) if r.len() <= 12 => texto_exacto(&r, expr.contains('.')),
         Some(_) => return None,
         None => texto(&simple(e)),
-    };
-    // Cambiar solo el orden, «2+x» por «x+2», no es un resultado.
-    let signos = |t: &str| {
-        let mut c: Vec<char> = pelado(t).replace('+', "").chars().collect();
-        c.sort_unstable();
-        c
     };
     (signos(&t) != signos(expr)).then_some(t)
 }
@@ -780,12 +1079,25 @@ pub(super) fn resolver(izq: &Exp, der: &Exp, x: &str, env: &Entorno, grados: boo
             return Ok((if p[0].abs() <= 1e-14 * grande { "se cumple siempre" } else { "no tiene solución" }.into(), None));
         }
         let r = raices(&p);
-        return Ok(if r.is_empty() { ("no tiene solución real".into(), None) } else { escribir(x, r, usize::MAX) });
+        return Ok(if r.is_empty() { ("no tiene solución real".into(), None) } else { escribir(x, r, usize::MAX, &p) });
     }
     buscar(&g, x, env, grados)
 }
 
-pub(super) fn escribir(x: &str, mut r: Vec<f64>, tope: usize) -> (String, Option<String>) {
+/// La raíz `v` de ax²+bx+c con su radical: (1+√5)/2.
+fn con_radical(p: &[f64], v: f64) -> Option<Exacta> {
+    let [c, b, a] = p else { return None };
+    let q = |v: f64| reconocer(v).filter(|r| suelto(r).is_some());
+    let (a, b, c) = (q(*a)?, q(*b)?, q(*c)?);
+    let por = |n: i128, a: &Exacta| multiplicar(&racional(n, 1)?, a);
+    let suma = |a: Exacta, b: Exacta| juntar(a.into_iter().chain(b).map(|(m, f)| (m, f.0, f.1)));
+    let r = raiz(&suma(multiplicar(&b, &b)?, por(-4, &multiplicar(&a, &c)?)?)?)?;
+    let s = if (v * 2.0 * p[2] + p[1]) < 0.0 { -1 } else { 1 };
+    multiplicar(&suma(por(-1, &b)?, por(s, &r)?)?, &invertir(&por(2, &a)?)?)
+}
+
+/// `p` es el polinomio del que salen las raíces, si se conoce.
+pub(super) fn escribir(x: &str, mut r: Vec<f64>, tope: usize, p: &[f64]) -> (String, Option<String>) {
     for v in &mut r {
         if v.abs() < 1e-12 {
             *v = 0.0;
@@ -804,8 +1116,8 @@ pub(super) fn escribir(x: &str, mut r: Vec<f64>, tope: usize) -> (String, Option
         let s: Vec<String> = r.iter().enumerate().map(|(i, v)| format!("{x}{} = {}", if r.len() == 1 { String::new() } else { sub(i) }, t(*v))).collect();
         s.join(",  ") + if mas { " …" } else { "" }
     };
-    let exacto = junta(&|v| reconocer(v).map(|e| texto_exacto(&e, false)).filter(|t| t.contains(['/', 'π'])).unwrap_or_else(|| texto_num(v)));
-    (junta(&texto_num), Some(exacto).filter(|t| t.contains(['/', 'π'])))
+    let exacto = junta(&|v| reconocer(v).map(|e| texto_exacto(&e, false)).or_else(|| Some(texto_numero(con_radical(p, v)?))).filter(|t| t.contains(['/', 'π', '√'])).unwrap_or_else(|| texto_num(v)));
+    (junta(&texto_num), Some(exacto).filter(|t| t.contains(['/', 'π', '√'])))
 }
 
 /// Busca soluciones por cambios de signo y por mínimos que tocan el cero.
@@ -860,7 +1172,7 @@ fn buscar(g: &Exp, x: &str, env: &Entorno, grados: bool) -> Result<(String, Opti
             }
         }
     }
-    Ok(if r.is_empty() { ("no encontré soluciones".into(), None) } else { escribir(x, r, 3) })
+    Ok(if r.is_empty() { ("no encontré soluciones".into(), None) } else { escribir(x, r, 3, &[]) })
 }
 
 // ---------------------------------------------------------------- Integrales hasta el infinito

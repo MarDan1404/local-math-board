@@ -33,6 +33,7 @@ const T = {
   abre: 'M14 4h6v6M20 4l-9 9M18 14v6H4V6h6', rama: 'M3 12h7M14 6h-4v12h4M14 4h7v4h-7zM14 16h7v4h-7z', gira: 'M20 12a8 8 0 11-2.500-5.800M20 3v4h-4',
   voltea: 'M12 3v18M9 6L3 18h6zM15 6l6 12h-6z', junta: 'M4 4h10v10H4zM10 10h10v10H10z', separa: 'M3 3h7v7H3zM14 14h7v7h-7z',
   frente: 'M4 4h16M12 20V8M7 13l5-5 5 5', fondo: 'M4 20h16M12 4v12M7 11l5 5 5-5', marcap: 'M6 3h12v18l-6-5-6 5z',
+  forma: 'M2.500 13l2-1 3.500 7.500L12 5h9.500M14 11l5.500 7.500M19.500 11L14 18.500',
   exporta: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8',
   graf: 'M4 3v17h17M7 15c3 0 4-9 7-9s3 6 6 6', mano: 'M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3',
   nube: 'M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6 9.2A4.5 4.5 0 0 0 7 18M12 16v-5M9.5 13l2.5-2.5 2.5 2.5', bajar: 'M12 4v11M7 10l5 5 5-5M5 20h14', carp: 'M3 6h6l2 2h10v11H3z', izq: 'M15 5l-7 7 7 7', der: 'M9 5l7 7-7 7', sub: 'M6 15l6-6 6 6', baj: 'M6 9l6 6 6-6', pagM: 'M6 3h8l5 5v13H6zM12 11v6M9 14h6', asa: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
@@ -518,13 +519,15 @@ function lugar(l) {
   return { x: x1 + h * .4, y: m + h * .5, h };
 }
 /** Lo que se escribe junto a la línea; la solución de una ecuación va tras una flecha para no pegarse a ella. */
+/** Un resultado con raíces, funciones o paréntesis no cabe en la letra seguida: se dibuja como fórmula. */
+const enFormula = l => l.exacta && /√|\p{L}\(|\)\/|\^\(/u.test(l.resultado);
 const rotulo = l => (l.clase === 'ec' ? '→ ' : '') + lindo(deMotor(l.resultado));
 /** Si el panel «Resolver» deja ver el resultado de esa línea. Corrigiendo, el resultado lo escribe quien practica. */
 const seResuelve = l => conf.resolver.todo && (l.tipo !== 'resultado' || !conf.corregir && conf.resolver[l.clase === 'ec' ? 'ecuaciones' : l.calculo ? 'calculo' : 'operaciones']);
-/** Decimal, o fracción y π. Sola, elige la exacta si hay π o el decimal es largo, salvo que la cuenta ya lleve decimales. */
+/** Decimal o exacta. Sola, elige la fracción o la π si la hay y el decimal es largo (con e, raíces o logaritmos hay que pedirla), salvo que la cuenta ya lleve decimales. */
 function enForma(l) {
   if (!l.exacto) return l;
-  const decimal = l.decimal ?? l.resultado, f = doc.formas?.[clave(l)] || conf.forma, larga = l.exacto.includes('π') || /\.\d{5}/.test(decimal);
+  const decimal = l.decimal ?? l.resultado, f = doc.formas?.[clave(l)] || conf.forma, larga = !(l.clase === 'ec' ? /√/ : /√|[a-z]/).test(l.exacto) && (l.exacto.includes('π') || /\.\d{5}/.test(decimal));
   const exacta = f === 'exacta' || f === 'auto' && larga && !/\d[.,]\d/.test(l.texto); return { ...l, decimal, exacta, resultado: exacta ? l.exacto : decimal };
 }
 /** Una integral con «=» y deslizadores vale lo que marque su gráfica; sin gráfica, lo que valga con todos en 1. */
@@ -552,12 +555,12 @@ function pintaMate(c) {
     }
     if (ve && l.tipo === 'duda' && conf.resolver.operaciones) { chip(c, l, tr`Vector`, p, 'vector'); const x = zonas.at(-1).c[2]; chip(c, l, tr`Combinatoria`, { ...p, x: x + 8 / cam.z }, 'combinatoria'); }
     if (l.tipo === 'resultado' && seResuelve(l)) {
-      const k = clave(l) + (l.vivo ? 'vivo' : l.resultado); vivas.add(k); if (!visto.has(k)) visto.set(k, ahora);
+      const q = clave(l) + (l.vivo ? 'vivo' : l.resultado); vivas.add(q); if (!visto.has(q)) visto.set(q, ahora);
       if (conf.resultados === 'sugerir' && !(doc.aceptadas || []).includes(clave(l))) { chip(c, l, tr`Resolver`, p, 'resolver'); continue; }
-      const f = lim((ahora - visto.get(k)) / 380, 0, 1); if (f < 1) animando = true;
+      const f = lim((ahora - visto.get(q)) / 380, 0, 1); if (f < 1) animando = true;
       c.save(); if (f < 1) { c.beginPath(); const n = l.componentes?.length || 0; c.rect(p.x - 5, p.y - p.h * (2 + n), f * (l.resultado.length + 1) * p.h, p.h * (3.4 + 2 * n)); c.clip(); }
       // Junto a una fracción escrita a mano hay sitio para otra igual de grande.
-      const apila = (l.exacta || l.algebra) && (l.texto.includes(')/(') ? 1 : .72), w = l.componentes ? columna(c, l.componentes, p, acento) : escribir(c, rotulo(l), p.x, p.y, p.h, acento, apila), alta = l.componentes ? p.h * .65 * l.componentes.length : apila && l.resultado.includes('/') ? p.h * (apila - .37) : 0; c.restore();
+      const apila = (l.exacta || l.algebra) && (l.texto.includes(')/(') ? 1 : .72), k = enFormula(l) && formula((l.clase === 'ec' ? '→ ' : '') + deMotor(l.resultado), p.h * 1.15, LETRA), w = l.componentes ? columna(c, l.componentes, p, acento) : k ? (c.fillStyle = c.strokeStyle = acento, k.pinta(c, p.x, p.y), k.w) : escribir(c, rotulo(l), p.x, p.y, p.h, acento, apila), alta = l.componentes ? p.h * .65 * l.componentes.length : k ? Math.max(0, k.a - p.h * 1.3, k.d - p.h * .5) : apila && l.resultado.includes('/') ? p.h * (apila - .37) : 0; c.restore();
       zonas.push({ l, c: [p.x - 4, p.y - p.h * 1.3 - alta, p.x + w + 4, p.y + p.h * .5 + alta], ver: 1 });
       p.x += w + p.h * .5;
     }
@@ -570,13 +573,14 @@ function pintaMate(c) {
 }
 /** Fórmulas del motor («3x^2/2+C») como en un libro: fracciones apiladas, raíces y exponentes. Cada caja es { w, a, d, pinta(c, x, y) }: ancho, y lo que sube y baja desde la línea base. */
 const MATES = 'Cambria,"STIX Two Text","Times New Roman",serif', regla = document.createElement('canvas').getContext('2d');
-function letras(s, h, f = '', aire = 0) {
-  const fuente = `${f} ${h}px ${f.includes('px') ? '' : MATES}`; regla.font = fuente; const m = regla.measureText(s);
+function letrasDe(tipo, s, h, f = '', aire = 0) {
+  const fuente = `${f} ${h}px ${tipo}`; regla.font = fuente; const m = regla.measureText(s);
   return { w: m.width + 2 * aire, a: Math.max(.66 * h, m.actualBoundingBoxAscent), d: Math.max(.05 * h, m.actualBoundingBoxDescent), pinta(c, x, y) { c.font = fuente; c.fillText(s, x + aire, y); } };
 }
 const hilera = v => ({ w: v.reduce((s, k) => s + k.w, 0), a: Math.max(0, ...v.map(k => k.a)), d: Math.max(0, ...v.map(k => k.d)), pinta(c, x, y) { for (const k of v) { k.pinta(c, x, y); x += k.w; } } });
-function formula(s, h) {
-  const t = [...s.replaceAll('²', '^2').replaceAll('³', '^3')], OPS = '+-−±=≈≠≤≥<>→'; let i = 0, exp = 0;
+function formula(s, h, tipo = MATES) {
+  const letras = (...q) => letrasDe(tipo, ...q);
+  const t = [...s.replaceAll('²', '^2').replaceAll('³', '^3').replaceAll('sqrt(', '√(').replace(/(?<!\p{L})pi(?!\p{L})/gu, 'π').replaceAll('<=', '≤').replaceAll('>=', '≥')], OPS = '+-−±=≈≠≤≥<>→'; let i = 0, exp = 0;
   const raya = (c, g, pts) => { c.lineWidth = g; c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (const p of pts) c.lineTo(...p); c.stroke(); };
   const entre = (k, h, barras) => {
     const e = .34 * h, a = k.a + .06 * h, d = k.d + .06 * h;
@@ -597,7 +601,12 @@ function formula(s, h) {
   function pieza(h) {
     while (t[i] === ' ') i++;
     const k = t[i], antes = t[i - 1] || ''; if (k === undefined) return hilera([]);
-    if (k === '(') { const q = grupo(h); return q.quebrado && t[i] !== '^' && !/\p{L}/u.test(antes) ? q : entre(q, h); }
+    if (k === '(') {
+      const a = i, q = grupo(h), suelta = /^[\d.\p{L}()]+$/u.test(t.slice(a, i).join('')) && !/\p{L}\(/u.test(t.slice(a, i).join(''));
+      // En un exponente, «(1)/(2)» es 1/2.
+      if (exp && suelta && (antes === '/' || t[i] === '/')) return pelada(q);
+      return q.quebrado && t[i] !== '^' && !/\p{L}/u.test(antes) ? q : entre(q, h);
+    }
     if (k === '√') { i++; return raiz(t[i] === '(' ? grupo(h) : pieza(h), h); }
     if (k === '|') { i++; const q = fila(h, '|'); i++; return entre(q, h, true); }
     if (/\d/.test(k)) return letras(sigue(/[\d.]/), h);
@@ -608,12 +617,13 @@ function formula(s, h) {
     i++; return letras(k, k === '∫' ? h * 1.35 : h);
   }
   function factor(h) {
-    let b = pieza(h);
+    // Los límites de una integral van uno sobre otro, y ahí las fracciones sí se apilan.
+    const inte = t[i] === '∫'; let b = pieza(h); const base = b;
     while (t[i] === '^' || t[i] === '_') {
-      const sube = t[i++] === '^', q = h * .7; exp++; let e;
+      const sube = t[i++] === '^', q = h * .7, antes = exp; exp = inte ? 0 : exp + 1; let e;
       if (t[i] === '(') e = grupo(q); else { const m = t[i] === '-' ? (i++, '−') : ''; e = letras(m + (/\d/.test(t[i] || '') ? sigue(/\d/) : t[i++] || ''), q, /\p{L}/u.test(t[i - 1] || '') ? 'italic' : ''); }
-      exp--; const base = b, y0 = sube ? -Math.max(.36 * h, b.a - .32 * h) : b.d + .12 * h;
-      b = { w: b.w + e.w + .06 * h, a: Math.max(b.a, e.a - y0), d: Math.max(b.d, e.d + y0), pinta(c, x, y) { base.pinta(c, x, y); e.pinta(c, x + base.w + .04 * h, y + y0); } };
+      exp = antes; const previa = b, x0 = inte ? base.w : b.w; if (inte) e = pelada(e); const y0 = inte ? sube ? -(base.a - .1 * h) : base.d + .25 * h : sube ? -Math.max(.36 * h, b.a - .32 * h) : b.d + .12 * h;
+      b = { w: Math.max(b.w, x0 + e.w + .06 * h), a: Math.max(b.a, e.a - y0), d: Math.max(b.d, e.d + y0), pinta(c, x, y) { previa.pinta(c, x, y); e.pinta(c, x + x0 + .04 * h, y + y0); } };
     }
     return b;
   }
@@ -716,7 +726,7 @@ function abrirFicha(l, px, py) {
   ficha = { clave: clave(l), l, n: 0 };
   const f = $('#ficha'); f.hidden = false;
   f.innerHTML = `<div class="fila"><div class="grande ex"></div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><div class="error"></div>
-  <label>${tr`Leído como`}<input type="text" class="leido" spellcheck="false"></label><div class="nums fila"></div><div class="desliza" hidden><label>${tr`Desliza para cambiar el número`}<input type="range"></label></div><div class="acc fila"></div>`;
+  <label>${tr`Leído como`}<input type="text" class="leido" spellcheck="false"></label><div class="nums fila"></div><div class="lados angulo" role="group" aria-label="${tr`Ángulos`}" title="${tr`Cambia toda la pizarra`}" hidden></div><div class="desliza" hidden><label>${tr`Desliza para cambiar el número`}<input type="range"></label></div><div class="acc fila"></div>`;
   f.querySelector('.cerrar').onclick = cerrarFicha;
   const inp = f.querySelector('.leido');
   inp.onchange = () => cambiarLinea(ficha.l, inp.value.trim());
@@ -728,18 +738,23 @@ function abrirFicha(l, px, py) {
   if (l.tipo === 'variable' && ns.length) desliza(0);
   f.style.left = lim(px - 40, 12, innerWidth - 312) + 'px'; f.style.top = lim(py + 26, 60, Math.max(60, innerHeight - f.offsetHeight - 90)) + 'px';
 }
+/** Si la línea depende de medir en grados o radianes, también por una función definida en otra línea. Con «°» el ángulo ya lleva su unidad. */
+const TRIG = /(sin|sen|cos|tan|tg|sec|csc|cot)(?!h)/;
+const conAngulos = l => !l.texto.includes('°') && (TRIG.test(l.texto) || hoja.lineas.some(q => { const m = /^\s*(\p{L})\s*\(\s*\p{L}\s*\)\s*=/u.exec(q.texto); return m && q !== l && TRIG.test(q.texto) && new RegExp(m[1] + "'*\\(").test(l.texto); }));
 function refrescaFicha(l) {
   l = conValor(l); const mal = corregida(l); if (mal) l = { ...l, resultado: l.correccion.sale, exacto: undefined, valor: undefined };
   const f = $('#ficha'); ficha.l = l;
   f.querySelector('.grande').textContent = l.resultado && lindo(deMotor(l.resultado)) || (l.tipo === 'variable' ? `${l.nombre} = ${deMotor(l.valor)}` : l.clase === 'reg' ? tr`Desigualdad o curva` : l.clase === 'int' ? tr`Integral` : l.tipo === 'grafica' ? tr`Función` : tr`Operación`);
   f.querySelector('.error').classList.toggle('corrige', !!mal);
-  if (mal && l.resultado) conFormulas(f.querySelector('.grande'), `$${deMotor(l.resultado)}$`, 23);
+  if ((mal || l.exacta) && l.resultado) conFormulas(f.querySelector('.grande'), `$${deMotor(l.resultado)}$`, 23);
   if (mal) conFormulas(f.querySelector('.error'), deMotor(l.correccion.mensaje), 16); else f.querySelector('.error').textContent = deMotor(l.mensaje) || (l.dudoso ? tr`Había signos dudosos. Revisa cómo lo leí.` : '');
   const i = f.querySelector('.leido'); if (document.activeElement !== i) i.value = l.texto;
   const a = f.querySelector('.acc'); a.innerHTML = '';
   const b = (t, h, k = 'sec') => { const q = document.createElement('button'); q.className = k; q.textContent = t; q.onclick = h; a.append(q); };
   if (l.resultado || l.valor) b(tr`Copiar`, () => navigator.clipboard.writeText(deMotor(l.resultado || l.valor)).then(() => aviso(tr`Copiado`), () => aviso(tr`No se pudo copiar`)));
-  if (l.exacto) b(l.exacta ? tr`En decimal` : l.exacto.includes('π') ? tr`En términos de π` : tr`En fracción`, () => { doc.formas = { ...doc.formas, [clave(l)]: l.exacta ? 'decimal' : 'exacta' }; guardarLuego(); refrescaFicha(l); pintar(); });
+  if (l.exacto) { b('', () => { doc.formas = { ...doc.formas, [clave(l)]: l.exacta ? 'decimal' : 'exacta' }; guardarLuego(); refrescaFicha(l); pintar(); }, 'sec ic'); const q = a.lastChild; q.innerHTML = ico('forma'); q.title = tr`Respuesta en otro formato`; q.setAttribute('aria-label', q.title); }
+  const g = f.querySelector('.angulo'); g.hidden = !conAngulos(l);
+  g.replaceChildren(...[[false, tr`Radianes`], [true, tr`Grados`]].map(([v, t]) => { const q = document.createElement('button'); q.textContent = t; q.setAttribute('aria-pressed', conf.grados === v); q.onclick = () => { if (conf.grados === v) return; conf.grados = v; guardaConf(); if (!$('#ajustes').hidden) panelAjustes(); calcularLuego(0); }; return q; }));
   if (mal || marcada(l)) b(tr`Omitir`, () => omitir(l));
   if (l.apilada && doc.apilado) { const q = doc.apilado === 'vector'; b(q ? tr`Es una combinatoria` : tr`Es un vector`, () => { cerrarFicha(); apilar(q ? 'combinatoria' : 'vector'); }); a.lastChild.title = tr`Cambia toda la pizarra`; }
   if (dibujable(l)) {
@@ -806,6 +821,10 @@ const lindo = t => bonito(t).replace(/([_^])(?:\((-?\d+)\)|(-?\d+)(?![\d.]))/g, 
 function nombresEjes(o) { const e = o.ecs.find(e => e.ejes), [a, b] = !e ? ['x', 'y'] : e.nombre === 'x' ? ['x', e.ejes[0]] : [e.ejes[0], e.nombre]; return [o.nx || a, o.ny || b]; }
 /** Cada cuánto va una marca y cada cuántas lleva número, para que no se pisen. Sin `paso`, o si no caben, automático. */
 function marcas(rango, largo, paso, hueco) { const s = paso / rango * largo; if (!(s >= 4)) return [pasoEje(rango * 420 / largo), 1]; return [paso, hueco > s ? pasoEje(hueco / s * 6) : 1]; }
+/** La ecuación de una gráfica escrita como en un libro, con lo que vale o lo que le pasa. */
+function rotuloEc(e, vale, er, cabe) {
+  const k = formulaEn(e.texto + vale, e.clase === 'prob' ? 20 : 18, cabe); return er ? hilera([k, letrasDe(UI, ' · ' + er, 13)]) : k;
+}
 function pintaGrafica(c, todo) {
   c.fillStyle = conf.oscuro ? '#262628' : '#ffffff'; redondo(c, todo, 12); c.fill(); c.strokeStyle = conf.oscuro ? '#55555a' : '#cfcfd4'; c.lineWidth = 1.2; c.stroke(); c.clip();
   const o = plano(todo); pintaPar(c, todo); c.beginPath(); c.rect(o.x, o.y, o.w, o.h); c.clip();
@@ -831,7 +850,11 @@ function pintaGrafica(c, todo) {
     c.lineWidth = 2.2; for (const [a, b, lleno] of m.puntos || []) { c.beginPath(); c.arc(...L([a, b]), 4.5, 0, 7); c.fillStyle = lleno ? e.c : conf.oscuro ? '#262628' : '#ffffff'; c.fill(); c.stroke(); }
     c.globalAlpha = 1;
   });
-  let fila = 0; o.ecs.forEach((e, i) => { if (e.oculta || e.sinTexto) return; const m = ms[i], er = deMotor(e.error || m?.error), s = lindo(e.texto) + (er ? ' · ' + er : ['int', 'prob'].includes(e.clase) && m?.valor !== undefined ? (e.texto.endsWith('=') ? ' ' : ' = ') + cifra(m.valor) : ''); c.font = `${e.clase === 'prob' ? '600 15' : 13}px ${UI}`; const a = c.measureText(s).width; c.fillStyle = conf.oscuro ? '#262628dd' : '#ffffffdd'; c.fillRect(x + 8, y + h - 26 - fila * 20, a + 8, 19); c.fillStyle = e.c; c.fillText(s, x + 12, y + h - 12 - fila++ * 20); });
+  let pie = y + h - 8; o.ecs.forEach((e, i) => {
+    if (e.oculta || e.sinTexto) return; const m = ms[i], er = deMotor(e.error || m?.error), l = hoja.lineas.find(q => q.exacto && q.ids.some(k => e.ids.includes(k))), q = l && enForma(l);
+    const vale = !er && ['int', 'prob'].includes(e.clase) && m?.valor !== undefined ? (e.texto.endsWith('=') ? '' : ' = ') + (q?.exacta ? q.exacto : cifra(m.valor)) : '', k = rotuloEc(e, vale, er, w - 24);
+    pie -= k.a + k.d + 6; c.fillStyle = conf.oscuro ? '#262628dd' : '#ffffffdd'; c.fillRect(x + 8, pie, k.w + 8, k.a + k.d + 4); c.fillStyle = c.strokeStyle = e.c; k.pinta(c, x + 12, pie + 2 + k.a);
+  });
   if (encima?.id === o.id) {
     const mx = v.x0 + (encima.x - x) / w * (v.x1 - v.x0); let mejor = null;
     o.ecs.forEach((e, i) => { const m = ms[i]; if (!m?.y?.length || m.inv) return; const q = m.y[Math.round((mx - m.q.x0) / (m.q.x1 - m.q.x0) * (m.y.length - 1))]; if (q == null) return; const d = Math.abs(Y(q) - encima.y); if (d < 22 / cam.z && (!mejor || d < mejor.d)) mejor = { d, q, c: e.c }; });
@@ -925,7 +948,7 @@ function pinta3D(c, o) {
   lin([-1, 1, -1], [1.1, 1, -1], `${ej[0]} ${cifra(v.x1)}`, cifra(v.x0)); lin([1, 1, -1], [1, -1.1, -1], `${ej[1]} ${cifra(v.y1)}`); lin([-1, 1, -1], [-1, 1, 1.15], `${o.ecs[0]?.nombre || 'z'} ${cifra(+z1.toPrecision(3))}`); c.globalAlpha = 1;
   caras.sort((a, b) => a.d - b.d); c.lineWidth = .6;
   for (const f of caras) { c.beginPath(); f.p.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fillStyle = f.f; c.fill(); c.strokeStyle = '#0003'; c.stroke(); }
-  o.ecs.forEach((e, i) => { if (e.oculta || e.sinTexto) return; c.font = `13px ${UI}`; c.fillStyle = e.c; c.fillText(lindo(e.texto) + (e.error ? ' · ' + deMotor(e.error) : ''), o.x + 12, o.y + 20 + i * 18); });
+  let alto = o.y + 8; for (const e of o.ecs) { if (e.oculta || e.sinTexto) continue; const k = rotuloEc(e, '', deMotor(e.error), o.w - 24); c.fillStyle = c.strokeStyle = e.c; k.pinta(c, o.x + 12, alto + k.a); alto += k.a + k.d + 6; }
 }
 function vista(o, como, conHito) {
   let v = { ...o.v }; const k = plano(o).h / o.w;
@@ -940,7 +963,7 @@ function vista(o, como, conHito) {
       return pedir('/api/grafica', { clase: e.clase, expr: e.expr, ejes: e.ejes, vars, funs: e.funs, letra: e.letra, grados: conf.grados, monedas: conf.monedas, x0: -10, x1: 10, n: 400 }).then(r => {
         if (r.vista) return parche(o.id, { v: r.vista }, conHito);
         const zona = r.area?.filter(Boolean); if (zona?.length) { const a = zona[0][0], b = zona[zona.length - 1][0], m = Math.abs(b - a) * .4 || 1; v.x0 = Math.min(a, b, 0) - m; v.x1 = Math.max(a, b, 0) + m; }
-        const t = (zona?.length ? zona.map(q => q[1]) : r.y.filter(q => q !== null)).sort((a, b) => a - b); if (t.length) { let a = t[Math.floor(t.length * .05)], b = t[Math.ceil(t.length * .95) - 1]; if (zona?.length) { a = t[0]; b = t[t.length - 1]; } if (a > 0) a = 0; if (b < 0) b = 0; const m = Math.max((b - a) * .15, zona?.length ? (b - a) * .25 || .5 : 1); v.y0 = a - m; v.y1 = b + m; } if (obj(o.id)) parche(o.id, { v }, conHito);
+        const t = (zona?.length ? zona.map(q => q[1]) : r.y.filter(q => q !== null)).sort((a, b) => a - b); if (t.length) { let a = t[Math.floor(t.length * .05)], b = t[Math.ceil(t.length * .95) - 1]; if (zona?.length) { a = t[0]; b = t[t.length - 1]; } if (a > 0) a = 0; if (b < 0) b = 0; const m = Math.max((b - a) * .15, zona?.length ? (b - a) * .25 || .5 : 1); v.y0 = a - m * (zona?.length ? 1.45 : 1); v.y1 = b + m; } if (obj(o.id)) parche(o.id, { v }, conHito);
       }, e => aviso(e.message));
     }
   }
@@ -1415,7 +1438,7 @@ function menuSel() {
   const c = cajaSel(), [x, y] = aPant((c[0] + c[2]) / 2, c[1]), [, y2] = aPant(0, c[3]), w = m.offsetWidth, h = m.offsetHeight; m.style.left = lim(x - w / 2, 12, innerWidth - w - 12) + 'px'; m.style.top = (y - h - 48 > 54 ? y - h - 48 : lim(y2 + 18, 54, innerHeight - h - 84)) + 'px';
 }
 // ---------------------------------------------------------------- El nombre de cada icono
-const CON_ROTULO = '#paleta [title],#opciones [title],#contexto [title],header [title]', rotuloIcono = document.createElement('div');
+const CON_ROTULO = '#paleta [title],#opciones [title],#contexto [title],header [title],#ficha [title]', rotuloIcono = document.createElement('div');
 rotuloIcono.id = 'rotulo'; rotuloIcono.hidden = true; rotuloIcono.setAttribute('aria-hidden', 'true'); document.body.append(rotuloIcono);
 let conRotulo = null, relojRotulo, largo = false;
 function quitaRotulo() { clearTimeout(relojRotulo); if (conRotulo) conRotulo.title ||= conRotulo.dataset.titulo; conRotulo = null; rotuloIcono.hidden = true; }
@@ -1523,6 +1546,9 @@ function hacerPdf(ps) {
 const aUrl = b => new Promise((s, n) => { const f = new FileReader(); f.onload = () => s(f.result); f.onerror = () => n(f.error); f.readAsDataURL(b); });
 /** Un punto que dejó el lápiz al apoyarse no es un dibujo. */
 const roce = o => { const c = caja(o); return Math.max(c[2] - c[0], c[3] - c[1]) < 12; };
+/** «(e-1)/2» y «√(3)/2» como «((a)/(b))», que en LaTeX es una fracción. */
+const TROZO = '(?:[\\d\\p{L}^_·]|√?\\((?:[^()]|\\([^()]*\\))*\\))+', QUEBRADO = new RegExp(`(${TROZO})/(${TROZO})`, 'gu'), sinPar = t => /^\((?:[^()]|\([^()]*\))*\)$/.test(t) ? t.slice(1, -1) : t;
+const enQuebrados = t => t.replace(QUEBRADO, (q, a, b) => `((${sinPar(a)})/(${sinPar(b)}))`);
 /** Lo que hay en la pizarra abierta, en orden de lectura, para pasarlo a LaTeX. */
 function paraLatex(n) {
   const foto = (os, max, m) => claro(() => imagenDe(os, max, m)).toDataURL('image/png'), enPlano = o => !!(o.en && obj(o.en)), v = [], usados = new Set(), graficas = []; let dibujo = false;
@@ -1531,7 +1557,7 @@ function paraLatex(n) {
     // Lo dibujado en un plano ya sale en la imagen del plano.
     if (os.length && os.every(enPlano)) continue;
     // Lo que no se entiende o se leyó con dudas va como se escribió.
-    v.push([l.caja[1], (l.tipo === 'error' || l.tipo === 'duda' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.exacta || l.algebra ? l.resultado.replace(/([\d\p{L}^_]+)\/(?:\(([\d\p{L}^_]+)\)|([\d\p{L}^_]+))/gu, (q, a, b, c) => `((${a})/(${b || c}))`) : l.resultado : null }, l.ids]);
+    v.push([l.caja[1], (l.tipo === 'error' || l.tipo === 'duda' || l.dudoso) && l.letra ? { letra: true, imagen: foto(os, 1400, 10) } : { f: l.texto, vertical: !!l.vertical, ec: l.clase === 'ec', r: sale(l) ? l.exacta || l.algebra ? enQuebrados(l.resultado) : l.resultado : null }, l.ids]);
   }
   const mete = (y, x) => { const i = v.findIndex(q => q[0] > y); v.splice(i < 0 ? v.length : i, 0, [y, x]); };
   for (const o of doc.objetos) {
@@ -1721,7 +1747,7 @@ function panelAjustes() {
   const p = $('#ajustes'); p.hidden = false; p.innerHTML = `<div class="fila"><h2>${tr`Ajustes`}</h2><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div>
   <label>${tr`Idioma`}<select class="idioma">${Object.entries(IDIOMAS).map(([k, t]) => `<option value="${k}" lang="${k}">${t}</option>`).join('')}</select></label>
   <label>${tr`Resultados`}<select data-k="resultados"><option value="insertar">${tr`Escribirlos solos`}</option><option value="sugerir">${tr`Sugerirlos con un botón`}</option></select></label>
-  <label>${tr`Forma de los resultados`}<select data-k="forma"><option value="auto">${tr`Automática`}</option><option value="exacta">${tr`Fracción y π`}</option><option value="decimal">${tr`Decimal`}</option></select></label>
+  <label>${tr`Forma de los resultados`}<select data-k="forma"><option value="auto">${tr`Automática`}</option><option value="exacta">${tr`Exacta`}</option><option value="decimal">${tr`Decimal`}</option></select></label>
   <label>${tr`Ángulos`}<select data-k="grados"><option value="false">${tr`Radianes`}</option><option value="true">${tr`Grados`}</option></select></label>
   <label>${tr`Letra de los resultados`}<select data-k="miLetra"><option value="true">${tr`La mía`}</option><option value="false">${tr`Letra manuscrita`}</option></select></label>
   <label>${tr`Tema`}<select data-k="oscuro"><option value="true">${tr`Oscuro`}</option><option value="false">${tr`Claro`}</option></select></label>

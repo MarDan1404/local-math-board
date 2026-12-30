@@ -405,7 +405,7 @@ impl Mesa<'_> {
         if !cierra && !self.emparentadas(p, q) {
             return Juicio::NoSe;
         }
-        let (sale, exacto) = calculo::escribir(&p.x, p.raices.clone(), usize::MAX);
+        let (sale, exacto) = calculo::escribir(&p.x, p.raices.clone(), usize::MAX, &[]);
         let sale = Some(exacto.filter(|_| !s.contains('.')).unwrap_or(sale));
         // ax + b = c
         if let (Some(k), [w]) = (self.lineal(p), &q.raices[..]) {
