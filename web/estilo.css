@@ -85,7 +85,7 @@ button.pri{background:var(--acento);color:var(--panel);font-weight:600}
 .oscuro button.pri{color:#1c1c1e}
 button.pri:hover{filter:brightness(1.1)}
 button.sec{border:1px solid var(--linea)}
-.quim{display:flex;gap:10px;align-items:center;text-align:left}
+.quim{flex:none;display:flex;padding:8px 10px;gap:10px;align-items:center;text-align:left}
 .quim[hidden]{display:none}
 .quim .i{flex:none}
 .quim small{display:block;color:var(--suave)}
