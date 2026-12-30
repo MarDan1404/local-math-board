@@ -83,7 +83,7 @@ En **Ajustes → Barra de herramientas** también puedes fijarla arriba, junto a
 
 Cada pizarra puede tener varias páginas. Arriba a la derecha, `‹ 1 / 3 ›` pasa de una a otra (también RePág y AvPág) y el botón de la hoja añade una detrás de la abierta (Ctrl+Intro). Al tocar el número se abre la tira de miniaturas, donde se suben, bajan, duplican o eliminan. Una página eliminada deja una copia en `notas/papelera`.
 
-El papel se elige en Ajustes: puntos, cuadrícula, renglones, hexágonos (para química) o liso. Con los hexágonos aparece «Prueba el modo química»: lo que se dibuja se acomoda a ellos (anillos, cadenas en zigzag, enlaces dobles y el círculo del benceno), y la letra se queda como está. Deshacer devuelve el trazo tal como se dibujó. Se comprueba con `node pruebas/quimica.js`.
+El papel se elige en Ajustes: puntos, cuadrícula, renglones, hexágonos (para química) o liso. Con los hexágonos aparece «Prueba el modo química»: lo que se dibuja se acomoda a ellos (anillos, cadenas en zigzag, enlaces dobles y el círculo del benceno), y la letra se queda como está. Si el lápiz se mantiene quieto al final, la rama conserva su ángulo y su largo, unida al vértice del que sale. Deshacer devuelve el trazo tal como se dibujó. Se comprueba con `node pruebas/quimica.js`.
 Cada página tiene su propio deshacer, y sus variables no pasan a las demás. El PDF, las imágenes y el LaTeX llevan todas las páginas; el PNG de Ajustes y la impresión, solo la abierta.
 
 En **Mis pizarras** están las carpetas: se crean, se renombran y se quitan ahí. El icono de carpeta junto a cada pizarra la mueve. Quitar una carpeta no borra sus pizarras.
