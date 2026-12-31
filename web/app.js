@@ -1660,12 +1660,12 @@ function datos(mini = true) { if (mini) hacerMini(); return { ...doc, fecha: Dat
 async function guardar() {
   clearTimeout(relojG); if (!sucio) return true; sucio = false;
   try { await pedir('/api/pizarra/' + doc.id, datos()); if (!sucio) $('#estado').textContent = tr`Guardado`; globalThis.alGuardar?.(); const m = $('#paginas [aria-current] i'); if (m) m.style.backgroundImage = miniDe(doc.pagina || 0) && `url(${miniDe(doc.pagina || 0)})`; $('#aviso').dataset.g && ($('#aviso').hidden = true, delete $('#aviso').dataset.g); return true; }
-  catch { sucio = true; $('#estado').textContent = tr`Sin guardar`; aviso(WEB ? tr`El navegador no deja guardar. No cierres esta pestaña: conserva tus cambios.` : tr`No se puede guardar. Abre otra vez Local Math Board; esta ventana conserva tus cambios.`, true); $('#aviso').dataset.g = 1; relojG = setTimeout(guardar, 5000); return false; }
+  catch { sucio = true; $('#estado').textContent = tr`Sin guardar`; aviso(WEB ? tr`El navegador no deja guardar. No cierres esta pestaña: conserva tus cambios.` : tr`No se puede guardar. Abre otra vez Check Board; esta ventana conserva tus cambios.`, true); $('#aviso').dataset.g = 1; relojG = setTimeout(guardar, 5000); return false; }
 }
 // El aviso de cierre de Edge solo admite 64 kB; si hay más sin guardar, se guarda y se pide confirmar el cierre.
 addEventListener('beforeunload', e => { if (sucio && JSON.stringify(datos(false)).length > 6e4) { guardar(); e.preventDefault(); } });
 addEventListener('pagehide', () => { if (sucio) WEB ? puente.rescate(doc.id, datos(false)) : navigator.sendBeacon('/api/pizarra/' + doc.id, JSON.stringify(datos(false))); });
-function estrenar(d) { doc = { correcciones: {}, objetos: [], carpeta: '', ...d }; if (doc.paginas) doc.pagina = lim(doc.pagina | 0, 0, doc.paginas.length - 1); doc.objetos = anclar(doc.objetos); vez++; atras = []; adelante = []; sel.clear(); hoja = { lineas: [], altura: 40 }; visto.clear(); cerrarFicha(); menuSel(); $('#nombre').value = doc.nombre; localStorage.ultima = doc.id; document.title = doc.nombre + ' · Local Math Board'; botones(); $('#estado').textContent = ''; tira(); verTodo(); calcularLuego(0); }
+function estrenar(d) { doc = { correcciones: {}, objetos: [], carpeta: '', ...d }; if (doc.paginas) doc.pagina = lim(doc.pagina | 0, 0, doc.paginas.length - 1); doc.objetos = anclar(doc.objetos); vez++; atras = []; adelante = []; sel.clear(); hoja = { lineas: [], altura: 40 }; visto.clear(); cerrarFicha(); menuSel(); $('#nombre').value = doc.nombre; localStorage.ultima = doc.id; document.title = doc.nombre + ' · Check Board'; botones(); $('#estado').textContent = ''; tira(); verTodo(); calcularLuego(0); }
 async function abrirPizarra(id) { if (!await guardar()) return; try { estrenar({ ...await pedir('/api/pizarra/' + id), id }); $('#lateral').hidden = true; } catch (e) { aviso(tr`No se pudo abrir: ` + e.message); } }
 /** «2026-12-23-h14m55s33», el nombre de una pizarra hasta que se le ponga otro. */
 const fechaHora = (d = new Date(), n = v => String(v).padStart(2, '0')) => `${d.getFullYear()}-${n(d.getMonth() + 1)}-${n(d.getDate())}-h${n(d.getHours())}m${n(d.getMinutes())}s${n(d.getSeconds())}`;
@@ -1968,7 +1968,7 @@ $('#b-deshacer').onclick = () => deshacer(atras, adelante); $('#b-rehacer').oncl
 $('#b-ant').innerHTML = ico('izq'); $('#b-sig').innerHTML = ico('der'); $('#b-pagn').innerHTML = ico('pagM');
 $('#b-ant').onclick = () => pasar(() => irPagina((doc.pagina || 0) - 1)); $('#b-sig').onclick = () => pasar(() => irPagina((doc.pagina || 0) + 1)); $('#b-pagn').onclick = () => pasar(() => nuevaPagina()); $('#b-pag').onclick = () => { conf.paginas = !conf.paginas; guardaConf(); tira(); };
 $('#b-mas').onclick = () => zoom(1.25); $('#b-menos').onclick = () => zoom(.8); $('#b-zoom').onclick = verTodo;
-$('#nombre').onchange = e => { doc.nombre = e.target.value.trim() || fechaHora(); e.target.value = doc.nombre; document.title = doc.nombre + ' · Local Math Board'; guardarLuego(); };
+$('#nombre').onchange = e => { doc.nombre = e.target.value.trim() || fechaHora(); e.target.value = doc.nombre; document.title = doc.nombre + ' · Check Board'; guardarLuego(); };
 $('#archivo').onchange = e => { subir([...e.target.files]); e.target.value = ''; };
 setInterval(() => pedir('/api/vivo').catch(() => { }), 30000);
 (async () => {

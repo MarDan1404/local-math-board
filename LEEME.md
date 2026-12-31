@@ -1,6 +1,8 @@
-# Local Math Board
+# Check Board
 
-Pizarra matemática local. Abre `Local Math Board.exe`: arranca un servidor que solo escucha en este equipo
+Antes se llamaba Local Math Board. La dirección web, el repositorio y los nombres internos (`local-math-board`) siguen igual, para no romper enlaces ni separar a nadie de sus pizarras.
+
+Pizarra matemática local. Abre `Check Board.exe`: arranca un servidor que solo escucha en este equipo
 (`127.0.0.1:7117`) y muestra la pizarra en una ventana de Edge. Se cierra sola 5 minutos después de cerrar la ventana.
 
 - `modelo/`: lector de letra (pix2text-mfr-1.5, licencia MIT). El `.exe` debe estar junto a esta carpeta.
@@ -95,7 +97,7 @@ El menú radial «Math Board» de Wacom Center usa los de fábrica: P, E, M, V, 
 
 ## Compartir
 
-`para compartir/Local Math Board.zip` lleva el programa, el lector y una guía, sin tus pizarras. Es una foto del día en que se creó: hay que rehacerlo tras cada versión nueva.
+`para compartir/Check Board.zip` lleva el programa, el lector y una guía, sin tus pizarras. Es una foto del día en que se creó: hay que rehacerlo tras cada versión nueva.
 
 ## Compilar y probar
 
@@ -107,7 +109,7 @@ El menú radial «Math Board» de Wacom Center usa los de fábrica: P, E, M, V, 
 La segunda orden mide el lector con letra sintética (`node pruebas/genera.js > pruebas/letra.json` y
 `node pruebas/genera.js nuevos > pruebas/nuevos.json` la regeneran) y con trazos reales (`pruebas/real*.json`; `pruebas/integrales.json`, `pruebas/absolutos.json` y `pruebas/calculo.json` combinan esos trazos).
 `PIZARRA_PUERTO=7118` arranca una copia de prueba sin tocar la que está en uso.
-Después de compilar, copia `target/release/local-math-board.exe` como `Local Math Board.exe`.
+Después de compilar, copia `target/release/local-math-board.exe` como `Check Board.exe`.
 
 ## Idioma
 

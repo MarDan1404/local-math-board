@@ -13,10 +13,12 @@ jobs:
       - run: cargo build --release --locked --target x86_64-pc-windows-gnu
       - shell: pwsh
         run: |
-          $d = 'zip/Local Math Board'; New-Item -ItemType Directory "$d/modelo" | Out-Null
-          Copy-Item target/x86_64-pc-windows-gnu/release/local-math-board.exe "$d/Local Math Board.exe"
+          $d = 'zip/Check Board'; New-Item -ItemType Directory "$d/modelo" | Out-Null
+          Copy-Item target/x86_64-pc-windows-gnu/release/local-math-board.exe "$d/Check Board.exe"
           Copy-Item modelo/* "$d/modelo"; Copy-Item web-publicada/modelo/*.onnx "$d/modelo"
           Set-Content "$d/LEE ESTO PRIMERO.txt" (Get-Content guia.txt) -Encoding utf8BOM
-          Compress-Archive $d Local-Math-Board.zip
-          gh release create $env:GITHUB_REF_NAME Local-Math-Board.zip --title "Local Math Board $env:GITHUB_REF_NAME" --notes "Descarga Local-Math-Board.zip, descomprímelo entero y abre «Local Math Board.exe». Windows puede avisar de que no conoce el programa, porque no tiene firma digital."
+          Compress-Archive $d Check-Board.zip
+          # El nombre antiguo sigue saliendo: lo piden los enlaces y los programas de antes del cambio de nombre.
+          Copy-Item Check-Board.zip Local-Math-Board.zip
+          gh release create $env:GITHUB_REF_NAME Check-Board.zip Local-Math-Board.zip --title "Check Board $env:GITHUB_REF_NAME" --notes "Descarga Check-Board.zip (Local-Math-Board.zip es lo mismo, con el nombre anterior), descomprímelo entero y abre «Check Board.exe». Windows puede avisar de que no conoce el programa, porque no tiene firma digital."
         env: { GH_TOKEN: '${{ github.token }}' }

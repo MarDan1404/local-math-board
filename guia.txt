@@ -1,10 +1,10 @@
-LOCAL MATH BOARD
+CHECK BOARD (antes Local Math Board)
 Pizarra para escribir matemáticas a mano. Lee lo que escribes, calcula y grafica.
 
 CÓMO EMPEZAR
 1. Descomprime el ZIP entero: clic derecho > "Extraer todo".
    Si abres el programa desde dentro del ZIP, no leerá tu letra.
-2. Pon la carpeta donde quieras (Escritorio o Documentos) y abre "Local Math Board.exe".
+2. Pon la carpeta donde quieras (Escritorio o Documentos) y abre "Check Board.exe".
    La carpeta "modelo" tiene que quedarse junto al programa.
 3. Windows puede avisar de que no conoce el programa, porque no tiene firma digital.
    Si te fías de quien te lo pasó: "Más información" > "Ejecutar de todas formas".
@@ -37,7 +37,8 @@ Si quieres tenerlas también en otras computadoras, entra con Google en "Mis piz
 Las que ya tenías siguen en "Local" hasta que pulses "Fusionar con la nube".
 Para guardar en la nube, quien administra la pizarra recibe tu correo y lo aprueba.
 Versión web: https://mardan1404.github.io/local-math-board/
-Para pasar a una versión nueva, conserva esa carpeta.
+Para pasar a una versión nueva, copia tus carpetas "notas" y "documentos" junto a "Check Board.exe".
+La versión anterior, "Local Math Board.exe", ciérrala antes de abrir la nueva.
 
 OPCIONAL
 - "Documento LaTeX" necesita MiKTeX instalado. El PDF tal como está escrito, no.

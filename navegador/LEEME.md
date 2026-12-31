@@ -10,7 +10,7 @@ El repositorio no lleva el modelo (`modelo/*.onnx`) ni la letra real de las prue
 ## Para publicar una versión nueva
 
 - **Código**: `git push`.
-- **Programa de Windows**: `git tag v1.1` y `git push origin v1.1`. GitHub lo compila y lo deja en Releases; el enlace de descarga de la web siempre da el último.
+- **Programa de Windows**: `git tag v1.1` y `git push origin v1.1`. GitHub lo compila y lo deja en Releases; el enlace de descarga de la web siempre da el último. Va antes que la web, que enlaza a `Check-Board.zip`.
 - **Web**: construirla, y desde `publicar/` subir su contenido a la rama `gh-pages`:
   `git worktree add ../pizarra-web gh-pages` (una vez), copiar `publicar/` encima, y allí `git add -A`, `git commit` y `git push`.
 

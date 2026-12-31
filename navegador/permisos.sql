@@ -14,7 +14,7 @@ alter table public.solicitudes enable row level security;
 revoke all on public.solicitudes from anon, authenticated;
 
 -- Un correo por persona; si nadie responde, se repite como mucho cada 3 días.
-create function public.pedir_permiso() returns text language plpgsql security definer set search_path = '' as $$
+create or replace function public.pedir_permiso() returns text language plpgsql security definer set search_path = '' as $$
 declare s public.solicitudes; clave text; admin text;
 begin
   if public.aprobado() then return 'si'; end if;
@@ -33,8 +33,8 @@ begin
     url := 'https://api.resend.com/emails',
     headers := jsonb_build_object('Authorization', 'Bearer ' || clave, 'Content-Type', 'application/json'),
     body := jsonb_build_object(
-      'from', 'Local Math Board <onboarding@resend.dev>', 'to', admin,
-      'subject', 'Permiso para Local Math Board',
+      'from', 'Check Board <onboarding@resend.dev>', 'to', admin,
+      'subject', 'Permiso para Check Board',
       'text', s.correo || E' pide permiso para guardar sus pizarras en la nube.\n\nAprobar o rechazar:\nhttps://mardan1404.github.io/local-math-board/permiso.html#' || s.ficha));
   return 'espera';
 end $$;
