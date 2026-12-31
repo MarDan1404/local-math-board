@@ -136,7 +136,7 @@ function toca(o, x, y, r) {
 }
 const encontrar = (x, y, f = () => true) => { for (let i = doc.objetos.length; i--;) if (f(doc.objetos[i]) && toca(doc.objetos[i], x, y, 6 / cam.z)) return doc.objetos[i]; };
 /** Lo que se elige con `o`: su grupo y, si es una molécula, lo escrito en ella. */
-function ampliar(o) { const os = o.g ? doc.objetos.filter(q => q.g === o.g) : [o]; return [...os.map(q => q.id), ...o.enl ? rotulos(os) : []]; }
+function ampliar(o) { const os = o.g ? doc.objetos.filter(q => q.g === o.g) : [o]; return [...os.map(q => q.id), ...QUI && os.some(q => q.enl) ? QUI.rotulos(os.filter(q => q.enl)) : []]; }
 const cajaSel = () => { const os = [...sel].map(obj), v = aLaVista(os); return unirCajas(v.length ? v : os.map(caja)); };
 
 /** Aplica escala, giro y desplazamiento: q = (q-c)·e girado r, + c + d. */
@@ -201,7 +201,7 @@ function medir() {
 }
 function fondo(c, v) {
   if (conf.fondo === 'liso') return;
-  let p = { renglones: 48, puntos: 28, hexagonos: quimica() ? LADO : 28 }[conf.fondo] || 24;
+  let p = { renglones: 48, puntos: 28, hexagonos: quimica() ? QUI.LADO : 28 }[conf.fondo] || 24;
   while (p * cam.z < 11) p *= conf.fondo === 'cuadros' ? 5 : 2;
   c.strokeStyle = c.fillStyle = conf.oscuro ? '#ffffff' : '#000000';
   const x0 = Math.floor(v[0] / p) * p, y0 = Math.floor(v[1] / p) * p;
@@ -247,7 +247,7 @@ function rutaTrazo(p, w, marca, k) {
   return r;
 }
 function pintaTrazo(c, o) {
-  let r = rutas.get(o); if (!r) rutas.set(o, r = rutaTrazo(o.p, o.w, o.m, o.k));
+  let r = rutas.get(o); if (!r) { r = o.esp && QUI ? QUI.ruta(o) : rutaTrazo(o.p, o.w, o.m, o.k); if (!o.esp || QUI) rutas.set(o, r); }
   if (o.m) { c.globalAlpha = .38; c.strokeStyle = tinta(o.c); c.lineWidth = o.w; c.lineCap = c.lineJoin = 'round'; c.stroke(r); c.globalAlpha = 1; }
   else { c.fillStyle = o.k === 'lapiz' ? grano(c, tinta(o.c)) : tinta(o.c); c.fill(r); }
 }
@@ -398,7 +398,8 @@ async function calcular() {
   calculando = true; const lento = setTimeout(() => $('#estado').textContent = tr`Leyendo…`, 500);
   const v = vez, corrigiendo = conf.corregir;
   try {
-    const escrito = rotulos(), trazos = doc.objetos.filter(o => o.t === 'trazo' && !o.m && !o.fig && !escrito.has(o.id) && aLaVista([o]).length).map(o => { const p = []; for (let i = 0; i < o.p.length; i += 3) p.push(o.p[i], o.p[i + 1]); return { id: o.id, p }; });
+    if (!QUI && (conf.quimica && conf.fondo === 'hexagonos' || doc.objetos.some(o => o.enl || o.esp))) await cargarQuimica();
+    const escrito = QUI ? QUI.rotulos() : new Set(), trazos = doc.objetos.filter(o => o.t === 'trazo' && !o.m && !o.fig && !escrito.has(o.id) && aLaVista([o]).length).map(o => { const p = []; for (let i = 0; i < o.p.length; i += 3) p.push(o.p[i], o.p[i + 1]); return { id: o.id, p }; });
     if (corrigiendo) { revisando = porRevisar(trazos.map(t => t.id)); pintar(); }
     const textos = [];
     for (const o of doc.objetos) {
@@ -407,8 +408,9 @@ async function calcular() {
     }
     const r = await pedir('/api/hoja', { trazos, textos, correcciones: doc.correcciones, apilado: doc.apilado, corregir: corrigiendo, grados: conf.grados, monedas: conf.monedas });
     if (v !== vez) return;
-    revisados = new Set(corrigiendo ? trazos.map(t => t.id) : []); hoja = r; enlazar(); aprender();
+    revisados = new Set(corrigiendo ? trazos.map(t => t.id) : []); r.mols = hoja.mols; hoja = r; enlazar(); aprender();
     if (!$('#ficha').hidden && ficha.clave) { const l = r.lineas.find(q => clave(q) === ficha.clave); l ? refrescaFicha(l) : cerrarFicha(); }
+    if (QUI) await QUI.revisa();
   } catch (e) { aviso(e.message); }
   finally { clearTimeout(lento); calculando = false; if (!pendiente || v !== vez) revisando = []; if ($('#estado').textContent === tr`Leyendo…`) $('#estado').textContent = sucio ? tr`Guardando…` : tr`Guardado`; if (pendiente) { pendiente = false; calcular(); } pintar(); }
 }
@@ -554,7 +556,7 @@ function conValor(l) {
 /** Si el resultado de la línea se ve escrito en la pizarra. */
 const sale = l => l.tipo === 'resultado' && seResuelve(l) && (conf.resultados !== 'sugerir' || (doc.aceptadas || []).includes(clave(l)));
 function pintaMate(c) {
-  zonas = []; const ve = conf.resolver.todo; if (!ve && !conf.corregir) return; const malas = [];
+  zonas = []; const ve = conf.resolver.todo; if (!ve && !conf.corregir && !quimica()) return; const malas = [];
   const acento = conf.oscuro ? '#ffb340' : '#c96a00', ahora = performance.now(); let animando = false; const vivas = new Set();
   for (let l of hoja.lineas) {
     if (l.ids[0].startsWith('ec:') || l.ids.some(i => sel.has(i.split(':')[0]) && mat) || l.ids.some(i => !obj(i.split(':')[0]))) continue;
@@ -584,6 +586,7 @@ function pintaMate(c) {
   // Al final, para que los mensajes no tapen los botones de las demás líneas.
   if (conf.corregir) for (const q of revisando) pastilla(c, q, tr`Revisando…`, true);
   for (const onda of [true, false]) for (const l of malas) corrige(c, l, vivas, ahora, onda);
+  if (quimica()) QUI.pinta(c, vivas, ahora);
   for (const k of visto.keys()) if (!vivas.has(k)) visto.delete(k);
   if (animando) pintar();
 }
@@ -736,6 +739,7 @@ function igualEn(x, y) {
 /** Lo que es «5 sobre 2» entre paréntesis en toda esta pizarra: 'vector' o 'combinatoria'. */
 function apilar(que) { doc.apilado = que; cambio(); calcularLuego(0); }
 function usarZona(z, e) {
+  if (z.l.mol && !z.hace) return QUI.abrir(z.l.mol, e.clientX, e.clientY);
   if (z.hace === 'graficar') return doc.objetos.some(o => o.t === 'grafica' && o.ecs.some(q => q.ids.some(i => z.l.ids.includes(i)))) || graficar(z.l);
   if (z.hace === 'resolver') { doc.aceptadas = [...(doc.aceptadas || []), clave(z.l)]; guardarLuego(); return pintar(); }
   if (z.hace === 'omitir') return omitir(z.l);
@@ -1151,7 +1155,7 @@ const punto = e => aMundo(e.clientX, e.clientY);
 function presion(e) { return e.pointerType === 'pen' ? lim(e.pressure || .3, .05, 1) : .5; }
 lienzo.addEventListener('contextmenu', e => e.preventDefault());
 lienzo.addEventListener('pointerdown', e => {
-  lienzo.focus(); terminarTexto(); $('#opciones').hidden = true;
+  lienzo.focus(); terminarTexto(); if (util !== 'quim' || $('#opciones').dataset.mas) $('#opciones').hidden = true;
   // Tocar fuera del menú circular solo lo cierra.
   if (!$('#radial').hidden) { $('#radial').hidden = true; return; }
   clearTimeout(relojRadial); relojRadial = setTimeout(() => accion && accion.id === e.pointerId && mantener(accion), 600);
@@ -1178,6 +1182,7 @@ lienzo.addEventListener('pointerdown', e => {
   if (util === 'texto') { accion = { ...base, tipo: 'nada' }; const o = encontrar(x, y, q => q.t === 'texto'); return setTimeout(() => editar(o || { id: nid(), t: 'texto', x, y: y - 24, w: 20, h: 40, tam: 30, texto: '', c: color }, !o)); }
   if (util === 'nota') { const o = { id: nid(), t: 'nota', x: x - 80, y: y - 80, w: 160, h: 160, texto: '', c: NOTAS[0] }; accion = { ...base, tipo: 'nada' }; anadir(o); elegir('sel'); sel = new Set([o.id]); menuSel(); return setTimeout(() => editar(o)); }
   if (util === 'figura' || util === 'flecha') { accion = { ...base, tipo: util, o: util === 'flecha' ? encontrar(x, y, esCaja) : null }; return; }
+  if (util === 'quim') { accion = { ...base, tipo: 'quim', p: [x, y, .5] }; return cerrarFicha(); }
   // Selección
   if (sel.size) {
     const c = cajaSel(), i = asas(c).findIndex(a => Math.hypot(a[0] - x, a[1] - y) < 13 / cam.z);
@@ -1217,10 +1222,11 @@ lienzo.addEventListener('pointermove', e => {
       return pintaViva();
     }
     case 'goma': return borrar(x, y);
+    case 'quim': return QUI.mueve(a, x, y);
     case 'par': return moverPar(a.q, x, y);
     case 'marco': case 'figura': case 'recorte': marco = [Math.min(a.x, x), Math.min(a.y, y), Math.max(a.x, x), Math.max(a.y, y)]; if (a.tipo === 'figura' && e.shiftKey) { const l = Math.max(marco[2] - marco[0], marco[3] - marco[1]); marco[2] = marco[0] + l; marco[3] = marco[1] + l; } return pintar();
     case 'flecha': cv.setTransform(1, 0, 0, 1, 0, 0); limpiaViva(); mundoViva(); pintaObjeto(cv, { t: 'flecha', a: { x: a.x, y: a.y }, b: { x, y }, c: color, w: 3 }); return;
-    case 'mover': if (Math.hypot(e.clientX - a.px, e.clientY - a.py) > 4 || mat) { const [u, v] = quimica() && [...sel].some(i => obj(i)?.enl) ? centroHex(dx, dy) : [dx, dy]; mat = { cx: 0, cy: 0, dx: u, dy: v }; $('#contexto').hidden = true; pintar(); } return;
+    case 'mover': if (Math.hypot(e.clientX - a.px, e.clientY - a.py) > 4 || mat) { const [u, v] = quimica() && [...sel].some(i => obj(i)?.enl) ? QUI.centroHex(dx, dy) : [dx, dy]; mat = { cx: 0, cy: 0, dx: u, dy: v }; $('#contexto').hidden = true; pintar(); } return;
     case 'girar': { const mx = (a.c[0] + a.c[2]) / 2, my = (a.c[1] + a.c[3]) / 2; let r = Math.atan2(y - my, x - mx) + Math.PI / 2; const g = Math.PI / 4, q = Math.round(r / g) * g; if (Math.abs(q - r) < .07) r = q; mat = { cx: mx, cy: my, dx: 0, dy: 0, r }; return pintar(); }
     case 'escalar': {
       const c = a.c, X = a.i === 0 || a.i === 3, Y = a.i < 2, fx = X ? c[2] : c[0], fy = Y ? c[3] : c[1], u = obj([...sel][0]);
@@ -1293,7 +1299,7 @@ function poligono(q, k, s) {
   return e;
 }
 /** La figura cerrada a la que se parece el trazo `p` (círculo, elipse o polígono de 3 a 6 lados) como lista de vértices o puntos, o null. */
-function figuraDe(p) {
+function figuraDe(p, lados = quimica() ? QUI.LADOS : [3, 4, 5, 6]) {
   let q = []; for (let i = 0; i < p.length; i += 3) q.push([p[i], p[i + 1]]);
   const c = unirCajas(q.map(a => [...a, ...a])); if (q.length < 8 || Math.hypot(c[2] - c[0], c[3] - c[1]) * cam.z < 50) return null;
   // Cierra la vuelta por donde el principio y el final pasan más cerca, y quita lo que sobra.
@@ -1306,10 +1312,10 @@ function figuraDe(p) {
   const s = Math.sqrt(Math.abs(A)), h = Math.hypot(xx - yy, 2 * xy), error = f => Math.sqrt(q.reduce((t, a) => t + f(a) ** 2, 0) / 72) / s;
   let a = 2 * Math.sqrt((xx + yy + h) / 2), b = 2 * Math.sqrt(Math.max(0, xx + yy - h) / 2), an = Math.atan2(2 * xy, xx - yy) / 2;
   const eE = error(([u, v]) => { u -= x; v -= y; const m = u * Math.cos(an) + v * Math.sin(an), o = v * Math.cos(an) - u * Math.sin(an); return Math.hypot(u, v) * (1 - 1 / (Math.hypot(m / a, o / b) || 1)); });
-  const ps = [3, 4, 5, 6].map(k => poligono(q, k, s)).filter(Boolean).map(v => ({ v, e: error(([m, o]) => Math.min(...v.map((w, i) => distSeg(m, o, w, v[(i + 1) % v.length])))) }));
-  const min = Math.min(...ps.map(f => f.e)), pol = ps.find(f => f.e < Math.max(.03, min * 1.4));
+  const ps = lados.map(k => poligono(q, k, s)).filter(Boolean).map(v => ({ v, e: error(([m, o]) => Math.min(...v.map((w, i) => distSeg(m, o, w, v[(i + 1) % v.length])))) }));
+  const min = Math.min(...ps.map(f => f.e)), pol = ps.find(f => f.v.length > 6 && ps.every(g => g === f || f.e < g.e * .75)) || ps.find(f => f.e < Math.max(.03, min * 1.4));
   figuraDe.err = { eE, ps: ps.map(f => [f.v.length, f.e]) };
-  if (eE < .05 && !(min < eE * .7)) {
+  if (eE < .05 && !(min < eE * (pol?.v.length > 6 ? .95 : .7))) {
     if (b / a > .8) a = b = Math.sqrt(a * b); else for (const g of [0, Math.PI / 2]) if (Math.abs(giro(an, g)) < .21) an = g;
     const n = Math.max(32, Math.ceil(a * cam.z / 2)); return { curva: true, v: Array.from({ length: n }, (_, i) => { const t = 2 * Math.PI * i / n; return [x + a * Math.cos(t) * Math.cos(an) - b * Math.sin(t) * Math.sin(an), y + a * Math.cos(t) * Math.sin(an) + b * Math.sin(t) * Math.cos(an)]; }) };
   }
@@ -1350,9 +1356,10 @@ function soltar(e) {
     // Soltar sin haberse movido deja el menú abierto para tocar una opción.
     case 'radial': if (!quieto) opcionEn(e)?.click(); return;
     case 'zona': usarZona(a.z, e); break;
+    case 'quim': QUI.suelta(a, x, y, quieto); break;
     case 'tinta': {
       limpiaViva(); const o = { id: nid(), t: 'trazo', p: a.p, ...estiloTrazo(), ...(a.fig && { fig: 1 }) };
-      if (util === 'laser') { laser.push({ o, t: performance.now() }); animaLaser(); } else { anadir(o); if (quimica()) acomodar(o.id, a.recta); } break;
+      if (util === 'laser') { laser.push({ o, t: performance.now() }); animaLaser(); } else { anadir(o); if (quimica()) QUI.acomodar(o.id, a.recta); } break;
     }
     case 'marco': { if (marco) for (const o of doc.objetos) { const [c] = aLaVista([o]); if (c && c[0] >= marco[0] && c[1] >= marco[1] && c[2] <= marco[2] && c[3] <= marco[3]) ampliar(o).forEach(i => sel.add(i)); } break; }
     case 'figura': { const m = quieto || !marco ? [a.x - 70, a.y - 55, a.x + 70, a.y + 55] : marco, o = { id: nid(), t: 'figura', f: figura, x: m[0], y: m[1], w: Math.max(12, m[2] - m[0]), h: Math.max(12, m[3] - m[1]), c: color, texto: '' }; anadir(o); elegir('sel'); sel = new Set([o.id]); break; }
@@ -1483,7 +1490,7 @@ document.addEventListener('contextmenu', e => { if (largo || e.pointerType === '
 function quitarSel() { if (!sel.size) return; poner(doc.objetos.filter(o => !sel.has(o.id) && !sel.has(o.en) && !(o.t === 'flecha' && [o.a.id, o.b.id].some(i => sel.has(i))))); sel.clear(); cerrarFicha(); menuSel(); }
 function pegarObjetos(os, en) {
   const ids = new Map(os.map(o => [o.id, nid()])), gs = new Map(), c = unirCajas(os.map(caja)), d = en ? [en[0] - (c[0] + c[2]) / 2, en[1] - (c[1] + c[3]) / 2] : [24, 24],
-    [dx, dy] = !quimica() || !os.some(o => o.enl) ? d : en ? centroHex(...d) : [ANCHO, 0];
+    [dx, dy] = !quimica() || !os.some(o => o.enl) ? d : en ? QUI.centroHex(...d) : [QUI.ANCHO, 0];
   const punta = e => ({ x: e.x, y: e.y, ...(ids.has(e.id) ? { id: ids.get(e.id) } : {}) });
   const n = os.map(o => { const q = transformar(o.t === 'flecha' ? { ...o, a: punta(o.a), b: punta(o.b) } : o, { cx: 0, cy: 0, dx, dy }); q.id = ids.get(o.id); q.en = ids.get(o.en); if (o.g) { if (!gs.has(o.g)) gs.set(o.g, nid()); q.g = gs.get(o.g); } if (o.padre) q.padre = ids.get(o.padre) || o.padre; if (o.t === 'grafica') q.ecs = o.ecs.map((e, i) => e.manual ? { ...e, ids: [`ec:${q.id}:${i}`] } : { ...e, ids: e.ids.map(k => ids.get(k) || k) }); return q; });
   anadir(...n); elegir('sel'); sel = new Set(n.filter(o => !o.en).map(o => o.id)); menuSel(); pintar();
@@ -1507,7 +1514,7 @@ async function subir(fs, en = aMundo(innerWidth / 2, innerHeight / 2)) {
 function verPdf(o) { const v = $('#visor'); v.hidden = false; v.innerHTML = `<div class="fila" style="padding:8px 12px"><b class="ex"></b><button class="ic" aria-label="${tr`Cerrar PDF`}">${ico('x')}</button></div><iframe title="PDF"></iframe>`; v.querySelector('b').textContent = o.texto; v.querySelector('iframe').src = o.url; v.querySelector('button').onclick = () => { v.hidden = true; v.innerHTML = ''; }; }
 function imagenDe(os, max, margen = 40) {
   const l = document.createElement('canvas'), g = l.getContext('2d'), s = sel, zz = zonas, hh = hoja, vv = visto, cr = conf.resolver, ids = new Set(os.map(o => o.id)), pinta = () => visibleTodo(g, [-1 / 0, -1 / 0, 1 / 0, 1 / 0], os, true);
-  hoja = { ...hoja, lineas: hoja.lineas.filter(q => sale(conValor(q)) && q.ids.every(i => ids.has(i.split(':')[0]))) }; const ya = hoja.lineas.map(conValor).map(q => [clave(q) + (q.vivo ? 'vivo' : q.resultado), 0]); visto = new Map(ya);
+  hoja = { ...hoja, lineas: hoja.lineas.filter(q => sale(conValor(q)) && q.ids.every(i => ids.has(i.split(':')[0]))), mols: QUI?.seEnsena() ? (hoja.mols || []).filter(m => m.os.every(o => ids.has(o.id))).map(m => ({ ...m, malos: m.formula ? [] : m.malos, motivo: null, fijo: 1 })).filter(m => m.formula) : [] }; const ya = hoja.lineas.map(conValor).map(q => [clave(q) + (q.vivo ? 'vivo' : q.resultado), 0]); visto = new Map(ya);
   // Los botones «Insertar gráfica» son de la pantalla, no del dibujo.
   conf.resolver = { ...cr, graficas: false }; sel = new Set();
   try {
@@ -1768,112 +1775,12 @@ function tira() {
 }
 
 // ---------------------------------------------------------------- Modo química
-// Sobre el papel hexagonal, los trazos se acomodan a los lados de los hexágonos. Cada lado es un enlace, un trazo recto marcado con `enl`.
-// shortcut: solo hay enlaces a 120°, los del papel; el ciclopentano o el ciclobutano se quedan como se dibujan. Harían falta otras plantillas.
-/** El lado del hexágono con el modo puesto: el doble que el del papel, para que el dibujo sea mayor que la letra y siga cayendo sobre él sin el modo. */
-const LADO = 56, ANCHO = LADO * Math.sqrt(3);
-const quimica = () => !!conf.quimica && conf.fondo === 'hexagonos';
-const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-/** El centro del hexágono en el que cae (x, y). */
-function centroHex(x, y) {
-  const j = Math.round(y / LADO / 1.5);
-  return [j - 1, j, j + 1].map(j => [(Math.round(x / ANCHO - (j & 1) / 2) + (j & 1) / 2) * ANCHO, j * 1.5 * LADO]).reduce((a, b) => dist(b, [x, y]) < dist(a, [x, y]) ? b : a);
-}
-const verticesHex = c => [0, 1, 2, 3, 4, 5].map(k => [c[0] + LADO * Math.sin(k * Math.PI / 3), c[1] - LADO * Math.cos(k * Math.PI / 3)]);
-/** Los tres vértices unidos a `v` por un lado. */
-function vecinosHex(v) { const s = dist(centroHex(v[0], v[1] + LADO), [v[0], v[1] + LADO]) < 1 ? 1 : -1; return [[0, -LADO], [ANCHO / 2, LADO / 2], [-ANCHO / 2, LADO / 2]].map(d => [v[0] + s * d[0], v[1] + s * d[1]]); }
-/** Si ya hay un enlace de `a` a `b`, apartado `d` hacia su derecha. */
-function hayEnlace(a, b, d = 0) {
-  const l = dist(a, b), nx = -(b[1] - a[1]) / l * d, ny = (b[0] - a[0]) / l * d;
-  return [.4, .5, .6].every(k => doc.objetos.some(o => o.enl && toca(o, a[0] + (b[0] - a[0]) * k + nx, a[1] + (b[1] - a[1]) * k + ny, 1)));
-}
-const anilloHex = c => verticesHex(c).map((v, i, t) => [v, t[(i + 1) % 6]]);
-const conEnlace = v => vecinosHex(v).some(w => hayEnlace(v, w));
-/** Las esquinas del trazo: sus extremos y donde dobla de verdad, sin los ganchos de las puntas. */
-function esquinasDe(q) {
-  const parte = (i, j) => { let m = 0, z = LADO * .18; for (let k = i + 1; k < j; k++) { const d = distSeg(...q[k], q[i], q[j]); if (d > z) { z = d; m = k; } } return m ? [...parte(i, m), ...parte(m, j)] : [q[i]]; };
-  const v = [...parte(0, q.length - 1), q[q.length - 1]];
-  for (let i = 0; i < v.length - 1 && v.length > 2;) if (dist(v[i], v[i + 1]) >= LADO * .3) i++; else if (!i) v.shift(); else if (i === v.length - 2) { v.pop(); break; } else v.splice(i, 2, [(v[i][0] + v[i + 1][0]) / 2, (v[i][1] + v[i + 1][1]) / 2]);
-  return v;
-}
-/** Los vértices del papel por los que pasa mejor la línea de esquinas `v`, un lado por tramo, o null. */
-function caminoHex(v) {
-  const n = v.length - 1, media = t => [0, 1].map(i => t.reduce((s, a) => s + a[i], 0) / t.length), m = media(v), c = centroHex(...v[0]); let mejor = null, z = 1 / 0;
-  const salidas = [c, ...[0, 1, 2, 3, 4, 5].map(k => [c[0] + ANCHO * Math.cos(k * Math.PI / 3), c[1] + ANCHO * Math.sin(k * Math.PI / 3)])].flatMap(verticesHex);
-  for (const s of salidas) {
-    const r = [s];
-    for (let i = 0; i < n; i++) {
-      const an = Math.atan2(v[i + 1][1] - v[i][1], v[i + 1][0] - v[i][0]), gira = w => Math.abs(Math.atan2(Math.sin(an - Math.atan2(w[1] - r[i][1], w[0] - r[i][0])), Math.cos(an - Math.atan2(w[1] - r[i][1], w[0] - r[i][0]))));
-      const w = vecinosHex(r[i]).reduce((a, b) => gira(b) < gira(a) ? b : a); if (gira(w) > (n > 1 ? .52 : .42) || i && dist(w, r[i - 1]) < 1) break; r.push(w);
-    }
-    if (r.length <= n) continue;
-    // Seguir desde lo ya dibujado pesa más que caer en el sitio exacto.
-    const unidos = [0, n].filter(i => dist(v[i], r[i]) < LADO * .5 && conEnlace(r[i])).length, e = dist(media(r), m) ** 2 - unidos * LADO ** 2;
-    if (e < z - 1e-6) { z = e; mejor = { r, unidos }; }
-  }
-  return mejor;
-}
-/** El punto de una molécula del que sale una rama que empieza en `q`: un vértice con enlaces o, si no, la punta de un enlace que no va por el papel. */
-function unionHex(q) {
-  const v = verticesHex(centroHex(...q)).filter(conEnlace), w = v.length ? v : doc.objetos.filter(o => o.enl).flatMap(o => [[o.p[0], o.p[1]], o.p.slice(-3, -1)]);
-  const cerca = l => l.filter(a => dist(a, q) < LADO * .3).sort((a, b) => dist(a, q) - dist(b, q))[0]; return cerca(ramasHex().flat()) || cerca(w);
-}
-/** Los enlaces puestos a pulso, con `rama`: no van por el papel. */
-const ramasHex = () => doc.objetos.filter(o => o.enl && o.rama).map(o => [[o.p[0], o.p[1]], o.p.slice(-3, -1)]);
-/** Un trazo como enlaces: lista de [desde, hasta], el círculo del benceno como { c }, o null si no es parte de una molécula y se queda como está. Con el lápiz `quieto` al final, una rama conserva su ángulo y su largo. */
-function enlacesDe(o, quieto) {
-  const q = []; for (let i = 0; i < o.p.length; i += 3) q.push([o.p[i], o.p[i + 1]]); if (q.length < 2) return null;
-  const f = figuraDe(o.p);
-  if (f && (f.curva || f.v.length === 6)) {
-    const m = [0, 1].map(i => f.v.reduce((s, a) => s + a[i], 0) / f.v.length), r = f.v.reduce((s, a) => s + dist(a, m), 0) / f.v.length / LADO, c = centroHex(...m), lleno = c => anilloHex(c).every(l => hayEnlace(...l));
-    if (f.curva && r > .3 && r < .95 && dist(c, m) < LADO * .45 && lleno(c)) return { c };
-    if (!f.curva && r > .55 && r < 1.9) {
-      const libre = [c, ...[0, 1, 2, 3, 4, 5].map(k => [c[0] + ANCHO * Math.cos(k * Math.PI / 3), c[1] + ANCHO * Math.sin(k * Math.PI / 3)])].filter(k => !lleno(k)).sort((a, b) => dist(a, m) - dist(b, m))[0];
-      return libre && dist(libre, m) < LADO * 1.2 ? anilloHex(libre) : null;
-    }
-  }
-  const v = esquinasDe(q), n = v.length - 1, largos = v.slice(1).map((a, i) => dist(a, v[i]) / LADO);
-  if (n > 1) { const r = largos.every(l => l > .55 && l < 1.9) && caminoHex(v)?.r; return r ? r.slice(1).map((b, i) => [r[i], b]) : null; }
-  const [a, b] = v, l = largos[0]; if (l < .45 && !quieto || l > 1.6 && !quieto || q.some(p => distSeg(...p, a, b) > l * LADO * .12)) return null;
-  // Un palo corto pegado a otros trazos sueltos es de una letra: la H de CH₃.
-  const k = caja(o); if (!quieto && l < .75 && doc.objetos.some(p => { const c = p.t === 'trazo' && !p.fig && p.id !== o.id && caja(p); return c && c[0] - 8 < k[2] && c[2] + 8 > k[0] && c[1] - 8 < k[3] && c[3] + 8 > k[1]; })) return null;
-  // Junto a un enlace y a lo largo de él: enlace doble o triple.
-  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], c = centroHex(...m);
-  if (l < 1.6) for (const [s, t] of [...anilloHex(c), ...ramasHex()]) {
-    const z = dist(s, t), x = (t[0] - s[0]) / z, y = (t[1] - s[1]) / z, dx = m[0] - (s[0] + t[0]) / 2, dy = m[1] - (s[1] + t[1]) / 2, fuera = dy * x - dx * y;
-    if (Math.abs(giro(Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(y, x))) > (quieto ? .2 : .42) || Math.abs(dx * x + dy * y) > LADO * .3 || Math.abs(fuera) > LADO * .35 || !hayEnlace(s, t)) continue;
-    const d = [1, -1].map(u => u * (Math.sign(fuera) || 1) * LADO * .17).find(d => !hayEnlace(s, t, d)); if (!d) return null;
-    return [[.16, .84].map(k => [s[0] + (t[0] - s[0]) * k - y * d, s[1] + (t[1] - s[1]) * k + x * d])];
-  }
-  // Un carbono puede llevar más enlaces que los tres del papel: la rama sostenida se queda donde está, y lo que sigue desde su punta también.
-  const [u, r] = [a, b].map(unionHex), punta = !quieto && l > .75 && l < 1.6 && ramasHex().flat().some(e => (u && dist(e, u) < 1 || r && dist(e, r) < 1) && !verticesHex(centroHex(...e)).some(k => dist(k, e) < 1));
-  if ((quieto || punta) && (u || r) && !(u && r && dist(u, r) < 1)) return Object.assign([[u || a, r || b]], { rama: 1 });
-  const w = l > .6 && caminoHex(v); if (!w) return null;
-  // Sale de una molécula sin lado libre por ahí: mejor a pulso que saltar a otro sitio del papel.
-  if (!w.unidos && l > .75 && (u || r) && !(u && r && dist(u, r) < 1)) return Object.assign([[u || a, r || b]], { rama: 1 }); const lejos = Math.max(...[0, 1].map(i => dist(v[i], w.r[i]))) / LADO;
-  if (w.unidos) return lejos < .75 ? [w.r] : null;
-  // El primero de una molécula: inclinado como el papel, vale en cualquier sitio; de pie puede ser un 1 o una barra, y tiene que caer sobre un lado.
-  const tuerce = Math.abs(giro(Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(w.r[1][1] - w.r[0][1], w.r[1][0] - w.r[0][0])));
-  if (l < .75 || tuerce > .24 || lejos > (Math.abs(w.r[0][0] - w.r[1][0]) > 1 ? 1.2 : .45)) return null;
-  return [w.r];
-}
-/** Sustituye el trazo recién hecho por sus enlaces, unidos en un grupo con la molécula que tocan. Deshacer devuelve antes el trazo tal como se dibujó. */
-function acomodar(id, quieto) {
-  const o = obj(id); if (!o || o.m || o.en) return; let ls = enlacesDe(o, quieto); if (!ls) return;
-  const { p, fig, g: _, ...estilo } = o, m = tramo(p, p[0], p[1])[2], sueltos = doc.objetos.filter(q => q.t === 'trazo' && !q.fig && !q.m && q.id !== id).map(caja), red = v => Math.round(v * 100) / 100;
-  // El enlace se para antes de la letra que ya ocupe su extremo.
-  const hasta = (a, b) => { let k = 0; const en = () => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; while (k < .4 && sueltos.some(c => { const [x, y] = en(); return x > c[0] - 6 && x < c[2] + 6 && y > c[1] - 6 && y < c[3] + 6; })) k += .05; return en(); };
-  const puntos = ls.c ? [Array.from({ length: 49 }, (_, i) => [red(ls.c[0] + LADO * .58 * Math.cos(i * Math.PI / 24)), red(ls.c[1] + LADO * .58 * Math.sin(i * Math.PI / 24)), m]).flat()]
-    : ls.filter(([a, b]) => ls.length < 2 || !hayEnlace(a, b)).map(([a, b]) => tramo([...hasta(a, b).map(red), m], ...hasta(b, a)));
-  const toques = ls.c ? verticesHex(ls.c) : ls.flat(), suyos = doc.objetos.filter(q => q.enl && toques.some(v => toca(q, ...v, LADO * .25))), g = suyos.find(q => q.g)?.g || nid(), gs = new Set(suyos.map(q => q.g).filter(Boolean)), s = new Set(suyos);
-  poner(doc.objetos.flatMap(q => q.id === id ? puntos.map(p => ({ ...estilo, id: nid(), p, fig: 1, enl: 1, ...ls.rama && { rama: 1 }, g })) : s.has(q) || gs.has(q.g) ? [{ ...q, g }] : [q]));
-}
-/** Los trazos escritos junto a los enlaces `ms`, como CH₃ u OH: son del dibujo, no una cuenta. */
-function rotulos(ms = doc.objetos.filter(o => o.enl)) {
-  const r = new Set(), frente = ms.map(o => [caja(o), LADO * .5]);
-  let quedan = frente.length ? doc.objetos.filter(o => { const c = o.t === 'trazo' && !o.fig && !o.m && caja(o); return c && Math.max(c[2] - c[0], c[3] - c[1]) < LADO * 1.5; }) : [];
-  while (frente.length && quedan.length) { const [c, d] = frente.pop(); quedan = quedan.filter(o => { const k = caja(o); if (k[0] - d > c[2] || k[2] + d < c[0] || k[1] - d > c[3] || k[3] + d < c[1]) return true; r.add(o.id); frente.push([k, LADO * .25]); return false; }); }
-  return r;
+/** El modo entero vive en quimica.js, que se deja aquí al cargarse. Hasta que hace falta, ni se pide ni se ejecuta. */
+let QUI = null, NOM = null, trayendo = null;
+const quimica = () => !!QUI && !!conf.quimica && conf.fondo === 'hexagonos';
+function cargarQuimica() {
+  const trae = f => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = () => { s.remove(); mal(); }; document.head.append(s); });
+  return trayendo ||= trae('nombres.js').then(() => trae('quimica.js')).then(() => { paleta(); pintar(); }, () => { trayendo = null; aviso(tr`No se pudo cargar el modo química`); });
 }
 
 // ---------------------------------------------------------------- Ajustes
@@ -1895,7 +1802,7 @@ function panelAjustes() {
   <button class="sec olvidar">${tr`Olvidar mi letra`}</button><h3>${tr`Monedas`}</h3><div class="mon"></div><button class="sec tasas">${tr`Actualizar tipos de cambio`}</button><h3>${tr`Exportar`}</h3><div class="fila"><button class="sec docu">${tr`PDF o LaTeX`}</button><button class="sec png" title="${tr`Solo la página abierta`}">${tr`Imagen PNG`}</button><button class="sec pdf" title="${tr`Solo la página abierta`}">${tr`Imprimir`}</button></div>`;
   p.querySelector('.cerrar').onclick = () => p.hidden = true; listaAtajos(p.querySelector('.atajos div'));
   const h = p.querySelector('.quim'), quim = () => { h.hidden = conf.fondo !== 'hexagonos'; h.setAttribute('aria-pressed', !!conf.quimica); h.querySelector('b').textContent = conf.quimica ? tr`Modo química activado` : tr`Prueba el modo química`; }; quim();
-  h.onclick = () => { conf.quimica = !conf.quimica; guardaConf(); quim(); pintar(); calcularLuego(0); };
+  h.onclick = () => { conf.quimica = !conf.quimica; guardaConf(); quim(); if (!conf.quimica) hoja.mols = []; $('#opciones').hidden = true; paleta(); pintar(); calcularLuego(0); };
   for (const s of p.querySelectorAll('select[data-k]')) { s.value = String(conf[s.dataset.k]); s.onchange = () => { conf[s.dataset.k] = s.value === 'true' ? true : s.value === 'false' ? false : s.value; guardaConf(); tema(); paleta(); quim(); if (!$('#opciones').hidden) opciones(); calcularLuego(0); }; }
   // Los textos se ponen al cargar la página: cambiar de idioma la abre otra vez, sin el idioma que trajera el enlace.
   const i = p.querySelector('.idioma'); i.value = IDIOMA; i.onchange = async () => { if (!await guardar()) return i.value = IDIOMA; conf.idioma = i.value; guardaConf(); location.href = location.pathname; };
@@ -1945,7 +1852,7 @@ function agarre() {
   };
   return b;
 }
-function paleta() { for (const [b, id, t] of [['#b-deshacer', 'deshacer', tr`Deshacer`], ['#b-rehacer', 'rehacer', tr`Rehacer`], ['#b-menos', 'alejar', tr`Alejar`], ['#b-mas', 'acercar', tr`Acercar`], ['#b-zoom', 'todo', tr`Ver todo`]]) $(b).title = conAtajo(t, id); const p = $('#paleta'); p.innerHTML = ''; if (!conf.arriba) p.append(agarre()); for (const u of UTILES) { if (!u) { p.append(document.createElement('hr')); continue; } const b = document.createElement('button'); const si = u[0] === 'resolver' && conf.corregir, no = !si && u[0] === 'resolver' && !conf.resolver.todo, t = (n => ACCIONES[u[0]] ? conAtajo(n, u[0]) : n)(si ? tr`Resolver, corrigiendo` : no ? tr`Resolver, desactivado` : u[2]); b.innerHTML = ico(si ? 'corrige' : no ? 'autoNo' : u[1]); b.title = t; b.dataset.u = u[0]; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', util === u[0]); b.onclick = () => u[0] === 'foto' ? $('#archivo').click() : u[0] === 'mas' ? mas() : u[0] === 'masop' ? masOperaciones() : u[0] === 'resolver' ? ($('#opciones').hidden || $('#opciones').dataset.mas !== 'resolver' ? panelResolver() : $('#opciones').hidden = true) : util === u[0] && !$('#opciones').hidden ? $('#opciones').hidden = true : (elegir(u[0]), opciones()); p.append(b); } colocarBarra(); }
+function paleta() { for (const [b, id, t] of [['#b-deshacer', 'deshacer', tr`Deshacer`], ['#b-rehacer', 'rehacer', tr`Rehacer`], ['#b-menos', 'alejar', tr`Alejar`], ['#b-mas', 'acercar', tr`Acercar`], ['#b-zoom', 'todo', tr`Ver todo`]]) $(b).title = conAtajo(t, id); const p = $('#paleta'); p.innerHTML = ''; if (!conf.arriba) p.append(agarre()); if (util === 'quim' && !quimica()) util = 'lapiz'; for (const u of quimica() ? [...UTILES.slice(0, -2), ['quim', 'hexa', tr`Química`], ...UTILES.slice(-2)] : UTILES) { if (!u) { p.append(document.createElement('hr')); continue; } const b = document.createElement('button'); const si = u[0] === 'resolver' && conf.corregir, no = !si && u[0] === 'resolver' && !conf.resolver.todo, t = (n => ACCIONES[u[0]] ? conAtajo(n, u[0]) : n)(si ? tr`Resolver, corrigiendo` : no ? tr`Resolver, desactivado` : u[2]); b.innerHTML = ico(si ? 'corrige' : no ? 'autoNo' : u[1]); b.title = t; b.dataset.u = u[0]; b.setAttribute('aria-label', t); b.setAttribute('aria-pressed', util === u[0]); b.onclick = () => u[0] === 'foto' ? $('#archivo').click() : u[0] === 'mas' ? mas() : u[0] === 'masop' ? masOperaciones() : u[0] === 'resolver' ? ($('#opciones').hidden || $('#opciones').dataset.mas !== 'resolver' ? panelResolver() : $('#opciones').hidden = true) : util === u[0] && !$('#opciones').hidden ? $('#opciones').hidden = true : (elegir(u[0]), opciones()); p.append(b); } colocarBarra(); }
 /** Qué se resuelve solo y qué no: para explicar un ejercicio sin que la respuesta estorbe. */
 function panelResolver() {
   const o = $('#opciones'), v = conf.resolver; o.innerHTML = ''; o.hidden = false; o.dataset.mas = 'resolver';
@@ -1971,8 +1878,8 @@ function muestraFigura(k) {
 }
 function ponColor(c) { if (util === 'marca') { conf.colorMarca = c; guardaConf(); } else { color = c; if (util !== 'lapiz') elegir('lapiz'); } opciones(); }
 function opciones() {
-  const o = $('#opciones'); o.innerHTML = ''; o.hidden = !['lapiz', 'marca', 'texto', 'figura', 'flecha'].includes(util); if (o.hidden) return;
-  delete o.dataset.mas;
+  const o = $('#opciones'); o.innerHTML = ''; o.hidden = !['lapiz', 'marca', 'texto', 'figura', 'flecha', 'quim'].includes(util); if (o.hidden) return;
+  delete o.dataset.mas; if (util === 'quim') return QUI.opciones(o);
   if (util === 'marca') colores(o, MARCAS, conf.colorMarca, c => { conf.colorMarca = c; guardaConf(); opciones(); }); else colores(o, PLUMAS, color, c => { color = c; opciones(); });
   if (util === 'lapiz' || util === 'marca') {
     const k = util, raya = () => o.append(document.createElement('hr')), elige = i => { conf.cual = { ...conf.cual, [k]: i }; guardaConf(); opciones(); }; raya();
