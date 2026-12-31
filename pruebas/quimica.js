@@ -5,7 +5,9 @@ const Q = new Function(`const cam = { z: 1 }, conf = { quimica: true, fondo: 'he
 const lim = (v, a, b) => Math.min(b, Math.max(a, v)), obj = id => doc.objetos.find(o => o.id === id), poner = l => { atras.push(doc.objetos); doc.objetos = l; };
 ${toma('const cajas = new WeakMap()', 'function borde(')}${toma('function distSeg', 'function local(')}${toma('function toca(', 'const encontrar')}${toma('/** El trazo `p` convertido', '/** Con el lápiz quieto')}const tr = (t, ...v) => t.map((s, i) => s + (v[i] ?? '')).join(''), COLUMNA = -1, quimica = () => true, color = 'auto', grosorDe = () => 3, tocan = (a, b, dx = 0, dy = 0) => a[0] - dx < b[2] && a[2] + dx > b[0] && a[1] - dy < b[3] && a[3] + dy > b[1], unir = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
 const leer = {}; const pedir = async (_, d) => ({ grupos: d.grupos.map(g => leer.f(g)) }); let QUI; doc.correcciones = {};
-${lee('quimica.js').replace("'use strict';", '').replace('return { LADO, ANCHO,', 'return { NOMBRES, nombreDe, deSmiles, analiza, conPieza, ponPieza(p) { pieza = p; }, lineas, textoFormula, LADO, ANCHO,')}
+const LETRA = 'x', linTexto = t => t * 1.35, cx = { font: '', measureText(t) { return { width: [...t].reduce((s, k) => s + (/[₀-₉]/.test(k) ? .4 : /[il]/.test(k) ? .35 : .68), 0) * parseFloat(this.font) }; } }; let NOM;
+${toma('function medirTexto', 'function pintaObjeto')}${toma('function unirCajas', 'function caja(')}${lee('nombres.js').replace("'use strict';", '')}
+${lee('quimica.js').replace("'use strict';", '').replace('return { LADO, ANCHO,', 'return { NOM, arma, normal, iguales, empirica, nombreDe, deSmiles, analiza, conPieza, ponPieza(p) { pieza = p; }, lineas, textoFormula, LADO, ANCHO,')}
 const { LADO, ANCHO, rotulos, acomodar } = QUI;
 return { ...QUI, leer, poner, doc, atras, dibuja(v, quieto) { const id = nid(), antes = doc.objetos.length; poner([...doc.objetos, { id, t: 'trazo', p: v, w: 3, c: 'auto' }]); acomodar(id, quieto); return doc.objetos.length - antes; }, limpia() { doc.objetos = []; } };`)();
 const { LADO: L, ANCHO: A, doc } = Q; let s = 7; const az = () => (s = s * 16807 % 2147483647) / 2147483647, mas = r => (az() - .5) * 2 * r;
@@ -61,13 +63,13 @@ prueba('primer trazo de una N o una H en un vértice', .95, () => { const v = he
   await lee('ciclopentano', .95, () => Q.dibuja(mano(poli(5, [300, 300]), 1.5, 4)), 'C₅H₁₀ 70.14 ciclopentano');
   await lee('hexano', .95, () => { const v = hex(centro()); Q.dibuja(mano([0, 1, 2, 3, 4, 5].map(i => [v[5][0] + i * A / 2, v[5][1] - (i & 1) * L / 2]))); }, 'C₆H₁₄ 86.18 hexano');
   const fenol = (t, g) => { const c = centro(), v = hex(c), w = [v[1][0] + A / 2, v[1][1] - L / 2]; benceno(c); Q.dibuja(mano([v[1], w], 1.5, 4)); pon(t, w[0] + 5 + mas(3), w[1] + mas(5), 26 + az() * 10, g); return w; };
-  await lee('fenol', .93, () => fenol('OH'), 'C₆H₆O 94.11 fenol'); await lee('tolueno con CH₃ escrito', .93, () => fenol('CH3', 'CH_{3}'), 'C₇H₈ 92.14 tolueno'); await lee('ácido benzoico', .93, () => fenol('COOH'), 'C₇H₆O₂ 122.12 ácido benzoico');
+  await lee('fenol', .93, () => fenol('OH'), 'C₆H₆O 94.11 fenol'); await lee('tolueno con CH₃ escrito', .93, () => fenol('CH3', 'CH_{3}'), 'C₇H₈ 92.14 tolueno (metilbenceno)'); await lee('ácido benzoico', .93, () => fenol('COOH'), 'C₇H₆O₂ 122.12 ácido benzoico');
   await lee('letra que no se entiende', .93, () => { fenol('OH'); Q.leer.f = () => [['N', .04], ['O', .02], ['S', .01]]; }, 'sin: No leo bien unas letras. Escríbelas aquí y sale la fórmula.');
   await lee('piridina', .93, () => { const c = centro(); benceno(c); const v = hex(c); pon('N', v[1][0] - 8, v[1][1], 24); }, 'C₅H₅N 79.10 piridina');
   await lee('la letra escrita antes que el enlace', .9, () => { const c = centro(), v = hex(c), w = [v[1][0] + A / 2, v[1][1] - L / 2]; benceno(c); pon('OH', w[0] - 4, w[1], 28); Q.dibuja(mano([v[1], [w[0] - 8, w[1] + 5]], 1.5, 3)); }, 'C₆H₆O 94.11 fenol');
   await lee('carbono con cinco enlaces', .93, () => { const c = centro(), v = hex(c); benceno(c); Q.dibuja(recta(v[1], [v[1][0] + 52, v[1][1] - 25]), true); Q.dibuja(recta(v[1], [v[1][0] + 52, v[1][1] + 25]), true); }, 'malo 5');
   const usa = (p, a, b) => { Q.ponPieza(p); const n = Q.conPieza({ x: a[0], y: a[1], p: [...a, .5] }, ...(b || a), !b); if (n) Q.poner(n); return n; };
-  await lee('ciclohexano con cuña y rayas', .95, () => { const c = centro(), v = hex(c); Q.dibuja(mano(v)); usa('cuna', v[1], [v[1][0] + 40, v[1][1] - 38]); usa('rayas', v[1], [v[1][0] + 58, v[1][1] + 4]); }, 'C₈H₁₆ 112.22 null');
+  await lee('ciclohexano con cuña y rayas', .95, () => { const c = centro(), v = hex(c); Q.dibuja(mano(v)); usa('cuna', v[1], [v[1][0] + 40, v[1][1] - 38]); usa('rayas', v[1], [v[1][0] + 58, v[1][1] + 4]); }, 'C₈H₁₆ 112.22 1,1-dimetilciclohexano');
   await lee('carga puesta con su icono: O⁻', .93, () => { const w = fenol('O'); usa('menos', [w[0] + 40, w[1] - 20]); }, 'C₆H₅O⁻ 93.11 null');
   await lee('O sin carga ni H: no se inventa la fórmula', .93, () => { fenol('O'); }, 'sin: A «O» le falta o le sobra un enlace, un H o una carga.');
   await lee('carga a lápiz', .85, () => { const w = fenol('O'); Q.dibuja(mano([[w[0] + 36, w[1] - 17], [w[0] + 47, w[1] - 17]], .2, .5)); }, 'C₆H₅O⁻ 93.11 null');
@@ -75,6 +77,10 @@ prueba('primer trazo de una N o una H en un vértice', .95, () => { const v = he
   await lee('una + entre dos moléculas no es una carga', .93, () => { const c = [0, 0]; benceno(c); Q.dibuja(mano([[A / 2 + 20, 0], [A / 2 + 46, 0]], .3, 1)); Q.dibuja(mano([[A / 2 + 33, -13], [A / 2 + 33, 13]], .3, 1)); benceno([2 * A, 0]); }, 'C₆H₆ 78.11 benceno / C₆H₆ 78.11 benceno');
   Q.limpia(); for (const p of ['a3', 'a4', 'a5', 'a6', 'a7']) { usa(p, [500, 500]); const k = +p[1], a = Q.lineas().length; const l = Q.lineas()[0], m = [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2]; usa('a5', m); const b = Q.lineas().length; if (a !== k || b !== k + 4) { mal++; console.log('MAL  icono', p, a, b); } Q.limpia(); }
   { usa('a6', [500, 500]); const l = Q.lineas()[0], m = [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2], s = []; for (let i = 0; i < 3; i++) { usa('cuna', m); s.push(doc.objetos.filter(o => o.esp).map(o => o.esp + (o.gir || '')).join()); } if (s.join('|') !== 'cuna|cuna1|') { mal++; console.log('MAL  cuña de un toque', s); } }
-  for (const [s, n] of Q.NOMBRES) { const g = Q.deSmiles(s), r = Q.nombreDe({ g }); if (r !== n) { mal++; console.log('MAL  nombre', s, n, r); } }
+  // Los corrientes van con el nombre de las reglas detrás, y cada ejercicio, puesto en la pizarra, se vuelve a leer como lo que es.
+  for (const [s, n] of Q.NOM.CORRIENTES) { const r = Q.nombreDe({ g: Q.deSmiles(s) }); if (!r.startsWith(n)) { mal++; console.log('MAL  nombre', s, n, r); } }
+  if (Q.empirica({ formula: [['C', 6], ['H', 12], ['O', 6]] }) !== 'CH₂O') { mal++; console.log('MAL  empírica'); }
+  let total = 0; for (const [tema, en, ...niveles] of Q.NOM.BANCO) for (const s of niveles.join(' ').split(' ')) { total++; const g = Q.deSmiles(s); Q.limpia(); Q.poner(Q.arma(g, [az() * 900, az() * 900])); const m = await Q.analiza(); if (m.length !== 1 || !m[0].g || !Q.iguales(Q.normal(g), Q.normal(m[0].g)) || !Q.NOM.nombre(m[0].g, 0) || Q.NOM.nombre(m[0].g, 0) !== Q.NOM.nombre(g, 0)) { mal++; console.log('MAL  ejercicio', tema, s, m.length, m[0]?.motivo, m[0]?.formula && Q.textoFormula(m[0])); } }
+  console.log(total, 'ejercicios');
   console.log(mal ? mal + ' fallos' : 'todo bien'); process.exit(mal ? 1 : 0);
 })();

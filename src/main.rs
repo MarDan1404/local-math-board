@@ -145,6 +145,7 @@ fn responder(app: &App, req: &mut Request) -> Res<Salida> {
         (Method::Get, [""]) => Ok((200, "text/html; charset=utf-8", include_bytes!("../web/index.html").to_vec())),
         (Method::Get, ["app.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/app.js").to_vec())),
         (Method::Get, ["quimica.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/quimica.js").to_vec())),
+        (Method::Get, ["nombres.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/nombres.js").to_vec())),
         (Method::Get, ["idioma.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/idioma.js").to_vec())),
         (Method::Get, ["nube.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/nube.js").to_vec())),
         (Method::Get, ["cuenta.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/cuenta.js").to_vec())),

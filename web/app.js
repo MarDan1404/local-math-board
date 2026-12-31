@@ -1776,13 +1776,11 @@ function tira() {
 
 // ---------------------------------------------------------------- Modo química
 /** El modo entero vive en quimica.js, que se deja aquí al cargarse. Hasta que hace falta, ni se pide ni se ejecuta. */
-let QUI = null, trayendo = null;
+let QUI = null, NOM = null, trayendo = null;
 const quimica = () => !!QUI && !!conf.quimica && conf.fondo === 'hexagonos';
 function cargarQuimica() {
-  return trayendo ||= new Promise(ok => {
-    const s = document.createElement('script'); s.src = 'quimica.js'; s.onload = () => { paleta(); pintar(); ok(); };
-    s.onerror = () => { trayendo = null; s.remove(); aviso(tr`No se pudo cargar el modo química`); ok(); }; document.head.append(s);
-  });
+  const trae = f => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = () => { s.remove(); mal(); }; document.head.append(s); });
+  return trayendo ||= trae('nombres.js').then(() => trae('quimica.js')).then(() => { paleta(); pintar(); }, () => { trayendo = null; aviso(tr`No se pudo cargar el modo química`); });
 }
 
 // ---------------------------------------------------------------- Ajustes

@@ -221,7 +221,10 @@ function muestra(k) {
   const p = { cuna: [6, 22, 0, 30, 6, 0], rayas: [6, 22, 0, 30, 6, 0], res: [4, 14, 0, 32, 14, 0], par: [13, 14, 0, 23, 14, 0], mas: [9, 14, 0, 27, 14, 0], menos: [9, 14, 0, 27, 14, 0], curva: Array.from({ length: 13 }, (_, i) => [5 + i * 2.1, 22 - 60 * i / 12 * (1 - i / 12), 0]).flat() }[k], w = { cuna: 3, rayas: 2.2, par: 3.6, mas: 3.4, menos: 3.4 }[k] || 1.4;
   if (k === 'cuna' || k === 'rayas') { g.translate(18, 14); g.scale(1, 1.5); g.translate(-18, -14); } g.fill(ruta({ p, w, esp: k })); return l;
 }
-function opcionesQuim(o) { for (const q of PIEZAS) if (!q) o.append(document.createElement('hr')); else boton(o, q[1], () => { pieza = q[0]; opciones(); }, { ico: 'x', pulsado: pieza === q[0] }).replaceChildren(muestra(q[0])); }
+function opcionesQuim(o) {
+  for (const q of PIEZAS) if (!q) o.append(document.createElement('hr')); else boton(o, q[1], () => { pieza = q[0]; opciones(); }, { ico: 'x', pulsado: pieza === q[0] }).replaceChildren(muestra(q[0]));
+  o.append(document.createElement('hr')); boton(o, tr`Ejercicios de nomenclatura`, fichaBanco, { ico: 'x' }).innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>';
+}
 
 // ---------------------------------------------------------------- La molécula: átomos, enlaces y letras
 /** Los enlaces como líneas { o, a, b, l, n }: `n` es 2 o 3 si lleva otras al lado. */
@@ -237,7 +240,7 @@ function lineas() {
 const GRUPOS = {
   COOH: ['C(=O)O'], HOOC: ['C(=O)O'], CO2H: ['C(=O)O'], HO2C: ['C(=O)O'], CHO: ['C=O'], OHC: ['C=O'], CO: ['C=O', 2], CN: ['C#N'], NC: ['C#N'], NO: ['N=O'], NO2: ['N(=O)=O'], O2N: ['N(=O)=O'], SO3H: ['S(=O)(=O)O'], HO3S: ['S(=O)(=O)O'], SO2: ['S(=O)=O', 2],
   COO: ['C(=O)O', 1, -1], OOC: ['C(=O)O', 1, -1], CO2: ['C(=O)O', 1, -1], OCH3: ['OC'], H3CO: ['OC'], OMe: ['OC'], CH2OH: ['CO'], HOCH2: ['CO'], CH2CH3: ['CC'], CH3CH2: ['CC'], H3CCH2: ['CC'], C2H5: ['CC'], Et: ['CC'], Me: ['C'], OCH2CH3: ['OCC'], OC2H5: ['OCC'], OEt: ['OCC'],
-  COOCH3: ['C(=O)OC'], CO2CH3: ['C(=O)OC'], COCH3: ['C(=O)C'], OCOCH3: ['OC(=O)C'], CONH2: ['C(=O)N'], NHCH3: ['NC'], NCH3: ['NC', 2], CH2NH2: ['CN'], CF3: ['C(F)(F)F'], CCl3: ['C(Cl)(Cl)Cl'], CH2Cl: ['CCl'], CH2Br: ['CBr'], COCl: ['C(=O)Cl'], ONa: ['O[Na]'], MgBr: ['[Mg]Br'], MgCl: ['[Mg]Cl'], Ph: ['C1=CC=CC=C1'],
+  COOCH3: ['C(=O)OC'], CO2CH3: ['C(=O)OC'], COCH3: ['C(=O)C'], OCOCH3: ['OC(=O)C'], CONH2: ['C(=O)N'], H2NOC: ['C(=O)N'], ClOC: ['C(=O)Cl'], COBr: ['C(=O)Br'], BrOC: ['C(=O)Br'], COONa: ['C(=O)O[Na]'], NaOOC: ['C(=O)O[Na]'], NHCH3: ['NC'], NCH3: ['NC', 2], CH2NH2: ['CN'], CF3: ['C(F)(F)F'], CCl3: ['C(Cl)(Cl)Cl'], CH2Cl: ['CCl'], CH2Br: ['CBr'], COCl: ['C(=O)Cl'], ONa: ['O[Na]'], MgBr: ['[Mg]Br'], MgCl: ['[Mg]Cl'], Ph: ['C1=CC=CC=C1'],
 };
 const SIMPLE = /^(?:H(\d?))?(Cl|Br|Si|Na|Li|Mg|C|N|O|S|P|B|F|I|K)(?:H(\d?))?$/;
 const VALENCIA = { H: [1], C: [4], N: [3], O: [2], S: [2, 4, 6], P: [3, 5], B: [3], Si: [4], F: [1], Cl: [1], Br: [1], I: [1], Na: [1], K: [1], Li: [1], Mg: [2] }, MASA = { H: 1.008, C: 12.011, N: 14.007, O: 15.999, S: 32.06, P: 30.974, B: 10.81, Si: 28.085, F: 18.998, Cl: 35.45, Br: 79.904, I: 126.904, Na: 22.99, K: 39.098, Li: 6.94, Mg: 24.305 };
@@ -334,106 +337,7 @@ function molecula(at, todas) {
   const orde = Object.keys(n).sort((a, b) => { const k = e => n.C ? e === 'C' ? '0' : e === 'H' ? '1' : e : e; return k(a) < k(b) ? -1 : 1; }), formula = orde.map(e => [e, n[e]]); return { ...base, formula, q, masa: formula.reduce((s, [e, k]) => s + MASA[e] * k, 0), g };
 }
 
-// ---------------------------------------------------------------- Nombres de las comunes
-// [estructura, español, inglés, ruso, alemán, francés]
-const NOMBRES = [
-  ["CC", "etano", "ethane", "этан", "Ethan", "éthane"],
-  ["CCC", "propano", "propane", "пропан", "Propan", "propane"],
-  ["CCCC", "butano", "butane", "бутан", "Butan", "butane"],
-  ["CC(C)C", "isobutano (2-metilpropano)", "isobutane (2-methylpropane)", "изобутан (2-метилпропан)", "Isobutan (2-Methylpropan)", "isobutane (2-méthylpropane)"],
-  ["CCCCC", "pentano", "pentane", "пентан", "Pentan", "pentane"],
-  ["CCC(C)C", "isopentano (2-metilbutano)", "isopentane (2-methylbutane)", "изопентан (2-метилбутан)", "Isopentan (2-Methylbutan)", "isopentane (2-méthylbutane)"],
-  ["CC(C)(C)C", "neopentano (2,2-dimetilpropano)", "neopentane (2,2-dimethylpropane)", "неопентан (2,2-диметилпропан)", "Neopentan (2,2-Dimethylpropan)", "néopentane (2,2-diméthylpropane)"],
-  ["CCCCCC", "hexano", "hexane", "гексан", "Hexan", "hexane"],
-  ["CCCCCCC", "heptano", "heptane", "гептан", "Heptan", "heptane"],
-  ["CCCCCCCC", "octano", "octane", "октан", "Octan", "octane"],
-  ["C=C", "eteno (etileno)", "ethene (ethylene)", "этен (этилен)", "Ethen (Ethylen)", "éthène (éthylène)"],
-  ["CC=C", "propeno", "propene", "пропен", "Propen", "propène"],
-  ["CCC=C", "but-1-eno", "but-1-ene", "бут-1-ен", "But-1-en", "but-1-ène"],
-  ["CC=CC", "but-2-eno", "but-2-ene", "бут-2-ен", "But-2-en", "but-2-ène"],
-  ["C=CC=C", "buta-1,3-dieno", "buta-1,3-diene", "бута-1,3-диен", "Buta-1,3-dien", "buta-1,3-diène"],
-  ["CC(=C)C=C", "isopreno", "isoprene", "изопрен", "Isopren", "isoprène"],
-  ["C#C", "etino (acetileno)", "ethyne (acetylene)", "этин (ацетилен)", "Ethin (Acetylen)", "éthyne (acétylène)"],
-  ["CC#C", "propino", "propyne", "пропин", "Propin", "propyne"],
-  ["C1CC1", "ciclopropano", "cyclopropane", "циклопропан", "Cyclopropan", "cyclopropane"],
-  ["C1CCC1", "ciclobutano", "cyclobutane", "циклобутан", "Cyclobutan", "cyclobutane"],
-  ["C1CCCC1", "ciclopentano", "cyclopentane", "циклопентан", "Cyclopentan", "cyclopentane"],
-  ["C1CCCCC1", "ciclohexano", "cyclohexane", "циклогексан", "Cyclohexan", "cyclohexane"],
-  ["C1CCCCCC1", "cicloheptano", "cycloheptane", "циклогептан", "Cycloheptan", "cycloheptane"],
-  ["CC1CCCCC1", "metilciclohexano", "methylcyclohexane", "метилциклогексан", "Methylcyclohexan", "méthylcyclohexane"],
-  ["C1CCC=C1", "ciclopenteno", "cyclopentene", "циклопентен", "Cyclopenten", "cyclopentène"],
-  ["C1C=CC=C1", "ciclopentadieno", "cyclopentadiene", "циклопентадиен", "Cyclopentadien", "cyclopentadiène"],
-  ["C1CCCC=C1", "ciclohexeno", "cyclohexene", "циклогексен", "Cyclohexen", "cyclohexène"],
-  ["C1=CC=CC=C1", "benceno", "benzene", "бензол", "Benzol", "benzène"],
-  ["CC1=CC=CC=C1", "tolueno", "toluene", "толуол", "Toluol", "toluène"],
-  ["CCC1=CC=CC=C1", "etilbenceno", "ethylbenzene", "этилбензол", "Ethylbenzol", "éthylbenzène"],
-  ["CC(C)C1=CC=CC=C1", "cumeno (isopropilbenceno)", "cumene (isopropylbenzene)", "кумол (изопропилбензол)", "Cumol (Isopropylbenzol)", "cumène (isopropylbenzène)"],
-  ["C=CC1=CC=CC=C1", "estireno", "styrene", "стирол", "Styrol", "styrène"],
-  ["CC1=CC=CC=C1C", "o-xileno", "o-xylene", "о-ксилол", "o-Xylol", "o-xylène"],
-  ["CC1=CC=CC(C)=C1", "m-xileno", "m-xylene", "м-ксилол", "m-Xylol", "m-xylène"],
-  ["CC1=CC=C(C)C=C1", "p-xileno", "p-xylene", "п-ксилол", "p-Xylol", "p-xylène"],
-  ["CC1=CC(C)=CC(C)=C1", "mesitileno", "mesitylene", "мезитилен", "Mesitylen", "mésitylène"],
-  ["C1=CC=C2C=CC=CC2=C1", "naftaleno", "naphthalene", "нафталин", "Naphthalin", "naphtalène"],
-  ["C1=CC=C2C=C3C=CC=CC3=CC2=C1", "antraceno", "anthracene", "антрацен", "Anthracen", "anthracène"],
-  ["C1=CC=C2C(=C1)C=CC3=CC=CC=C32", "fenantreno", "phenanthrene", "фенантрен", "Phenanthren", "phénanthrène"],
-  ["C1=CC=C(C=C1)C2=CC=CC=C2", "bifenilo", "biphenyl", "бифенил", "Biphenyl", "biphényle"],
-  ["OC1=CC=CC=C1", "fenol", "phenol", "фенол", "Phenol", "phénol"],
-  ["NC1=CC=CC=C1", "anilina", "aniline", "анилин", "Anilin", "aniline"],
-  ["C1=CC=CC=C1N(=O)=O", "nitrobenceno", "nitrobenzene", "нитробензол", "Nitrobenzol", "nitrobenzène"],
-  ["CC1=C(N(=O)=O)C=C(N(=O)=O)C=C1N(=O)=O", "TNT (2,4,6-trinitrotolueno)", "TNT (2,4,6-trinitrotoluene)", "ТНТ (2,4,6-тринитротолуол)", "TNT (2,4,6-Trinitrotoluol)", "TNT (2,4,6-trinitrotoluène)"],
-  ["O=CC1=CC=CC=C1", "benzaldehído", "benzaldehyde", "бензальдегид", "Benzaldehyd", "benzaldéhyde"],
-  ["OC(=O)C1=CC=CC=C1", "ácido benzoico", "benzoic acid", "бензойная кислота", "Benzoesäure", "acide benzoïque"],
-  ["ClC1=CC=CC=C1", "clorobenceno", "chlorobenzene", "хлорбензол", "Chlorbenzol", "chlorobenzène"],
-  ["BrC1=CC=CC=C1", "bromobenceno", "bromobenzene", "бромбензол", "Brombenzol", "bromobenzène"],
-  ["COC1=CC=CC=C1", "anisol", "anisole", "анизол", "Anisol", "anisole"],
-  ["OC(=O)C1=CC=CC=C1O", "ácido salicílico", "salicylic acid", "салициловая кислота", "Salicylsäure", "acide salicylique"],
-  ["CC(=O)OC1=CC=CC=C1C(=O)O", "aspirina (ácido acetilsalicílico)", "aspirin (acetylsalicylic acid)", "аспирин (ацетилсалициловая кислота)", "Aspirin (Acetylsalicylsäure)", "aspirine (acide acétylsalicylique)"],
-  ["CC(=O)NC1=CC=C(O)C=C1", "paracetamol", "paracetamol (acetaminophen)", "парацетамол", "Paracetamol", "paracétamol"],
-  ["CO", "metanol", "methanol", "метанол", "Methanol", "méthanol"],
-  ["CCO", "etanol", "ethanol", "этанол", "Ethanol", "éthanol"],
-  ["CCCO", "propan-1-ol", "propan-1-ol", "пропан-1-ол", "Propan-1-ol", "propan-1-ol"],
-  ["CC(O)C", "propan-2-ol (isopropanol)", "propan-2-ol (isopropanol)", "пропан-2-ол (изопропанол)", "Propan-2-ol (Isopropanol)", "propan-2-ol (isopropanol)"],
-  ["CCCCO", "butan-1-ol", "butan-1-ol", "бутан-1-ол", "Butan-1-ol", "butan-1-ol"],
-  ["OCCO", "etilenglicol", "ethylene glycol", "этиленгликоль", "Ethylenglykol", "éthylène glycol"],
-  ["OCC(O)CO", "glicerol", "glycerol", "глицерин", "Glycerin", "glycérol"],
-  ["OC1CCCCC1", "ciclohexanol", "cyclohexanol", "циклогексанол", "Cyclohexanol", "cyclohexanol"],
-  ["C=O", "formaldehído (metanal)", "formaldehyde (methanal)", "формальдегид (метаналь)", "Formaldehyd (Methanal)", "formaldéhyde (méthanal)"],
-  ["CC=O", "acetaldehído (etanal)", "acetaldehyde (ethanal)", "ацетальдегид (этаналь)", "Acetaldehyd (Ethanal)", "acétaldéhyde (éthanal)"],
-  ["CC(=O)C", "acetona", "acetone", "ацетон", "Aceton", "acétone"],
-  ["CCC(=O)C", "butanona", "butanone", "бутанон", "Butanon", "butanone"],
-  ["O=C1CCCCC1", "ciclohexanona", "cyclohexanone", "циклогексанон", "Cyclohexanon", "cyclohexanone"],
-  ["OC=O", "ácido fórmico", "formic acid", "муравьиная кислота", "Ameisensäure", "acide formique"],
-  ["CC(=O)O", "ácido acético", "acetic acid", "уксусная кислота", "Essigsäure", "acide acétique"],
-  ["CCC(=O)O", "ácido propanoico", "propanoic acid", "пропановая кислота", "Propansäure", "acide propanoïque"],
-  ["CCCC(=O)O", "ácido butanoico", "butanoic acid", "бутановая кислота", "Butansäure", "acide butanoïque"],
-  ["CC(O)C(=O)O", "ácido láctico", "lactic acid", "молочная кислота", "Milchsäure", "acide lactique"],
-  ["OC(=O)C(=O)O", "ácido oxálico", "oxalic acid", "щавелевая кислота", "Oxalsäure", "acide oxalique"],
-  ["OC(=O)CC(O)(C(=O)O)CC(=O)O", "ácido cítrico", "citric acid", "лимонная кислота", "Citronensäure", "acide citrique"],
-  ["CC(=O)OC", "acetato de metilo", "methyl acetate", "метилацетат", "Methylacetat", "acétate de méthyle"],
-  ["CC(=O)OCC", "acetato de etilo", "ethyl acetate", "этилацетат", "Ethylacetat", "acétate d’éthyle"],
-  ["COC", "éter dimetílico", "dimethyl ether", "диметиловый эфир", "Dimethylether", "éther diméthylique"],
-  ["CCOCC", "éter dietílico", "diethyl ether", "диэтиловый эфир", "Diethylether", "éther diéthylique"],
-  ["C1CCOC1", "tetrahidrofurano (THF)", "tetrahydrofuran (THF)", "тетрагидрофуран (ТГФ)", "Tetrahydrofuran (THF)", "tétrahydrofurane (THF)"],
-  ["C1COCCO1", "1,4-dioxano", "1,4-dioxane", "1,4-диоксан", "1,4-Dioxan", "1,4-dioxane"],
-  ["CN", "metilamina", "methylamine", "метиламин", "Methylamin", "méthylamine"],
-  ["CCN", "etilamina", "ethylamine", "этиламин", "Ethylamin", "éthylamine"],
-  ["NCC(=O)O", "glicina", "glycine", "глицин", "Glycin", "glycine"],
-  ["CC(N)C(=O)O", "alanina", "alanine", "аланин", "Alanin", "alanine"],
-  ["NC(=O)N", "urea", "urea", "мочевина", "Harnstoff", "urée"],
-  ["CC(=O)N", "acetamida", "acetamide", "ацетамид", "Acetamid", "acétamide"],
-  ["CC#N", "acetonitrilo", "acetonitrile", "ацетонитрил", "Acetonitril", "acétonitrile"],
-  ["C1=CC=NC=C1", "piridina", "pyridine", "пиридин", "Pyridin", "pyridine"],
-  ["C1=CN=CN=C1", "pirimidina", "pyrimidine", "пиримидин", "Pyrimidin", "pyrimidine"],
-  ["C1=CNC=C1", "pirrol", "pyrrole", "пиррол", "Pyrrol", "pyrrole"],
-  ["C1=COC=C1", "furano", "furan", "фуран", "Furan", "furane"],
-  ["C1=CSC=C1", "tiofeno", "thiophene", "тиофен", "Thiophen", "thiophène"],
-  ["C1=CNC=N1", "imidazol", "imidazole", "имидазол", "Imidazol", "imidazole"],
-  ["C1=CC=C2C(=C1)C=CN2", "indol", "indole", "индол", "Indol", "indole"],
-  ["CN1C=NC2=C1C(=O)N(C(=O)N2C)C", "cafeína", "caffeine", "кофеин", "Coffein", "caféine"],
-  ["ClCCl", "diclorometano", "dichloromethane", "дихлорметан", "Dichlormethan", "dichlorométhane"],
-  ["ClC(Cl)Cl", "cloroformo", "chloroform", "хлороформ", "Chloroform", "chloroforme"],
-  ["ClC(Cl)(Cl)Cl", "tetracloruro de carbono", "carbon tetrachloride", "тетрахлорметан", "Tetrachlorkohlenstoff", "tétrachlorure de carbone"],
-];
+// ---------------------------------------------------------------- Cómo se llama
 /** El grafo sin H dibujados, con el nitro de una sola forma y los anillos bencénicos con enlaces iguales. */
 function normal({ at, en }) {
   at = at.map(a => ({ ...a })); en = en.map(e => [...e]); const H = new Set(); for (const [i, j] of en) for (const [x, y] of [[i, j], [j, i]]) if (at[x].el === 'H' && at[y].el !== 'H') { H.add(x); at[y].h++; } en = en.filter(([i, j]) => !H.has(i) && !H.has(j));
@@ -448,8 +352,12 @@ function iguales(a, b) {
   const m = new Map(), usados = new Set(), orden = [], pon = i => { if (!orden.includes(i)) { orden.push(i); a.at[i].v.forEach(([j]) => pon(j)); } }; A.forEach(pon);
   const va = n => { if (n === orden.length) return true; const i = orden[n]; for (const j of B) { if (usados.has(j) || a.at[i].f !== b.at[j].f || a.at[i].v.some(([k, o]) => m.has(k) && !b.at[j].v.some(([l, p]) => l === m.get(k) && p === o))) continue; m.set(i, j); usados.add(j); if (va(n + 1)) return true; m.delete(i); usados.delete(j); } return false; }; return va(0);
 }
-const grafos = new Map();
-function nombreDe(m) { if (!m.g || m.q) return null; const g = normal(m.g); for (const [s, ...n] of NOMBRES) { if (!grafos.has(s)) grafos.set(s, normal(deSmiles(s))); if (iguales(g, grafos.get(s))) return n[COLUMNA + 1]; } return null; }
+const grafos = new Map(), LENGUA = COLUMNA < 0 ? 0 : 1;
+/** El nombre corriente con el de las reglas entre paréntesis, o el que haya. Los nombres están en español y en inglés; en los demás idiomas salen en inglés. */
+function nombreDe(m) {
+  if (!m.g || m.q) return null; const g = normal(m.g), c = NOM.CORRIENTES.find(([s]) => { if (!grafos.has(s)) grafos.set(s, normal(deSmiles(s))); return iguales(g, grafos.get(s)); })?.[LENGUA + 1], r = NOM.nombre(m.g, LENGUA);
+  return c && r && c !== r ? `${c} (${r})` : c || r;
+}
 
 // ---------------------------------------------------------------- Lo que se escribe junto a la molécula, y su ficha
 const cifraMasa = m => `${(m.masa + 1e-9).toFixed(2)} g/mol`, bajas = n => [...String(n)].map(k => '₀₁₂₃₄₅₆₇₈₉'[k]).join(''), carga = q => !q ? '' : (Math.abs(q) > 1 ? Math.abs(q) : '') + (q > 0 ? '+' : '−');
@@ -459,6 +367,8 @@ function cajaFormula(m, h) {
   const mueve = (k, d) => ({ w: k.w + h * .03, a: Math.max(0, k.a - d), d: Math.max(0, k.d + d), pinta(c, x, y) { k.pinta(c, x, y + d); } });
   return hilera([...m.formula.flatMap(([e, n]) => [letrasDe(MATES, e, h), ...n > 1 ? [mueve(letrasDe(MATES, String(n), h * .68), h * .18)] : []]), ...m.q ? [mueve(letrasDe(MATES, carga(m.q), h * .68), -h * .38)] : []]);
 }
+/** La fórmula con los subíndices divididos entre su divisor común. */
+function empirica(m) { const mcd = (a, b) => b ? mcd(b, a % b) : a, k = m.formula.reduce((k, [, n]) => mcd(k, n), 0); return textoFormula({ ...m, formula: m.formula.map(([e, n]) => [e, n / k]) }); }
 /** Si los resultados se piden con un botón, o se practica, la fórmula también espera a que la pidan. */
 const seEnsena = () => conf.resolver.todo && conf.resultados !== 'sugerir' && !conf.corregir;
 function pinta(c, vivas, ahora) {
@@ -482,16 +392,60 @@ function abrir(m, px, py) {
 }
 function rellena(m) {
   const f = $('#ficha'), n = nombreDe(m); if (f.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
-  f.innerHTML = `<div class="fila"><div class="grande ex"></div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><div class="error"></div><div class="fila masa"></div><div class="letras fila"></div><div class="nombre grande" role="status" hidden></div><div class="acc fila"></div>`;
+  f.innerHTML = `<div class="fila"><div class="grande ex"></div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><div class="error"></div><div class="masa"></div><div class="empirica"></div><div class="letras fila"></div><div class="nombre" role="status" hidden><div class="grande"></div><small></small></div><div class="acc fila"></div>`;
   f.querySelector('.cerrar').onclick = cerrarFicha; const g = f.querySelector('.grande'), a = f.querySelector('.acc'), er = f.querySelector('.error');
   if (m.formula) {
     const k = cajaFormula(m, 26), l = document.createElement('canvas'), z = Math.max(2, devicePixelRatio), h = Math.ceil(k.a + k.d) + 4, w = Math.ceil(k.w) + 4, c = l.getContext('2d'); l.width = w * z; l.height = h * z; l.style.cssText = `position:static;width:${w}px;height:${h}px`; l.setAttribute('role', 'img'); l.setAttribute('aria-label', textoFormula(m)); c.scale(z, z); c.fillStyle = getComputedStyle(f).color; k.pinta(c, 2, k.a + 2); g.append(l);
-    f.querySelector('.masa').textContent = tr`Masa molar: ${cifraMasa(m)}`;
+    f.querySelector('.masa').textContent = tr`Masa molar: ${cifraMasa(m)}`; if (!m.q) f.querySelector('.empirica').textContent = tr`Fórmula empírica: ${empirica(m)}`;
     boton(a, tr`Copiar`, () => navigator.clipboard.writeText(`${textoFormula(m)}, ${cifraMasa(m)}`).then(() => aviso(tr`Copiado`), () => aviso(tr`No se pudo copiar`))).className = 'sec';
-    if (n) boton(a, tr`Ver el nombre`, e => { const q = f.querySelector('.nombre'); q.textContent = n; q.hidden = false; e.currentTarget.remove(); }).className = 'pri';
+    if (n) boton(a, tr`Ver el nombre`, e => { const q = f.querySelector('.nombre'); q.firstChild.textContent = n; q.lastChild.textContent = NOM.funciones(m.g, LENGUA).join(' · '); q.hidden = false; e.currentTarget.remove(); }).className = 'pri';
   } else { g.textContent = tr`Sin fórmula`; er.textContent = m.malos.length ? tr`Este carbono tiene ${m.malos[0].n} enlaces y solo puede tener 4.` : m.motivo; if (m.malos.length) er.classList.add('corrige'); }
   // Lo que se leyó de cada letra se puede corregir, como en una cuenta.
   for (const l of m.letras) { const e = document.createElement('label'), i = document.createElement('input'); e.textContent = tr`Leído como`; i.type = 'text'; i.spellcheck = false; i.value = l.t || ''; i.style.width = '84px'; i.onkeydown = e => { if (e.key === 'Enter') i.blur(); }; i.onchange = () => { const t = limpio(i.value); if (t && !vale(t)) return aviso(tr`No conozco «${i.value}»`); doc.correcciones = { ...doc.correcciones, [l.k]: t }; if (!t) delete doc.correcciones[l.k]; guardarLuego(); calcularLuego(0); }; e.append(i); f.querySelector('.letras').append(e); }
+}
+// ---------------------------------------------------------------- Ejercicios de nomenclatura
+/** La estructura `g` como objetos de la pizarra, con el centro cerca de `c` y los enlaces sobre el papel si caben en él. */
+function arma(g, c = [0, 0]) {
+  const d = NOM.dibuja(g), ps = [...d.en.flatMap(e => [e[0], e[1]]), ...d.rot.map(r => r.p)].map(p => p.map(v => v * LADO)), eje = i => { const v = ps.map(p => p[i]); return (Math.min(...v) + Math.max(...v)) / 2; }, estilo = { c: color, w: grosorDe('lapiz') }, grupo = nid(), red = v => Math.round(v * 100) / 100;
+  const lejos = ({ o }) => dist([o[0] + eje(0), o[1] + eje(1)], c), o = verticesHex(centroHex(c[0] - eje(0) + ps[0][0], c[1] - eje(1) + ps[0][1])).map(v => [v[0] - ps[0][0], v[1] - ps[0][1]]).map(o => ({ o, n: ps.filter(p => enPapel([p[0] + o[0], p[1] + o[1]])).length })).sort((a, b) => b.n - a.n || lejos(a) - lejos(b))[0].o, pon = p => [p[0] * LADO + o[0], p[1] * LADO + o[1]];
+  // La letra que se une queda sobre su átomo: la primera, o la última si el grupo va hacia la izquierda.
+  const letras = d.rot.map(r => { const [x, y] = pon(r.p), t = medirTexto({ id: nid(), t: 'texto', x, y, tam: 26, texto: r.t.replace(/\d/g, bajas), c: color, g: grupo }), u = medirTexto({ ...t, texto: (r.izq ? /[A-Z][a-z]?$/ : /^[A-Z][a-z]?/).exec(r.t)[0] }).w / 2; return { ...t, x: red(r.izq ? x + u - t.w : x - u), y: red(y - t.h / 2) }; });
+  const hasta = (a, b) => { let k = 0, q = a; while (k < .45 && letras.some(l => q[0] > l.x - 4 && q[0] < l.x + l.w + 4 && q[1] > l.y + 1 && q[1] < l.y + l.h - 1)) { k += .02; q = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; } return q; };
+  return [...d.en.flatMap(([u, v, n, lado]) => {
+    const a = pon(u), b = pon(v), rama = !(enPapel(a) && enPapel(b)), l = dist(a, b), x = -(b[1] - a[1]) / l, y = (b[0] - a[0]) / l, raya = (d, k) => { const s = [a[0] + x * d + (b[0] - a[0]) * k, a[1] + y * d + (b[1] - a[1]) * k], t = [b[0] + x * d - (b[0] - a[0]) * k, b[1] + y * d - (b[1] - a[1]) * k]; return { id: nid(), t: 'trazo', ...estilo, p: tramo([...hasta(s, t).map(red), .5], ...hasta(t, s)), fig: 1, enl: 1, ...rama && { rama: 1 }, g: grupo }; };
+    return [raya(0, 0), ...n === 2 ? [raya(lado * LADO * .17, .12)] : n === 3 ? [raya(LADO * .13, .06), raya(-LADO * .13, .06)] : []];
+  }), ...letras];
+}
+/** El sitio libre más cercano al centro de lo que se ve, para algo de `w` por `h`; `hace(x, y)` da los objetos ya puestos. */
+function enHueco(w, h, hace) {
+  const f = $('#ficha').getBoundingClientRect(), [x, y] = aMundo(innerWidth / 2, innerHeight / 2), v = [...aMundo(0, 64), ...aMundo(innerWidth, innerHeight - 90)], ocupado = [...doc.objetos.map(caja), ...f.width ? [[...aMundo(f.left, f.top), ...aMundo(f.right, f.bottom)]] : []], sitios = [];
+  for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) { const c = [x + i * LADO, y + j * LADO]; if (!i && !j || c[0] - w / 2 > v[0] && c[0] + w / 2 < v[2] && c[1] - h / 2 > v[1] && c[1] + h / 2 < v[3]) sitios.push(c); }
+  return hace(...sitios.sort((a, b) => dist(a, [x, y]) - dist(b, [x, y])).find(([x, y]) => !ocupado.some(k => tocan(k, [x - w / 2 - 36, y - h / 2 - 36, x + w / 2 + 36, y + h / 2 + 56]))) || [x, y]);
+}
+/** Por dónde va el profesor: se conserva al cerrar la ficha. */
+const banco = { tema: 0, nivel: 0, i: 0, dibujar: false, visto: false };
+/** Un ejercicio cada vez: se da la estructura y se pide el nombre, o al revés. La respuesta espera a que la pidan. */
+function fichaBanco() {
+  cerrarFicha(); $('#opciones').hidden = true; const f = $('#ficha'); f.hidden = false; ficha = { banco: true }; f.style.left = Math.max(12, innerWidth - 316) + 'px'; f.style.top = '64px'; const b = banco;
+  const pon = os => { anadir(...os); elegir('sel'); sel = new Set(os.map(o => o.id)); menuSel(); pintar(); }, medidas = os => { const c = unirCajas(os.map(caja)); return [c[2] - c[0] + LADO, c[3] - c[1] + LADO]; };
+  const pinta = foco => {
+    const v = NOM.BANCO[b.tema][b.nivel + 2].split(' '), g = deSmiles(v[b.i]), nombre = NOM.nombre(g, LENGUA);
+    f.innerHTML = `<div class="banco" style="display:grid;gap:10px;max-height:calc(100vh - 170px);overflow:auto"><div class="fila"><div class="grande ex">${tr`Ejercicios de nomenclatura`}</div><button class="ic cerrar" aria-label="${tr`Cerrar`}">${ico('x')}</button></div><div class="fila modo"></div><select aria-label="${tr`Grupo de compuestos`}"></select><div class="fila nivel"></div><div class="pide"></div><div class="acc fila"></div><div class="sale" role="status"></div></div>`;
+    f.querySelector('.cerrar').onclick = cerrarFicha; const s = f.querySelector('select'), q = k => f.querySelector(k), cambia = (k, foco) => { Object.assign(b, k, { visto: false }); pinta(foco); };
+    NOM.BANCO.forEach((t, i) => s.add(new Option(t[LENGUA], i, false, i === b.tema))); s.onchange = () => cambia({ tema: +s.value, i: 0 }, 'select');
+    for (const [k, t] of [[false, tr`Nombrar`], [true, tr`Construir`]]) boton(q('.modo'), t, () => cambia({ dibujar: k }, `.modo button:nth-child(${k ? 2 : 1})`), { pulsado: b.dibujar === k }).className = 'sec';
+    for (const k of [0, 1, 2]) boton(q('.nivel'), tr`Nivel ${k + 1}`, () => cambia({ nivel: k, i: 0 }, `.nivel button:nth-child(${k + 1})`), { pulsado: b.nivel === k }).className = 'sec';
+    const estructura = p => { const os = arma(g), c = unirCajas(os.map(caja)), l = document.createElement('canvas'), z = Math.max(2, devicePixelRatio), e = Math.min(1, 262 / (c[2] - c[0] + 8), 150 / (c[3] - c[1] + 8)), w = (c[2] - c[0] + 8) * e, h = (c[3] - c[1] + 8) * e, k = l.getContext('2d'); l.width = Math.ceil(w * z); l.height = Math.ceil(h * z); l.style.cssText = `position:static;display:block;margin:auto;width:${w}px;height:${h}px`; l.setAttribute('role', 'img'); l.setAttribute('aria-label', tr`Estructura`); k.scale(z * e, z * e); k.translate(4 - c[0], 4 - c[1]); os.forEach(o => pintaObjeto(k, o)); p.append(l); }, dice = (p, t) => { const d = document.createElement('div'); d.className = 'grande'; d.textContent = t; p.append(d); };
+    q('.pide').append(b.dibujar ? tr`Dibuja este compuesto:` : tr`¿Cómo se llama?`); b.dibujar ? dice(q('.pide'), nombre) : estructura(q('.pide'));
+    const a = q('.acc'), paso = (t, n, k) => { boton(a, t, () => cambia({ i: (b.i + n + v.length) % v.length }, k), {}).className = 'sec'; }; paso('‹', -1, '.acc button:nth-child(1)'); a.lastChild.title = tr`Ejercicio anterior`; a.append(`${b.i + 1} / ${v.length}`); paso('›', 1, '.acc button:nth-child(2)'); a.lastChild.title = tr`Ejercicio siguiente`; for (const k of a.children) k.setAttribute('aria-label', k.title);
+    boton(a, tr`Poner en la pizarra`, () => {
+      if (b.dibujar) { const o = medirTexto({ id: nid(), t: 'texto', x: 0, y: 0, tam: 30, texto: nombre, c: color }); return pon(enHueco(o.w, o.h, (x, y) => [{ ...o, x: x - o.w / 2, y: y - o.h / 2 }])); }
+      pon(enHueco(...medidas(arma(g)), (x, y) => arma(g, [x, y])));
+    }).className = 'pri';
+    if (b.visto) b.dibujar ? estructura(q('.sale')) : dice(q('.sale'), nombreDe({ g })); else boton(q('.sale'), tr`Ver la respuesta`, () => { b.visto = true; pinta(); }).className = 'sec';
+    if (foco) q(foco)?.focus();
+  };
+  pinta();
 }
 /** Vuelve a mirar la pizarra y pone al día la ficha abierta. */
 async function revisa() {

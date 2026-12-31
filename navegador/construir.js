@@ -5,7 +5,7 @@ execFileSync('cargo', ['build', '--release', '--manifest-path', aqui('Cargo.toml
 for (const d of ['modelo', 'ort']) fs.mkdirSync(path.join(S, d), { recursive: true });
 const huella = v => { const h = createHash('sha256'); v.forEach(b => h.update(b)); return h.digest('hex').slice(0, 12); }, pon = (f, b) => fs.writeFileSync(path.join(S, f), b);
 const cambia = (t, a, b) => { if (t.split(a).length !== 2) throw Error('No encuentro ' + a); return t.replace(a, b); };
-const F = Object.fromEntries(['idioma.js', 'app.js', 'quimica.js', 'cuenta.js', 'estilo.css', 'icono.svg'].map(f => [f, fs.readFileSync(web(f))])); for (const f of ['puente.js', 'obrero.js']) F[f] = fs.readFileSync(aqui(f));
+const F = Object.fromEntries(['idioma.js', 'app.js', 'quimica.js', 'nombres.js', 'cuenta.js', 'estilo.css', 'icono.svg'].map(f => [f, fs.readFileSync(web(f))])); for (const f of ['puente.js', 'obrero.js']) F[f] = fs.readFileSync(aqui(f));
 F['nube.js'] = fs.readFileSync(process.env.NUBE || web('nube.js'));
 F['navegador.wasm'] = fs.readFileSync(path.join(R, 'target/navegador/wasm32-unknown-unknown/release/navegador.wasm'));
 let h = fs.readFileSync(web('index.html'), 'utf8').replace(/(href|src)="\//g, '$1="'); h = cambia(h, '<script src="nube.js">', '<div id="lector" class="flota" role="status" hidden></div>\n<script src="puente.js"></script>\n<script src="nube.js">'); F['index.html'] = Buffer.from(h);
