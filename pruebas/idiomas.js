@@ -13,7 +13,7 @@ function claves(s) {
   codigo(); return r;
 }
 const usadas = new Set([...lee('web/index.html').matchAll(/(?:title|aria-label)="([^"]+)"/g)].map(m => m[1]).filter(t => !/\(Ctrl|^PDF$/.test(t)));
-for (const f of ['web/app.js', 'web/cuenta.js', 'navegador/puente.js']) {
+for (const f of ['web/app.js', 'web/quimica.js', 'web/cuenta.js', 'navegador/puente.js']) {
   // Los comentarios llevan comillas sueltas que confundirían al lector.
   const s = lee(f).replace(/^\s*(\/\/|\/\*\*).*$/gm, ''); for (const k of claves(s)) usadas.add(k);
   for (const [, t] of s.matchAll(/(?<!\[k, |tr)'([^'`\n]*(?:[áéíóúñ¿]|…)[^'`\n]*)'/g)) if (!MOTOR[t]) falla('sin tr en', f + ':', t);

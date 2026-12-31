@@ -10,7 +10,7 @@ mod nucleo;
 mod tinta;
 
 use letra::Lector;
-use nucleo::{ajustes, hoja, Nucleo};
+use nucleo::{ajustes, hoja, quimica, Nucleo};
 use serde_json::{json, Value};
 use std::error::Error;
 use std::io::Read;
@@ -144,6 +144,7 @@ fn responder(app: &App, req: &mut Request) -> Res<Salida> {
     match (req.method(), partes.as_slice()) {
         (Method::Get, [""]) => Ok((200, "text/html; charset=utf-8", include_bytes!("../web/index.html").to_vec())),
         (Method::Get, ["app.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/app.js").to_vec())),
+        (Method::Get, ["quimica.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/quimica.js").to_vec())),
         (Method::Get, ["idioma.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/idioma.js").to_vec())),
         (Method::Get, ["nube.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/nube.js").to_vec())),
         (Method::Get, ["cuenta.js"]) => Ok((200, "text/javascript; charset=utf-8", include_bytes!("../web/cuenta.js").to_vec())),
@@ -151,6 +152,7 @@ fn responder(app: &App, req: &mut Request) -> Res<Salida> {
         (Method::Get, ["icono.svg"]) => Ok((200, "image/svg+xml", include_bytes!("../web/icono.svg").to_vec())),
         (Method::Get, ["api", "vivo"]) => js(json!({"lector": app.nucleo.lector.as_ref().err()})),
         (Method::Post, ["api", "hoja"]) => js(hoja(&app.nucleo, &serde_json::from_slice(&cuerpo)?)?),
+        (Method::Post, ["api", "quimica"]) => js(quimica(&app.nucleo, &serde_json::from_slice(&cuerpo)?)?),
         (Method::Post, ["api", "grafica"]) => {
             let v = serde_json::from_slice(&cuerpo)?;
             js(curva::muestrear(&v, &ajustes(&v))?)

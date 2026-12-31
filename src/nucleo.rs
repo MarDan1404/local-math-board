@@ -11,6 +11,8 @@ pub struct Nucleo {
     pub lector: Result<Lector, String>,
     /// Lecturas ya hechas, por la forma exacta de los trazos.
     leidas: Mutex<HashMap<Vec<[i32; 2]>, String>>,
+    /// Las letras de las moléculas.
+    letras: Mutex<HashMap<Vec<[i32; 2]>, Value>>,
     /// Las segundas lecturas del modo corrección.
     otras: Mutex<HashMap<Vec<[i32; 2]>, Vec<String>>>,
 }
@@ -31,7 +33,7 @@ pub fn ajustes(v: &Value) -> Ajustes {
 
 impl Nucleo {
     pub fn new(lector: Result<Lector, String>) -> Self {
-        Self { lector, leidas: Mutex::default(), otras: Mutex::default() }
+        Self { lector, leidas: Mutex::default(), letras: Mutex::default(), otras: Mutex::default() }
     }
 
     fn leer(&self, trazos: &[Trazo], ids: &[usize]) -> Result<String, String> {
@@ -56,6 +58,32 @@ impl Nucleo {
         self.otras.lock().unwrap_or_else(|e| e.into_inner()).insert(clave, v.clone());
         Ok(v)
     }
+}
+
+/// Lee las letras de unas moléculas. De cada grupo de trazos da sus lecturas, `[texto, seguridad]`.
+pub fn quimica(app: &Nucleo, v: &Value) -> Res<Value> {
+    let l = app.lector.as_ref().map_err(|e| format!("No se pudo abrir el lector de letra: {e}"))?;
+    let mut salida = vec![];
+    for g in v["grupos"].as_array().ok_or("Faltan los trazos")? {
+        let ts: Vec<Trazo> = g.as_array().into_iter().flatten()
+            .map(|p| p.as_array().into_iter().flatten().filter_map(|n| n.as_f64().map(|n| n as f32)).collect::<Vec<_>>().chunks_exact(2).map(|c| [c[0], c[1]]).collect())
+            .filter(|t: &Trazo| !t.is_empty()).collect();
+        if ts.is_empty() {
+            salida.push(json!([]));
+            continue;
+        }
+        let clave = clave(&ts);
+        let hecha = app.letras.lock().unwrap_or_else(|e| e.into_inner()).get(&clave).cloned();
+        salida.push(match hecha {
+            Some(r) => r,
+            None => {
+                let r = json!(l.quimica(&ts)?);
+                app.letras.lock().unwrap_or_else(|e| e.into_inner()).insert(clave, r.clone());
+                r
+            }
+        });
+    }
+    Ok(json!({"grupos": salida}))
 }
 
 /// Un renglón ya mirado por el modo corrección. `trazos` va vacío si no hay duda de lo que pone.

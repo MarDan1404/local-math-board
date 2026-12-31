@@ -49,7 +49,7 @@ const puente = (() => {
 
   async function atiende(ruta, v, metodo) {
     const [, , que, id] = ruta.split('/'); await rescatado;
-    if (que === 'hoja' || que === 'grafica') return pide(que, v);
+    if (que === 'hoja' || que === 'grafica' || que === 'quimica') return pide(que, v);
     if (que === 'vivo' || que === 'ia') return {};
     if (que === 'documento') return documento(v);
     if (que === 'pizarras') { const ks = await bd('pizarras', 'readonly', a => a.getAllKeys()), vs = await bd('pizarras', 'readonly', a => a.getAll()); return vs.map((p, i) => ({ id: ks[i], nombre: p.nombre, carpeta: p.carpeta, fecha: p.fecha, mini: p.mini, paginas: p.paginas?.length || 1, vale: Array.isArray(p.objetos) })).filter(p => p.vale); }

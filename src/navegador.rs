@@ -82,9 +82,9 @@ pub unsafe extern "C" fn llamar(que: u32, p: *mut u8, n: usize) -> *mut u8 {
     responder((|| {
         let v: Value = serde_json::from_slice(&v)?;
         match que {
-            0 => NUCLEO.with(|n| {
+            0 | 3 => NUCLEO.with(|n| {
                 let n = n.borrow();
-                let r = nucleo::hoja(&n, &v);
+                let r = if que == 0 { nucleo::hoja(&n, &v) } else { nucleo::quimica(&n, &v) };
                 let falta = r.is_err() && n.lector.as_ref().is_ok_and(|l| l.falta().is_some());
                 if falta { Ok(json!({"falta": true})) } else { r }
             }),

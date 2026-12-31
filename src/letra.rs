@@ -32,6 +32,7 @@ pub struct Motor {
 struct Pendiente {
     clave: u64,
     gris: Vec<f32>,
+    quimica: bool,
     ids: Vec<i32>,
     seguridad: f32,
 }
@@ -57,6 +58,29 @@ const ORDENES: &[&str] = &[
     "sinh", "cosh", "tanh", "ln", "log", "exp", "circ", "left", "right",
     "operatorname", "%", "binom", "int", "infty", "prime", "leq", "geq", "le", "ge",
 ];
+
+/// Lo que se escribe en los átomos de una molécula. Al leerla, el modelo solo puede elegir entre esto.
+const LETREROS: &[&str] = &[
+    "H", "C", "N", "O", "S", "P", "F", "I", "Cl", "Br", "B", "Si", "Na", "K", "Li", "Mg", "R",
+    "CH", "HC", "CH2", "H2C", "CH3", "H3C", "NH", "HN", "NH2", "H2N", "NH3", "H3N", "OH", "HO", "OH2", "H2O", "SH", "HS", "PH2",
+    "COOH", "HOOC", "CO2H", "HO2C", "CHO", "OHC", "CO", "CN", "NC", "NO", "NO2", "O2N", "SO3H", "HO3S", "SO2", "COO", "OOC", "CO2",
+    "OCH3", "H3CO", "CH2OH", "HOCH2", "CH2CH3", "CH3CH2", "H3CCH2", "C2H5", "OCH2CH3", "OC2H5", "COOCH3", "CO2CH3", "COCH3", "OCOCH3", "CONH2",
+    "NHCH3", "NCH3", "CH2NH2", "CF3", "CCl3", "CH2Cl", "CH2Br", "COCl", "ONa", "MgBr", "MgCl", "Me", "Et", "Ph", "OMe", "OEt",
+];
+
+/// Si `s`, escrito en LaTeX, puede empezar (o, con `fin`, ser) uno de los letreros.
+fn letrero(s: &str, fin: bool) -> bool {
+    let c: Vec<char> = s.chars().filter(|c| !c.is_whitespace()).collect();
+    // «_» solo va tras una letra, y las llaves, tras él.
+    let bien = c.iter().enumerate().all(|(i, &x)| match x {
+        '_' => i > 0 && c[i - 1].is_ascii_alphabetic(),
+        '{' => i > 0 && c[i - 1] == '_',
+        '}' => i > 0 && c[i - 1].is_ascii_digit() && c[..i].contains(&'{'),
+        _ => true,
+    }) && !(fin && c.last() == Some(&'_'));
+    let t: String = c.into_iter().filter(|c| !"_{}".contains(*c)).collect();
+    bien && LETREROS.iter().any(|l| if fin { *l == t } else { l.starts_with(&t) })
+}
 
 fn uso(s: &str) -> Uso {
     let t = s.trim();
@@ -113,17 +137,21 @@ impl Lector {
     }
 
     /// El símbolo que sigue a `ids` según el modelo, y el logaritmo de su probabilidad.
-    fn siguiente(&self, ids: &[i32], logits: &[f32]) -> Result<(i32, f32), Box<dyn Error>> {
+    fn siguiente(&self, ids: &[i32], logits: &[f32], quimica: bool) -> Result<(i32, f32), Box<dyn Error>> {
         let previo = self.simbolos[ids[ids.len() - 1] as usize].trim();
         let toca = if previo == "\\" { Uso::TrasBarra } else { Uso::Suelto };
+        let hasta: String = if quimica { ids[1..].iter().map(|&i| self.simbolos[i as usize].as_str()).collect() } else { String::new() };
         let sig = (0..logits.len().min(self.permitido.len()))
             .filter(|&i| {
+                if quimica {
+                    return if i as i32 == FIN { letrero(&hasta, true) } else { !self.simbolos[i].trim().is_empty() && letrero(&(hasta.clone() + &self.simbolos[i]), false) };
+                }
                 i as i32 == FIN && toca == Uso::Suelto
                     || self.permitido[i] == toca
                         // Un "=" nunca abre un exponente ni un subíndice.
                         && !(previo == "{" && self.simbolos[i].trim() == "=")
             })
-            .map(|i| (i, logits[i] - self.pena[i]))
+            .map(|i| (i, logits[i] - if quimica { 0.0 } else { self.pena[i] }))
             .max_by(|a, b| a.1.total_cmp(&b.1))
             .map(|x| x.0)
             .ok_or("el modelo no devolvió nada")?;
@@ -140,7 +168,7 @@ impl Lector {
 
     /// `gris`: LADO x LADO, 0 = tinta, 1 = papel. Devuelve el LaTeX y su seguridad media (0 a 1).
     #[cfg(not(target_arch = "wasm32"))]
-    fn leer_imagen(&self, gris: &[f32]) -> Result<(String, f32), Box<dyn Error>> {
+    fn leer_imagen(&self, gris: &[f32], quimica: bool) -> Result<(String, f32), Box<dyn Error>> {
         let Motor { encoder, decoder } = &self.motor;
         let img = NdTensor::<f32, 4>::from_fn([1, 3, LADO, LADO], |[_, _, y, x]| {
             gris[y * LADO + x] * 2.0 - 1.0
@@ -160,7 +188,7 @@ impl Lector {
             )?;
             let logits: NdTensor<f32, 3> = logits.try_into()?;
             let ult: Vec<f32> = logits.slice((0, logits.size(1) - 1)).iter().copied().collect();
-            let (sig, p) = self.siguiente(&ids, &ult)?;
+            let (sig, p) = self.siguiente(&ids, &ult, quimica)?;
             seguridad += p;
             if sig == FIN {
                 break;
@@ -171,15 +199,16 @@ impl Lector {
     }
 
     #[cfg(target_arch = "wasm32")]
-    fn leer_imagen(&self, gris: &[f32]) -> Result<(String, f32), Box<dyn Error>> {
+    fn leer_imagen(&self, gris: &[f32], quimica: bool) -> Result<(String, f32), Box<dyn Error>> {
         use std::hash::{DefaultHasher, Hasher};
         let mut h = DefaultHasher::new();
         gris.iter().for_each(|p| h.write_u32(p.to_bits()));
+        h.write_u8(quimica as u8);
         let clave = h.finish();
         if let Some(r) = self.motor.hechas.lock().unwrap().get(&clave) {
             return Ok(r.clone());
         }
-        *self.motor.falta.lock().unwrap() = Some(Pendiente { clave, gris: gris.to_vec(), ids: vec![INICIO], seguridad: 0.0 });
+        *self.motor.falta.lock().unwrap() = Some(Pendiente { clave, gris: gris.to_vec(), quimica, ids: vec![INICIO], seguridad: 0.0 });
         Err("falta leer una imagen".into())
     }
 
@@ -194,7 +223,7 @@ impl Lector {
     pub fn paso(&self, logits: &[f32]) -> Result<Option<i32>, Box<dyn Error>> {
         let mut falta = self.motor.falta.lock().unwrap();
         let p = falta.as_mut().ok_or("no hay ninguna imagen pendiente")?;
-        let (sig, s) = self.siguiente(&p.ids, logits)?;
+        let (sig, s) = self.siguiente(&p.ids, logits, p.quimica)?;
         p.seguridad += s;
         if sig != FIN {
             p.ids.push(sig);
@@ -321,7 +350,7 @@ impl Lector {
     fn numero_entero(&self, t: &[Trazo], n: usize) -> Result<String, Box<dyn Error>> {
         let mut mejor = (String::new(), 0.0);
         for (radio, margen, ancho) in ENCUADRES {
-            let (latex, seguridad) = self.leer_imagen(&dibujar(&tinta::con_prefijo(t), radio, margen, ancho))?;
+            let (latex, seguridad) = self.leer_imagen(&dibujar(&tinta::con_prefijo(t), radio, margen, ancho), false)?;
             let leido = mate::latex_a_texto(&latex);
             // Aquí no hay divisiones: «/» es un 1 inclinado.
             let s = mate::cifras(leido.split_once('=').map_or("", |p| p.1)).replace('/', "1");
@@ -341,7 +370,7 @@ impl Lector {
     /// Una letra suelta se lee mejor como «x=3».
     fn suelto(&self, t: &[Trazo]) -> Result<String, Box<dyn Error>> {
         let (radio, margen, ancho) = ENCUADRES[0];
-        let s = mate::latex_a_texto(&self.leer_imagen(&dibujar(&tinta::con_prefijo(t), radio, margen, ancho))?.0);
+        let s = mate::latex_a_texto(&self.leer_imagen(&dibujar(&tinta::con_prefijo(t), radio, margen, ancho), false)?.0);
         Ok(s.split_once('=').map_or(String::new(), |p| p.1.to_string()))
     }
 
@@ -353,7 +382,7 @@ impl Lector {
         let mut mejor: Option<((String, String, String), f32)> = None;
         // El último, más estrecho, es para integrales cortas.
         for (radio, margen, ancho) in [ENCUADRES[0], ENCUADRES[1], (0.01, 0.2, 2.5)] {
-            let (latex, seguridad) = self.leer_imagen(&dibujar(&limpia, radio, margen, ancho))?;
+            let (latex, seguridad) = self.leer_imagen(&dibujar(&limpia, radio, margen, ancho), false)?;
             let Some((a, b, f)) = mate::partir_integral(&mate::arreglar(&mate::latex_a_texto(&latex))) else { continue };
             // Sin ninguna x, lo más probable es que se haya leído como otra cosa.
             let seguridad = if f.contains('x') { seguridad } else { seguridad - 0.2 };
@@ -391,13 +420,25 @@ impl Lector {
 
     /// Una sola lectura con uno de los encuadres. `ultimo`: cuántos «=» hay, si la línea acaba en uno.
     fn una(&self, trazos: &[Trazo], (radio, margen, ancho): (f32, f32, f32), ultimo: Option<usize>) -> Result<(String, f32), Box<dyn Error>> {
-        let (latex, seguridad) = self.leer_imagen(&dibujar(trazos, radio, margen, ancho))?;
+        let (latex, seguridad) = self.leer_imagen(&dibujar(trazos, radio, margen, ancho), false)?;
         let mut texto = mate::arreglar(&mate::combinatoria_a_mano(&mate::latex_a_texto(&latex)));
         // Con fracciones, el modelo a veces sigue escribiendo tras el último «=», donde el papel está vacío.
         if let Some((k, _)) = ultimo.and_then(|n| texto.match_indices('=').nth(n - 1)) {
             texto.truncate(k + 1);
         }
         Ok((texto, seguridad))
+    }
+
+    /// Las letras de una molécula, como «CH_{3}» u «OH», leídas de varias maneras y con su seguridad: quien sabe de química elige.
+    pub fn quimica(&self, trazos: &[Trazo]) -> Result<Vec<(String, f32)>, Box<dyn Error>> {
+        let mut v = vec![];
+        for (r, m, a) in [ENCUADRES[0], ENCUADRES[2], ENCUADRES[4]] {
+            v.push(self.leer_imagen(&dibujar(trazos, r, m, a), true)?);
+            if v[v.len() - 1].1 > 0.9 {
+                break;
+            }
+        }
+        Ok(v)
     }
 
     /// La misma línea leída de otras tres maneras: si no coinciden, no se sabe qué pone.
@@ -540,6 +581,19 @@ mod pruebas {
     fn banco() {
         let (bien, n) = medir("pruebas/letra.json");
         assert!(bien * 100 >= n * 85);
+    }
+
+    /// Letras de moléculas: imprime las lecturas de cada caso para que `pruebas/quimica-letras.js` las juzgue.
+    #[test]
+    #[ignore = "necesita el modelo descargado"]
+    fn letras_quimicas() {
+        let l = Lector::abrir("modelo".as_ref()).unwrap();
+        let casos: Vec<(String, Vec<Trazo>)> = serde_json::from_slice(&std::fs::read("target/quimica-letras.json").unwrap()).unwrap();
+        let r: Vec<_> = std::thread::scope(|s| {
+            let h: Vec<_> = casos.chunks(casos.len().div_ceil(6)).map(|v| s.spawn(|| v.iter().map(|(t, p)| (t, l.quimica(p).unwrap())).collect::<Vec<_>>())).collect();
+            h.into_iter().flat_map(|h| h.join().unwrap()).collect()
+        });
+        std::fs::write("target/quimica-leidas.json", serde_json::to_string(&r).unwrap()).unwrap();
     }
 
     #[test]

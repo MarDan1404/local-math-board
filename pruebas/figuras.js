@@ -1,7 +1,7 @@
 // node pruebas/figuras.js [pizarra.json]: figuras al mantener el lápiz, con trazos reales (figuras.json) y sintéticos.
 const fs = require('fs'), src = fs.readFileSync(__dirname + '/../web/app.js', 'utf8').replace(/\r/g, '');
 const toma = (a, b) => src.slice(src.indexOf(a), src.indexOf(b));
-const { figuraDe, casiRecto } = new Function(`const cam = { z: 1 }; const lim = (v, a, b) => Math.min(b, Math.max(a, v));
+const { figuraDe, casiRecto } = new Function(`const cam = { z: 1 }, quimica = () => false; const lim = (v, a, b) => Math.min(b, Math.max(a, v));
 ${toma('function unirCajas', 'function caja(')}${toma('function distSeg', 'function local(')}${toma('/** El trazo `p` convertido', '/** Con el lápiz quieto')}; return { figuraDe, casiRecto };`)();
 const dice = p => { if (casiRecto(p)) return 'recta'; const f = figuraDe(p); return !f ? 'nada' : f.curva ? 'curva' : f.v.length + ' lados'; };
 module.exports = { figuraDe, casiRecto, dice };

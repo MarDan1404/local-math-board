@@ -49,12 +49,13 @@ async function leerImagen() {
     }
   } finally { h.dispose(); }
 }
-async function hoja(v) {
+async function leyendo(que, v) {
   for (; ;) {
-    const r = await llamar(0, v); if (!r.falta) return r; await abrir();
+    const r = await llamar(que, v); if (!r.falta) return r; await abrir();
     try { await leerImagen(); } catch (e) { if (con !== 'webgpu') throw e; console.warn('Falló la tarjeta gráfica:', e); await sesiones('wasm'); }
   }
 }
 let turno = Promise.resolve();
-const HACER = { hoja: v => turno = turno.catch(() => { }).then(() => hoja(v)), grafica: v => llamar(1, v), latex: v => llamar(2, v), abrir: async () => { await abrir(); return { con, hilos: ort.env.wasm.numThreads }; } };
+const enTurno = que => v => turno = turno.catch(() => { }).then(() => leyendo(que, v));
+const HACER = { hoja: enTurno(0), quimica: enTurno(3), grafica: v => llamar(1, v), latex: v => llamar(2, v), abrir: async () => { await abrir(); return { con, hilos: ort.env.wasm.numThreads }; } };
 onmessage = async ({ data: { n, que, v } }) => { try { postMessage({ n, r: await HACER[que](v) }); } catch (e) { postMessage({ n, error: e.message || String(e) }); } };
