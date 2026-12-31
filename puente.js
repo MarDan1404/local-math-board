@@ -11,6 +11,7 @@ const puente = (() => {
   function progreso(p) { const e = document.querySelector('#lector'); e.hidden = p >= 100; e.textContent = tr`Preparando el lector de letra… ${p} %`; }
 
   // ---- Guardado en este navegador
+  // «local-math-board» es el nombre de antes: cambiarlo dejaría a cada persona sin sus pizarras.
   const BD = new Promise((ok, no) => { const r = indexedDB.open('local-math-board', 1); r.onupgradeneeded = () => { for (const a of ['pizarras', 'archivos']) r.result.createObjectStore(a); }; r.onsuccess = () => ok(r.result); r.onerror = () => no(Error(tr`Este navegador no deja guardar. ¿Es una ventana privada?`)); });
   const bd = async (a, modo, f) => { const t = (await BD).transaction(a, modo), q = f(t.objectStore(a)); return new Promise((ok, no) => { t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => no(t.error || Error(tr`No se pudo guardar`)); }); };
   navigator.storage?.persist?.();
